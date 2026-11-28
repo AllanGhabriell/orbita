@@ -260,14 +260,17 @@ function reviewTone(snap,final=false){
  if(habitMiss){
   habitItems.push("Você deixou "+habitMiss+(habitMiss===1?" rotina sem cumprir.":" rotinas sem cumprir."));
   const worst=model.habits.latest.filter(confirmedMiss).sort((a,b)=>b.severity-a.severity).slice(0,2);
-  const advice=new Set();
+  const advice=new Set(),monthly=[];
   for(const p of worst){
+   // Agrupa a janela mensal em um único título, sem repetir a mesma descrição por rotina.
+   if(!p.never&&p.streak<2&&p.month.miss>=3){monthly.push("«"+p.title+"»: "+p.month.miss+" ocorrências");advice.add("Identifique o que está impedindo a execução dessas rotinas.");continue;}
    const line=patternText(p);
    const recommendations=["Execute a próxima ocorrência ou reveja esse compromisso.","Reserve um horário para a próxima.","Identifique o que está impedindo sua execução."];
    const recommendation=recommendations.find(a=>line.endsWith(a));
    if(recommendation){habitItems.push(line.slice(0,-recommendation.length).trim());advice.add(recommendation);}
    else if(line)habitItems.push(line);
   }
+  if(monthly.length)habitItems.push("Ocorrências não realizadas no último mês:",...monthly);
   habitItems.push(...advice);
  }else if(habits.length&&n.habitDone===n.habitCount)habitItems.push("Você manteve suas rotinas.");
  for(const p of model.habits.latest.filter(p=>p.status==="done"&&p.recovery>=2&&p.month.miss>=2).slice(0,2))habitItems.push(patternText(p));
@@ -315,7 +318,7 @@ function visualSummary(snap,final=false){
  if(n.studiesPartial)pending.push(n.studiesPartial+" sessão(ões) parcial(is)");
  if(n.missingStudyTimes)pending.push(n.missingStudyTimes+" sessão(ões) sem tempo efetivo informado");
  const sections=Array.isArray(rating.sections)&&rating.sections.length?rating.sections:[{title:"Análise",tone:"neutral",items:[...new Set(String(rating.description||"").split(/(?<=[.!?])\s+(?=[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ«])/u).filter(Boolean))]}];
- const analysis=sections.map(section=>'<section class="evo-analysis-group '+A(["good","warning","neutral"].includes(section.tone)?section.tone:"neutral")+'"><h3>'+E(section.title)+'</h3><div class="evo-analysis-items">'+section.items.map(item=>'<p>'+E(item)+'</p>').join("")+'</div></section>').join("");
+ const analysis=sections.map(section=>'<section class="evo-analysis-group '+A(["good","warning","neutral"].includes(section.tone)?section.tone:"neutral")+'"><h3>'+E(section.title)+'</h3><div class="evo-analysis-items">'+section.items.map(item=>{const row=String(item).match(/^«(.+?)»: (\d+ ocorrências)$/u);return row?'<p class="evo-analysis-fact"><strong>'+E(row[1])+'</strong><span>'+E(row[2])+'</span></p>':'<p>'+E(item)+'</p>';}).join("")+'</div></section>').join("");
  return '<section class="evo-finish-hero '+rating.kind+'"><details class="evo-analysis-toggle"><summary class="evo-analysis-header"><span class="evo-analysis-chevron" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span><span class="evo-finish-eyebrow">'+(final?"DIA FINALIZADO":"REVISÃO PROVISÓRIA")+'</span>'+
  '<span class="evo-analysis-title">'+E(title)+'</span><span class="evo-analysis-subtitle">'+E(subtitle)+'</span><span class="evo-finish-rating"><span>'+E(rating.label)+'</span>'+(rating.rate!==null?'<strong>'+rating.rate+'%</strong>':"")+'</span>'+
  (rating.rate!==null?'<span class="evo-finish-progress"><i style="width:'+rating.rate+'%"></i></span>':"")+
