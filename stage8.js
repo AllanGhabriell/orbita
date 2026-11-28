@@ -124,7 +124,7 @@ const imageArea=value=>value==="title"?"title":"observation";
 const imageKey=(id,area)=>id+"@"+imageArea(area);
 function noteImages(n,area="observation"){const items=imageArea(area)==="title"?n?.titleImages:n?.images;return Array.isArray(items)?items.filter(validImage).slice(0,IMAGE_LIMIT):[];}
 function allNoteImages(n){return [...noteImages(n,"title"),...noteImages(n)];}
-function hasObservation(n){return !!n&&(!!n.description||noteImages(n).length>0);}
+function hasObservation(n){return !!n?.description;}
 function imageBudget(items,except=""){
  const total=notes.filter(n=>n.id!==except).reduce((n,x)=>n+allNoteImages(x).reduce((a,y)=>a+y.src.length,0),0);
  return total+items.reduce((n,x)=>n+x.src.length,0)<=IMAGE_TOTAL;
@@ -541,22 +541,46 @@ function applyAppearance(){
  panel.dataset.layout=ui.layoutMode;panel.dataset.showPriority=String(ui.showPriority);panel.dataset.showAge=String(ui.showAge);panel.dataset.showDate=String(ui.showDate);panel.dataset.showLinks=String(ui.showLinks);panel.dataset.showObservations=String(ui.showObservations);
  const list=panel.querySelector(".s8-note-list");list?.style.setProperty("--s8-card-width",Math.round(ui.cardWidth*ui.zoom/100)+"px");
 }
+// Distribute in reading order; compact mode puts each card in the shortest column.
+function layoutColumns(width,count,gap,cardWidth,zoom,requested,mode){
+ if(mode==="list")return 1;
+ const max=Math.max(1,Math.floor((width+gap)/(110+gap)));
+ const automatic=Math.max(1,Math.floor((width+gap)/(Math.max(110,cardWidth*zoom/100)+gap)));
+ return Math.max(1,Math.min(count||1,max,requested||automatic));
+}
+function compactPlacement(heights,columns,gap,unit=4){
+ const rows=Array(columns).fill(1);
+ return heights.map(height=>{
+  const col=rows.indexOf(Math.min(...rows)),start=rows[col],span=Math.max(1,Math.ceil((height+gap)/unit));
+  rows[col]+=span;return {column:col+1,start,span};
+ });
+}
 function layoutNotes(){
  const panel=document.querySelector?.("#s8-panel"),list=panel?.querySelector(".s8-note-list");if(!list)return;
  const gap=Math.max(0,Number(ui.spacing)||0);
  for(const group of list.querySelectorAll(".s8-note-group")){
-  const cards=group.querySelectorAll(".s8-note"),w=group.clientWidth;if(!w)continue;
-  const cols=ui.layoutMode==="list"?1:Math.max(1,Math.min(cards.length||1,Math.floor((w+gap)/110),Number(ui.columns)||Math.floor((w+gap)/(ui.cardWidth*ui.zoom/100+gap))||1));
-  // Native column/row layout reserves the full intrinsic height, even while
-  // descriptions, images, fonts or viewport dimensions change.
-  const value=String(cols);
-  if(group.style.getPropertyValue("--s8-cols")!==value)group.style.setProperty("--s8-cols",value);
+  const cards=Array.from(group.querySelectorAll(".s8-note")),w=group.clientWidth;if(!w)continue;
+  const cols=layoutColumns(w,cards.length,gap,Number(ui.cardWidth)||212,Number(ui.zoom)||100,Number(ui.columns)||0,ui.layoutMode);
+  const value=String(cols);if(group.style.getPropertyValue("--s8-cols")!==value)group.style.setProperty("--s8-cols",value);
+  if(ui.layoutMode!=="masonry"){for(const card of cards){card.style.gridColumn="";card.style.gridRow="";}continue;}
+  // Equal column widths allow measurement before assigning the final row.
+  for(const card of cards)if(!card.style.gridColumn||Number(card.style.gridColumn)>cols)card.style.gridColumn="1";
+  const heights=cards.map(card=>card.getBoundingClientRect().height);
+  const positions=compactPlacement(heights,cols,gap);
+  cards.forEach((card,i)=>{
+   const p=positions[i],col=String(p.column),row=p.start+" / span "+p.span;
+   if(card.style.gridColumn!==col)card.style.gridColumn=col;
+   if(card.style.gridRow!==row)card.style.gridRow=row;
+  });
  }
 }
 function observeLayout(){
  layoutObserver?.disconnect();layoutObserver=null;applyAppearance();layoutNotes();
  const list=document.querySelector?.("#s8-panel .s8-note-list");
- if(list&&typeof ResizeObserver!=="undefined")layoutObserver=new ResizeObserver(()=>layoutNotes()),layoutObserver.observe(list);
+ if(list&&typeof ResizeObserver!=="undefined"){
+  layoutObserver=new ResizeObserver(()=>layoutNotes());layoutObserver.observe(list);
+  for(const card of list.querySelectorAll(".s8-note"))layoutObserver.observe(card);
+ }
 }
 
 function markup(){
@@ -573,8 +597,9 @@ function markup(){
    (hasObservation(n)?'<button class="s8-fold" type="button" data-s8="observation" data-id="'+A(n.id)+'" aria-label="Abrir ou recolher observação" aria-expanded="'+expandedNotes.has(n.id)+'"></button>':"")+
    (n.description&&expandedNotes.has(n.id)?'<p class="s8-observation">'+E(n.description)+'</p>':"")+galleryMarkup(n,"observation")+'</article>';
  };
- const visible=visibleNotes(),pinned=visible.filter(n=>n.pinned),urgent=visible.filter(n=>!n.pinned&&important(n)),others=visible.filter(n=>!n.pinned&&!important(n));
- const list=(pinned.length?'<div class="s8-note-group s8-pinned-group">'+pinned.map(renderNote).join("")+'</div>':"")+(urgent.length?'<div class="s8-note-group s8-important-group">'+urgent.map(renderNote).join("")+'</div>':"")+(others.length?'<div class="s8-note-group">'+others.map(renderNote).join("")+'</div>':"");
+ const visible=visibleNotes();
+ // Keep the saved priority/manual order, but avoid isolated half-empty grids per priority.
+ const list=visible.length?'<div class="s8-note-group">'+visible.map(renderNote).join("")+'</div>':"";
  const z=clamp((Number(ui.zoom)||100)/100,.5,2);
  return '<div id="s8-floating-root" class="s8-float s8-open" aria-label="Lembretes"><section id="s8-panel" class="s8-panel" style="--s8-opacity:'+clamp(Number(ui.opacity),0,100)+'%" aria-label="Mural de lembretes"><header class="s8-panel-head"><div data-s8="movePanel" title="'+(ui.locked?"Mural travado":"Arraste para mover o mural")+'"><strong>Lembretes <small>'+visibleNotes().length+(visibleNotes().length!==notes.length?"/"+notes.length:"")+'</small></strong>'+'</div><div class="s8-head-tools">'+
  smallButton("new","plus","Novo lembrete")+smallButton("lock",ui.locked?"lock":"unlock",ui.locked?"Destravar mural":"Travar posição e tamanho",'aria-pressed="'+!!ui.locked+'"')+smallButton("settings","more","Aparência do mural")+smallButton("close","close","Fechar mural")+'</div></header>'+
@@ -861,6 +886,6 @@ window.OrbitaStage8={decorate(route,base){if(route==="inicio"){prune();return ba
  }
  if(contextAnchor&&!contextAnchor.isConnected)closeContext();
  place();observeLayout();
-},inspect:{get notes(){return notes},get layout(){return ui},saveNote,noteImages,imageBudget,validImage,galleryMarkup,imageIndex,moveImage,remove,convertSubmit,age,sorted,togglePin,zoomBy,setZoom,setOpacity,selectAll,bulkEdit,moveNote,resetOrder,selectionAction,toggleSelection,toggleObservation,setAppearance,selectColor,panelRect,position,openPanel,closePanel,applyLayout,toggleLock,resetLayout,indicators,prune,jump,parseTarget,nextCandidate,bindNextNotes,targetRows,updateTargetSelect,linkLabel,selectedDateForLink,edit}};
+},inspect:{get notes(){return notes},get layout(){return ui},saveNote,noteImages,allNoteImages,imageBudget,validImage,layoutColumns,compactPlacement,galleryMarkup,imageIndex,moveImage,remove,convertSubmit,age,sorted,togglePin,zoomBy,setZoom,setOpacity,selectAll,bulkEdit,moveNote,resetOrder,selectionAction,toggleSelection,toggleObservation,setAppearance,selectColor,panelRect,position,openPanel,closePanel,applyLayout,toggleLock,resetLayout,indicators,prune,jump,parseTarget,nextCandidate,bindNextNotes,targetRows,updateTargetSelect,linkLabel,selectedDateForLink,edit}};
 C.render();
 })();
