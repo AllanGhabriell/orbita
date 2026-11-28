@@ -387,3 +387,20 @@ for(const kind of ["stable","growth","sustain","drop"])for(const score of [null,
 }
 assert.doesNotMatch(V.visualSummary(todayPattern,true),/falhas automáticas|peso de|penalização|regra de negócio/);
 V.model.closed=contextSaved;C.state.firstAccess=contextAccess;V.model.settings.strictness=contextProfile;
+
+// 5.51: sections route directly, preserving the home surface.
+C.state.date=C.today();C.go("inicio");const homeMarkup=el("view").innerHTML;
+assert.doesNotMatch(homeMarkup,/orb-area-tabs/);
+C.go("planejamento");assert.equal(el("view").dataset.area,"planejamento");assert.match(el("view").innerHTML,/data-s3="openPlanner"/);
+T.actions.openPlanner();assert.equal(el("view").dataset.area,"planejamento");assert.match(el("view").innerHTML,/Planejamento de estudos/);
+T.actions.openStudies();assert.equal(el("view").dataset.area,"organizar");assert.match(el("view").innerHTML,/Meus estudos/);assert.doesNotMatch(el("view").innerHTML,/study-dashboard-grid/);
+T.actions.openMethods();assert.equal(el("view").dataset.area,"organizar");assert.match(el("view").innerHTML,/Modalidades de estudo/);
+C.go("perfil");assert.match(el("view").innerHTML,/data-s4="mentorOpen"/);assert.match(el("view").innerHTML,/data-s4="viewStats"/);
+C.openPreferences("mentor");assert.match(el("view").innerHTML,/id="s4-tone"/);assert.doesNotMatch(el("view").innerHTML,/id="setting-theme"/);
+C.openPreferences("appearance");assert.match(el("view").innerHTML,/id="setting-theme"/);assert.doesNotMatch(el("view").innerHTML,/id="s4-tone"/);
+C.go("inicio");assert.equal(el("view").innerHTML,homeMarkup,"navegação neutra não muda a tela inicial");
+V.actions.viewStats();assert.equal(el("view").dataset.area,"perfil");assert.match(el("view").innerHTML,/id="evo-boss-statistics"/);assert.doesNotMatch(el("view").innerHTML,/<details[^>]+id="evo-boss-statistics"/);
+V.actions.mentorOpen();assert.equal(el("view").dataset.area,"perfil");assert.doesNotMatch(el("view").innerHTML,/id="evo-boss-statistics"/);
+V.actions.viewTiming();assert.equal(window.OrbitaStage4.section(),"timing");assert.equal(el("view").dataset.area,"perfil");
+T.actions.studyStats();assert.equal(el("view").dataset.area,"perfil");assert.match(el("view").innerHTML,/Estatísticas de estudo/);
+const d0=C.addDays(C.today(),-2),d1=C.addDays(C.today(),-1),d2=C.today();const xSeries={kind:"week",from:d0,to:d2,days:[{date:d0,studyKnown:true,studyMin:60},{date:d1,studyKnown:false,studyMin:0},{date:d2,studyKnown:true,studyMin:120}]};assert.deepEqual(Array.from(V.timeSeries(xSeries),p=>p.value),[1,null,2]);assert.match(V.studyTrendChart(xSeries),/orb-chart-grid/);assert.match(V.studyTrendChart(xSeries),/class="orb-chart-line"/);assert.equal((V.studyTrendChart(xSeries).match(/class="orb-chart-point"/g)||[]).length,2);

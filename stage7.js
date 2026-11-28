@@ -981,11 +981,11 @@ function decorate(route,html){
   html=html.replace("<!--s7-study-timer-->",timing.active&&session(timing.active.sessionId)?.date===C.state.date?ring():"");
   return html;
  }
- if(route==="estudos"||route==="evolucao"||route==="perfil"){
+ if(route==="evolucao"&&(!window.OrbitaStage4?.section||window.OrbitaStage4.section()==="timing")){
   const m=metrics(),week=metrics({from:C.addDays(C.today(),-6),to:C.today()}),ratio=m.ratio===null?"—":m.ratio+"%";
   return html+'<section class="card s7-stats"><div class="card-head"><h2>Tempo de concentração e pausas</h2><span class="note">Registros do cronômetro</span></div><div class="s7-stat-grid"><div><small>Estudo efetivo</small><strong>'+E(duration(m.studyMs))+'</strong></div><div><small>Tempo pausado</small><strong>'+E(duration(m.pauseMs))+'</strong></div><div><small>Preparação de material</small><strong>'+E(duration(m.preparationMs))+'</strong></div><div><small>Parcela em estudo</small><strong>'+E(ratio)+'</strong></div></div><p class="note">A quantidade de pausas, isoladamente, não indica baixa produtividade. O orientador considera duração e contexto; tempo de estudo não prova aprendizagem.</p><p class="note">Últimos 7 dias: '+E(duration(week.studyMs))+' estudados e '+E(duration(week.pauseMs))+' em pausas.</p>'+historyHtml()+'</section>';
  }
- if(route==="configuracoes")return html+settingsPanel();
+ if(route==="configuracoes"&&(!C.preferenceSection||C.preferenceSection==="timer"))return html+settingsPanel();
  return html;
 }
 function option(value,label,selected){return '<option value="'+A(value)+'" '+(selected===value?"selected":"")+'>'+E(label)+'</option>';}

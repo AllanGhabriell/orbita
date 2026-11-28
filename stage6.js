@@ -320,8 +320,7 @@ function decorate(route,base){
  if(route==="perfil")return base+goalPanel();
  if(route==="disponibilidade")return base+busyPanel();
  if(route==="planejamento")return base+dayBusyPanel(s.date);
- if(route==="estudos")return base+studyDecor();
- if(route==="evolucao")return base+studyDecor();
+ if(route==="evolucao"&&(!window.OrbitaStage4?.section||window.OrbitaStage4.section()==="mentor"))return base+studyDecor();
  return base;
 }
 function onAction(b){

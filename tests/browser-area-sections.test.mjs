@@ -1,0 +1,50 @@
+// Fluxo real de DOM/HTML5 no Chromium. Os testes de VM não executam validação nativa de formulários.
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {readFile,stat} from "node:fs/promises";
+import {spawnSync} from "node:child_process";
+import {resolve,extname,sep} from "node:path";
+import puppeteer from "puppeteer-core";
+
+const chrome=["google-chrome","google-chrome-stable","chromium","chromium-browser"].map(name=>spawnSync("which",[name],{encoding:"utf8"})).find(r=>r.status===0)?.stdout.trim();
+if(!chrome)throw Error("É necessário Chrome/Chromium para validar o clique real de salvamento.");
+const root=resolve(new URL("../",import.meta.url).pathname);
+const types={".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".html":"text/html; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json"};
+const server=createServer(async(req,res)=>{
+ try{
+  const path=decodeURIComponent(new URL(req.url,"http://localhost").pathname);
+  // A conexão real com o Supabase não é necessária para verificar o formulário.
+  if(path==="/stage5.js"){res.writeHead(200,{"Content-Type":"text/javascript"});return res.end("");}
+  const dest=resolve(root,"."+path.replace(/\/$/,"/index.html"));
+  if(!dest.startsWith(root+sep))throw Error("path invalid");
+  const body=await readFile(dest);
+  res.writeHead(200,{"Content-Type":types[extname(dest)]||"application/octet-stream"});
+  res.end(body);
+ }catch(err){res.writeHead(404);res.end(String(err));}
+});
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+const address=server.address();let browser;
+try{
+ browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
+ const page=await browser.newPage();await page.setViewport({width:1280,height:900});
+ await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
+ await page.waitForFunction(()=>window.ORBITA_VERSION==="5.51"&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
+ await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.save();C.render();});
+ const click=async selector=>{await page.waitForSelector(selector,{visible:true});await page.click(selector);};
+ const area=()=>page.$eval("#view",e=>e.dataset.area);
+ assert.equal(await page.$("#view .orb-area-tabs"),null);
+ await click('.sidebar [data-nav="planejamento"], .nav-button[data-nav="planejamento"]');
+ assert.equal(await area(),"planejamento");
+ await click('.orb-area-tabs [data-s3="openPlanner"]');assert.equal(await area(),"planejamento");assert.ok(await page.$(".study-plan-week"));
+ await click('.orb-area-tabs [data-section-route="planejamento"]');assert.ok(await page.$(".week-grid"));
+ await click('.nav-button[data-nav="organizar"]');await click('.orb-area-tabs [data-s3="openStudies"]');assert.equal(await area(),"organizar");assert.ok(await page.$(".study-library-section"));
+ await click('.orb-area-tabs [data-s3="openMethods"]');assert.equal(await area(),"organizar");
+ await click('.nav-button[data-nav="perfil"]');await click('.orb-area-tabs [data-s4="viewStats"]');assert.equal(await area(),"perfil");assert.ok(await page.$("#evo-boss-statistics"));assert.equal(await page.$("#view .evo-boss"),null);
+ await click('.orb-area-tabs [data-s4="mentorOpen"]');assert.ok(await page.$("#view .evo-boss"));
+ await click('.orb-area-tabs [data-s4="viewTiming"]');assert.ok(await page.$(".s7-stats"));
+ await click('.orb-area-tabs [data-s3="studyStats"]');assert.equal(await area(),"perfil");assert.equal(await page.$(".s7-stats"),null);
+ await page.evaluate(()=>window.OrbitaCore.openPreferences("mentor"));assert.ok(await page.$("#s4-tone"));
+ await click('.orb-area-tabs [data-pref-section="timer"]');assert.ok(await page.$(".s7-settings"));assert.equal(await page.$("#s4-tone"),null);
+ await click('.orb-area-tabs [data-pref-section="appearance"]');assert.ok(await page.$("#setting-theme"));
+ await click('.nav-button[data-nav="inicio"]');assert.equal(await page.$("#view .orb-area-tabs"),null);assert.ok(await page.$(".study-home-panel"));
+}finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

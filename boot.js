@@ -1,7 +1,7 @@
 /* Órbita: bootstrap offline-first, sem dependência de servidor no primeiro uso. */
 (async function(){
 "use strict";
-window.ORBITA_VERSION="5.50";
+window.ORBITA_VERSION="5.51";
 let bootReady;window.OrbitaBootReady=new Promise(resolve=>{bootReady=resolve;});
 const KEY="orbita:stage1:v1",DB="orbita-offline-v1",STORE="documents";
 let database=null;
@@ -86,7 +86,7 @@ function load(src){
  });
 }
 for(const file of ["config.js","smart-date.js","app.js","stage2.js","stage3.js","stage4.js","stage5.js","stage6.js","stage7.js","stage8.js","stage9.js"]){
- try{await load("./"+file+(file==="smart-date.js"?"?v=20261128-v5-50-collapsible-preview":file==="stage2.js"?"?v=20261128-v5-50-collapsible-preview":file==="stage3.js"?"?v=20261128-v5-50-collapsible-preview":file==="stage4.js"?"?v=20261128-v5-50-collapsible-preview":file==="stage7.js"?"?v=20261128-v5-50-collapsible-preview":file==="stage8.js"?"?v=20261128-v5-50-collapsible-preview":file==="app.js"?"?v=20261128-v5-50-collapsible-preview":file==="stage5.js"?"?v=20261128-v5-50-collapsible-preview":file==="stage9.js"?"?v=20261121-daily-review-v5-14b":""));}catch(err){
+ try{await load("./"+file+(file==="smart-date.js"?"?v=20261128-v5-51-area-sections":file==="stage2.js"?"?v=20261128-v5-51-area-sections":file==="stage3.js"?"?v=20261128-v5-51-area-sections":file==="stage4.js"?"?v=20261128-v5-51-area-sections":file==="stage7.js"?"?v=20261128-v5-51-area-sections":file==="stage8.js"?"?v=20261128-v5-51-area-sections":file==="app.js"?"?v=20261128-v5-51-area-sections":file==="stage5.js"?"?v=20261128-v5-51-area-sections":file==="stage9.js"?"?v=20261121-daily-review-v5-14b":""));}catch(err){
   console.error(err);
   const view=document.getElementById("view");if(view)view.textContent="Não foi possível carregar o aplicativo. Verifique a conexão e atualize a página.";
   return;

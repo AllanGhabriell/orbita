@@ -721,8 +721,7 @@ function settingsPanel(){
  '<p class="note">Armazenamento offline: '+(Storage.supportsIndexedDB?"IndexedDB com cópia compatível no navegador.":"armazenamento local de compatibilidade.")+' Se limpar dados do navegador, poderá perder registros ainda não sincronizados. Faça backups periódicos.</p></section>';
 }
 function decorate(route,base){
- if(route==="configuracoes")return base+settingsPanel();
- if(route==="perfil")return base+'<section class="card"><div class="card-head"><h2>Conta e backups</h2></div><p class="note">'+E(user?"Conectado a "+(user.email||"Google"):"Use os dados localmente ou conecte sua conta Google nas Preferências.")+'</p><button class="btn small" data-s5="openSettings">Gerenciar conta e backups</button></section>';
+ if(route==="configuracoes"&&(!C.preferenceSection||C.preferenceSection==="data"))return base+settingsPanel();
  return base;
 }
 function setStatusDetails(open,returnFocus=false){
@@ -741,7 +740,7 @@ async function handleAction(type){
  case "backupLocal":await exportRecovery("local");break;
  case "backupRemote":await exportRecovery("remote");break;
  case "toggleDetails":setStatusDetails(!!$("s5-status-details")?.hidden);break;
- case "openSettings":setStatusDetails(false);C.go("configuracoes");$("s5-status")?.closest?.(".s5-panel")?.scrollIntoView?.({block:"start"});break;
+ case "openSettings":setStatusDetails(false);if(C.openPreferences)C.openPreferences("data");else C.go("configuracoes");$("s5-status")?.closest?.(".s5-panel")?.scrollIntoView?.({block:"start"});break;
  }
 }
 document.addEventListener("click",event=>{

@@ -463,7 +463,7 @@ function periodData(kind,date,preview=true){
     const name=key||"Não informado";group[name]=(group[name]||0)+Number(ss.actualMin);
    }
   }
-  daily.push({date:snap.date,closed:!!snap.confirmed,studyMin:snap.result.actualStudyMin||0,
+  daily.push({date:snap.date,closed:!!snap.confirmed,studyMin:snap.result.actualStudyMin||0,studyKnown:(snap.result.recordedStudies||0)>0||snap.studies.some(v=>v.actualMin!=null),
    focus:n.foci,doneFocus:n.doneFocus,rest:!!snap.pause||snap.availability?.mode==="rest",paused:snap.pause?.kind||"",plannedMin:snap.plan.totalMin||0});
  }
  let changes=0;
@@ -1125,7 +1125,7 @@ function mentorTrendGraph(data){
   return '<div class="evo-boss-barcol" title="'+E("Semana de "+fmt(w.from,false)+": "+(w.score===null?"sem nota":w.score+"/100"))+'"><strong>'+(w.score===null?"—":w.score)+'</strong><div class="evo-boss-barback">'+(w.score!==null?'<span class="'+color+'" style="height:'+h+'%"></span>':"")+'</div><small>'+E(i===weeks.length-1?"Atual":"S-"+(weeks.length-i-1))+'</small></div>';
  }).join("")+'</div><p class="note">Histórico de desempenho. Semanas com poucos dados são provisórias.</p>';
 }
-let mentorDraftTarget=null,statsExpanded=false;
+let mentorDraftTarget=null,statsExpanded=false,evolutionSection="mentor";
 function mentorWeeklyPanel(data){
  const rows=data.rows,highlights=data.items.filter(i=>i.tone==="good"),latest=highlights[0];
  if(!rows.length)return "";
@@ -1243,6 +1243,26 @@ function mentorActivitySummary(x){
  '<div class="evo-boss-activity-grid">'+cards+'</div><div class="evo-boss-usage-foot"><span>◷ '+seen+' dia(s) com abertura registrada neste período</span><span>◉ '+high+' tarefa(s) de alta prioridade ainda pendente(s)</span></div>'+
  '<p class="note">Acompanhe o que você entregou e o que ainda precisa resolver.</p></section>';
 }
+function timeSeries(x){
+ const map=new Map(x.days.map(d=>[d.date,d])),points=[];
+ if(x.kind==="year"){
+  for(let m=0;m<12;m++){const key=x.from.slice(0,4)+"-"+String(m+1).padStart(2,"0");if(key>today().slice(0,7))break;const known=x.days.filter(d=>d.date.startsWith(key)&&d.studyKnown);points.push({label:key.slice(5)+"/"+key.slice(0,4),value:known.length?known.reduce((a,d)=>a+d.studyMin,0)/60:null});}
+ }else for(let d=x.from;d<=x.to&&d<=today();d=add(d,1)){const v=map.get(d);points.push({label:d.slice(8)+"/"+d.slice(5,7),value:v?.studyKnown?v.studyMin/60:null});}
+ return points;
+}
+function studyTrendChart(x){
+ const pts=timeSeries(x);if(!pts.some(p=>p.value!==null))return '<p class="note">Ainda não há tempo de estudo registrado neste período.</p>';
+ const max=Math.max(1,Math.ceil(Math.max(...pts.map(p=>p.value??0))/4)*4),w=700,h=210,left=48,right=680,top=16,bottom=172;
+ const xpos=i=>pts.length===1?(left+right)/2:left+i*(right-left)/Math.max(1,pts.length-1),ypos=v=>bottom-v/max*(bottom-top);
+ let svg='<svg class="orb-study-trend" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Evolução do tempo de estudo registrado em horas">';
+ for(let i=0;i<=4;i++){const val=max*i/4,y=ypos(val);svg+='<line x1="'+left+'" x2="'+right+'" y1="'+y+'" y2="'+y+'" class="orb-chart-grid"/><text x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end">'+val+'h</text>';}
+ svg+='<path d="M'+left+' '+top+'V'+bottom+'H'+right+'" class="orb-chart-axis"/>';
+ let path="",connected=false;
+ pts.forEach((p,i)=>{if(p.value===null){connected=false;return;}path+=(connected?"L":"M")+xpos(i).toFixed(2)+" "+ypos(p.value).toFixed(2)+" ";connected=true;});
+ svg+='<path d="'+path+'" class="orb-chart-line"/>';
+ pts.forEach((p,i)=>{const px=xpos(i);if(p.value!==null)svg+='<circle cx="'+px+'" cy="'+ypos(p.value)+'" r="3.4" class="orb-chart-point"><title>'+E(p.label+": "+minutes(Math.round(p.value*60)))+'</title></circle>';if(i===0||i===pts.length-1||i%Math.max(1,Math.ceil(pts.length/7))===0)svg+='<text x="'+px+'" y="194" text-anchor="middle">'+E(p.label)+'</text>';});
+ return svg+'</svg><p class="note">Somente durações registradas. Lacunas indicam ausência de tempo informado.</p>';
+}
 function overviewPeriod(x){
  const n=x.count,rate=focusRate(n),source=x.final?"Relatório definitivo":"Análise provisória";
  let html='<div class="row-between"><div><div class="overline">EVOLUÇÃO · '+E(source.toUpperCase())+'</div><h2 style="margin:7px 0">'+E(fmt(x.from,false))+' — '+E(fmt(x.to,false))+'</h2></div><div class="row">'+C.tag(x.final?"Consolidado":"Provisório",x.final?"good":"warn")+'</div></div>';
@@ -1250,7 +1270,7 @@ function overviewPeriod(x){
  html+='<div class="metrics-grid">'+metric("Compromissos",rate==null?"—":rate+"",n.doneFocus+" de "+n.focus+" focos concluídos")+metric("Horas reais de estudo",minutes(n.studyActualMin),n.missingStudyTimes+" sessões sem tempo")+metric("Horas planejadas",minutes(n.plannedMin),"Tarefas e estudos sem dupla contagem")+metric("Descansos",n.rest+" planejado(s)",n.unplannedPauses+" pausa(s) extraordinária(s)")+'</div>';
  html+=mentorActivitySummary(x);
  html+=previousComparison(x);
- html+='<section class="card evo-period-chart"><div class="card-head"><h2>Distribuição diária do estudo</h2><span class="note">Minutos realmente informados</span></div>'+chartDays(x)+'</section>';
+ html+='<section class="card evo-period-chart"><div class="card-head"><h2>Evolução do tempo de estudo</h2><span class="note">Horas registradas</span></div>'+studyTrendChart(x)+'</section>';
  
  if(ev.milestones.length)html+='<section class="card"><div class="card-head"><h2>Conquistas reais</h2></div><div class="evo-achievements">'+ev.milestones.slice(-5).reverse().map(m=>'<div class="evo-achievement"><span aria-hidden="true">✦</span><div><strong>'+E(m.title)+'</strong><small>Concedida uma única vez, com base em fechamentos completos de focos.</small></div></div>').join("")+'</div></section>';
 
@@ -1274,16 +1294,15 @@ function overviewPeriod(x){
  return html;
 }
 function reportRow(left,right){return '<div class="row-between evo-row"><span>'+left+'</span><strong>'+E(right)+'</strong></div>';}
+function mentorPreferences(){return '<section class="card"><div class="card-head"><h2>Preferências do orientador</h2></div><div class="evo-settings"><label class="checkline"><input id="s4-mentor-enabled" type="checkbox" '+(ev.settings.mentorEnabled!==false?"checked":"") +'> Ativar Orientador</label><label class="checkline"><input id="s4-mentor-notices" type="checkbox" '+(ev.settings.mentorNotices!==false?"checked":"")+'> Avisos discretos na tela inicial</label><label class="field">Personalidade<select id="s4-tone"><option value="hard" '+(ev.settings.strictness==="hard"?"selected":"")+'>Chefe implacável</option><option value="strict" '+(ev.settings.strictness==="strict"?"selected":"")+'>Chefe exigente</option><option value="firm" '+(ev.settings.strictness==="firm"?"selected":"")+'>Equilibrado</option><option value="gentle" '+(ev.settings.strictness==="gentle"?"selected":"")+'>Compreensivo</option></select></label><label class="field">Intervalo do lembrete<select id="s4-mentor-interval">'+[3,7,14,30].map(n=>'<option value="'+n+'" '+(Number(ev.settings.mentorInterval||7)===n?"selected":"")+'>A cada '+n+' dias</option>').join("")+'</select></label><label class="checkline"><input id="s4-reminders" type="checkbox" '+(ev.settings.reminders!==false?"checked":"")+'> Lembretes discretos de estatísticas</label></div></section>';}
 function viewEvolution(){
+ const heading='<div class="hero-row"><div><h1>'+ (evolutionSection==="mentor"?"Orientador":evolutionSection==="timing"?"Cronômetro":"Estatísticas")+'</h1></div><button class="btn small" data-s4="reviewDate" data-date="'+A(state.date)+'">Fechar dia</button></div>';
+ if(evolutionSection==="mentor")return heading+mentorPanel().replace("nas preferências abaixo.","em Preferências → Orientador.");
+ if(evolutionSection==="timing")return heading;
  const current=periodData(period,referenceDate);
- return '<div class="hero-row"><div><div class="overline">SEU HISTÓRICO</div><h1>Minha evolução</h1><p class="kicker">Os resultados vêm de registros reais. Constância conta tanto quanto aumentar a quantidade.</p></div><div class="row"><button class="btn small ghost" data-s4="backProfile">← Perfil</button><button class="btn small" data-s4="reviewDate" data-date="'+A(state.date)+'">Fechar dia</button></div></div>'+
- 
- mentorPanel()+
- '<details class="evo-boss-stat-panel" id="evo-boss-statistics" '+(statsExpanded?'open':'')+'><summary>▥ Consultar todas as estatísticas · dia, semana, mês e ano</summary><div class="evo-statistics-area">'+
+ return heading+'<section class="card evo-boss-stat-panel" id="evo-boss-statistics"><div class="evo-statistics-area">'+
  '<div class="evo-toolbar"><div class="tab-line">'+[["day","Dia"],["week","Semana"],["month","Mês"],["year","Ano"]].map(([key,label])=>'<button class="tab '+(period===key?"active":"")+'" data-s4="period" data-period="'+key+'">'+label+'</button>').join("")+'</div><div class="row"><button class="btn small ghost" data-s4="prevPeriod">‹</button><button class="btn small" data-s4="currentPeriod">Atual</button><button class="btn small ghost" data-s4="nextPeriod">›</button></div></div>'+
- overviewPeriod(current)+
- '</div></details>'+
- '<section class="card"><div class="card-head"><h2>Preferências do orientador</h2></div><div class="evo-settings"><label class="checkline"><input id="s4-mentor-enabled" type="checkbox" '+(ev.settings.mentorEnabled!==false?"checked":"") +'> Ativar Orientador</label><label class="checkline"><input id="s4-mentor-notices" type="checkbox" '+(ev.settings.mentorNotices!==false?"checked":"")+'> Avisos discretos na tela inicial</label><label class="field">Personalidade<select id="s4-tone"><option value="hard" '+(ev.settings.strictness==="hard"?"selected":"")+'>Chefe implacável</option><option value="strict" '+(ev.settings.strictness==="strict"?"selected":"")+'>Chefe exigente</option><option value="firm" '+(ev.settings.strictness==="firm"?"selected":"")+'>Equilibrado</option><option value="gentle" '+(ev.settings.strictness==="gentle"?"selected":"")+'>Compreensivo</option></select></label><label class="field">Intervalo do lembrete<select id="s4-mentor-interval">'+[3,7,14,30].map(n=>'<option value="'+n+'" '+(Number(ev.settings.mentorInterval||7)===n?"selected":"")+'>A cada '+n+' dias</option>').join("")+'</select></label><label class="checkline"><input id="s4-reminders" type="checkbox" '+(ev.settings.reminders!==false?"checked":"")+'> Lembretes discretos de estatísticas</label></div></section>';
+ overviewPeriod(current)+'</div></section>';
 }
 function yesterday(){return add(today(),-1);}
 function lastStudyDayOfWeek(d){
@@ -1324,9 +1343,7 @@ function homeDecor(base){
  const remind=ev.settings.mentorEnabled===false&&reminderEligible()?'<div class="evo-alert evo-reminder"><span>Seu desempenho merece uma revisão. Há novos registros para analisar.</span><button class="btn small" data-s4="viewStats">Ver estatísticas</button><button class="btn small ghost" data-s4="dismissReminder">Depois</button><button class="btn small ghost" data-s4="disableReminder">Desativar</button></div>':"";
  return upper+base+mentorNotice()+remind+miniWeek;
 }
-function profileDecor(base){
- return base+'<section class="card"><div class="card-head"><h2>Evolução e orientador</h2><button class="btn primary small" data-s4="viewStats">Abrir estatísticas</button></div><p class="note">Análises diárias, semanais, mensais e anuais, descanso, consistência, carga e recomendações contextualizadas.</p>'+overviewMini()+'</section>';
-}
+function profileDecor(base){return base;}
 function overviewMini(){
  const closed=Object.keys(ev.closed);
  return '<div class="row"><span class="status">'+closed.length+' dia(s) finalizado(s)</span><span class="status">'+pendingDates().length+' fechamento(s) pendente(s)</span><span class="status">'+ev.milestones.length+' conquista(s) fundamentada(s)</span></div>';
@@ -1345,7 +1362,8 @@ function decorate(route,base){
  if(route==="inicio")return homeDecor(base);
  if(route==="perfil")return profileDecor(base);
  if(route==="planejamento")return calendarDecor(base);
- if(route==="evolucao"){if(ev.settings.mentorEnabled!==false&&ev.mentor.reviewDay!==today())markViewed();return viewEvolution();}
+ if(route==="evolucao"){if(evolutionSection==="mentor"&&ev.settings.mentorEnabled!==false&&ev.mentor.reviewDay!==today())markViewed();return viewEvolution();}
+ if(route==="configuracoes"&&C.preferenceSection==="mentor")return base+mentorPreferences();
  if(route==="fechamento")return dayReview(state.date);
  return base;
 }
@@ -1361,7 +1379,7 @@ function markViewed(){
  }
  ev.lastStatsView=now();ev.mentor.lastViewed=now();ev.mentor.lastReadSignature=analysis.digest;ev.mentor.dismissedSignature="";ev.mentor.snoozeUntil="";mentorOptionsOpen=false;C.save();
 }
-function goView(){period="week";referenceDate=state.date;markViewed();C.go("evolucao");}
+function goView(section="mentor"){evolutionSection=section;if(section!=="timing"){period="week";referenceDate=state.date;}if(section!=="timing")markViewed();C.go("evolucao");}
 function confirmSubmit(data){
  if(!data.has("reviewed"))throw Error("Confirme a revisão dos registros.");
  const date=String(data.get("date")||"");
@@ -1389,13 +1407,14 @@ const actions={
  reviewDate(b){const date=b.dataset.date||state.date;if(date<first()||!validDate(date))return;state.date=date;C.save();C.go("fechamento");},
  backHome(){C.go("inicio")},
  backProfile(){C.go("perfil")},
- viewStats(){goView()},
+ viewStats(){goView("stats")},
+ viewTiming(){goView("timing")},
  mentorOpen(){goView()},
  mentorQuick(){
   if(document.querySelector?.("#view .evo-boss")){markViewed();document.querySelector("#view .evo-boss")?.scrollIntoView?.({block:"start"});return;}
   markViewed();C.render();C.openModal("Conversar com Orientador",'<div id="s4-mentor-quick">'+mentorPanel()+'</div>');
  },
- mentorStats(){if(document.getElementById?.("s4-mentor-quick")){C.closeModal();goView();}statsExpanded=true;const node=document.getElementById?.("evo-boss-statistics");if(node){node.open=true;node.scrollIntoView?.({behavior:"smooth",block:"start"});}},
+ mentorStats(){if(document.getElementById?.("s4-mentor-quick"))C.closeModal();goView("stats");},
  mentorAcceptGoal(){const d=mentorVisualData(),target=Number(mentorDraftTarget===null?d.proposal??60:mentorDraftTarget);if(!Number.isInteger(target)||target<0||target>100)return C.notify("Meta inválida.");const start=add(periodStart("week",today()),7);ev.mentor.goal={target,weekStart:start,weekEnd:add(start,6),createdAt:now(),suggested:d.proposal,baseline:d.previous.score,scoringVersion:4,profile:mentorTone()};mentorDraftTarget=target;C.save();C.render();C.notify("Compromisso semanal registrado. O Orientador vai cobrar o resultado.");const quick=document.getElementById?.("s4-mentor-quick");if(quick)quick.innerHTML=mentorPanel();},
  mentorOptions(){mentorOptionsOpen=!mentorOptionsOpen;C.render()},
  mentorSnooze(b){const min=Number(b.dataset.min);if(![10,15,1440].includes(min))return;const until=min===1440?new Date(new Date().setHours(23,59,59,999)):new Date(Date.now()+min*60000);ev.mentor.snoozeUntil=until.toISOString();ev.mentor.lastDelivery=now();mentorOptionsOpen=false;C.save();C.render()},
@@ -1437,7 +1456,7 @@ document.addEventListener("change",event=>{
  if(event.target.id==="s4-mentor-interval"){ev.settings.mentorInterval=Number(event.target.value)||7;C.save();C.render();}
  if(event.target.id==="s4-reminders"){ev.settings.reminders=event.target.checked;C.save();C.render();}
 });
-window.OrbitaStage4={decorate,afterRender(){
+window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(){
  const unread=mentorUnreadCount();
  const showBadge=unread>0&&ev.settings.mentorNotices!==false;
  const badge=document.getElementById?.("s4-mentor-top-badge");
@@ -1448,6 +1467,6 @@ window.OrbitaStage4={decorate,afterRender(){
   if(!previous&&node.insertAdjacentHTML)node.insertAdjacentHTML("beforeend",'<span class="evo-mentor-badge" title="Consultar o Orientador" aria-label="Consultar o Orientador">'+unread+'</span>');
   else if(previous){previous.textContent=String(unread);previous.title="Consultar o Orientador";}
  }
-},inspect:{get model(){return ev},reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
+},inspect:{get model(){return ev},reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
 C.render();
 })();

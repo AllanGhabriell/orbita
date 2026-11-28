@@ -629,7 +629,7 @@ function studyView(){
  '<section class="card"><div class="card-head"><h2>Sessões · '+E(fmt(s.date,false))+'</h2><div class="row"><button class="btn small ghost" data-s3="prevStudyDay">‹</button><button class="btn small ghost" data-s3="studyToday">Hoje</button><button class="btn small ghost" data-s3="nextStudyDay">›</button></div></div>'+tinySessions(s.date)+'<div class="row" style="margin-top:13px"><button class="btn small primary" data-s3="openPlanner">Organizar a semana</button><button class="btn small ghost" data-s3="openLibrary">Biblioteca</button><button class="btn small ghost" data-s3="openMethods">Modalidades</button><button class="btn small ghost" data-s3="studyStats">Estatísticas</button></div></section>'+loadPanel(s.date);
 }
 function cycleDetail(c){
- if(!c)return studyView();
+ if(!c)return studyLibraryView();
  const active=studiedSubjects(c),progress=cycleProgress(c),stats=summarize({cycleId:c.id});
  const all=db.sessions.filter(x=>x.cycleId===c.id&&!x.archived);
  return '<div class="hero-row"><div><div class="overline">'+E(c.area)+'</div><h1>'+E(c.title)+'</h1><p class="kicker">'+(c.goalId?E(s.goals.find(g=>g.id===c.goalId)?.title||"Objetivo indisponível"):"Ciclo independente de metas")+'</p></div><div class="row"><button class="btn small ghost" data-s3="backStudies">← Ciclos</button><button class="btn small" data-s3="editCycle" data-id="'+A(c.id)+'">Editar ciclo</button></div></div>'+
@@ -719,34 +719,37 @@ function plannerView(){
  plannerPreview(plannerSelectedDate)+
  '<p class="note">Cada cartão corresponde a uma sessão. Hoje aparece dourado e dias anteriores ficam cinza. Arraste uma sessão antiga para copiar; para sessões atuais e futuras, escolha Copiar ou Mover ao soltar. No celular, use as ações da sessão. Matérias futuras que seguem o ciclo são previsões, não compromissos fixos: podem mudar conforme as conclusões reais.</p>';
 }
+const expandedCatalog=new Set();
+document.addEventListener("toggle",e=>{const id=e.target?.dataset?.orbCycle;if(id){if(e.target.open)expandedCatalog.add(id);else expandedCatalog.delete(id);}},true);
+function catalogProgress(c){const p=cycleProgress(c);return p.cur?p.cur.title+" · "+p.count+"/"+p.required+" sessões":"Nenhuma matéria ativa";}
 function studyLibraryView(){
+ if(!C.availabilityReady()&&!db.cycles.length)return studyView();
  const cycles=db.cycles.filter(x=>!x.archived);
- const activeMethods=db.methods.filter(x=>!x.archived);
- return '<div class="hero-row"><div><div class="overline">CADASTRE UMA VEZ</div><h1>Biblioteca de estudos</h1><p class="kicker">Esses cadastros alimentam os seletores do planejamento. Você não precisará redigitar área, objetivo nem matéria.</p></div><div class="row"><button class="btn small ghost" data-s3="openPlanner">← Planejamento</button><button class="btn primary" data-s3="newCycle">+ Ciclo</button></div></div>'+
- '<section class="card study-library-section"><div class="card-head"><h2>Ciclos, áreas e matérias</h2>'+tag(cycles.length+" ciclos")+'</div>'+
- (cycles.length?cycles.map(c=>'<div class="study-library-cycle"><div class="study-library-cycle-head"><div><strong>'+E(c.title)+'</strong><small>'+E(c.area)+' · '+E(s.goals.find(g=>g.id===c.goalId)?.title||"Sem objetivo vinculado")+'</small></div><div class="row"><button class="btn small ghost" data-s3="editCycle" data-id="'+A(c.id)+'">Editar ciclo</button><button class="btn small" data-s3="addSubject" data-cycle="'+A(c.id)+'">+ Matéria</button><button class="btn small ghost" data-s3="selectCycle" data-id="'+A(c.id)+'">Sequência</button></div></div>'+
+ const archived=db.cycles.filter(x=>x.archived);
+ return '<div class="hero-row"><div><h1>Meus estudos</h1></div><div class="row"><button class="btn small ghost" data-s3="openPlanner">Planejar semana</button><button class="btn primary" data-s3="newCycle">+ Ciclo</button></div></div>'+
+ '<section class="card study-library-section"><div class="card-head"><h2>Ciclos de estudo</h2>'+tag(cycles.length+" ciclos")+'</div>'+
+ (cycles.length?cycles.map(c=>'<details class="study-library-cycle orb-cycle-group" data-orb-cycle="'+A(c.id)+'" '+(expandedCatalog.has(c.id)?"open":"")+'><summary><span><strong>'+E(c.title)+'</strong><small>'+E(c.area)+' · '+E(s.goals.find(g=>g.id===c.goalId)?.title||"Sem objetivo vinculado")+'</small><small>'+E(catalogProgress(c))+'</small></span><small>'+studiedSubjects(c).length+' matérias</small></summary><div class="study-library-cycle-head"><div class="row"><button class="btn small ghost" data-s3="editCycle" data-id="'+A(c.id)+'">Editar ciclo</button><button class="btn small" data-s3="addSubject" data-cycle="'+A(c.id)+'">+ Matéria</button><button class="btn small ghost" data-s3="selectCycle" data-id="'+A(c.id)+'">Sequência</button>'+(cycleProgress(c).cur?'<button class="btn small ghost" data-s3="planForCycle" data-cycle="'+A(c.id)+'">Planejar sessões</button>':'')+'</div></div>'+
  (studiedSubjects(c).length?studiedSubjects(c).map(sub=>'<div class="study-library-sub"><div class="study-library-sub-head"><div><strong>'+E(sub.title)+'</strong><small>'+(sub.paused?"Pausada · ":"")+sub.targetSessions+' conclusão(ões) por etapa</small></div><div class="row"><button class="btn small ghost" data-s3="editSubject" data-id="'+A(sub.id)+'">Editar</button><button class="btn small ghost" data-s3="newTopic" data-subject="'+A(sub.id)+'">+ Assunto</button></div></div>'+
- (db.topics.filter(t=>t.subjectId===sub.id&&!t.archived).length?'<div class="study-library-topics">'+db.topics.filter(t=>t.subjectId===sub.id&&!t.archived).map(t=>'<span class="study-library-topic">'+E(t.title)+' <button class="study-library-topic-action" title="Editar assunto" data-s3="editTopic" data-id="'+A(t.id)+'">✎</button><button class="study-library-topic-action" title="Excluir assunto" data-s3="deleteTopic" data-id="'+A(t.id)+'">×</button></span>').join("")+'</div>':'<small class="study-library-empty">Sem assuntos cadastrados. O assunto é opcional no planejamento.</small>')+'</div>').join(""):'<p class="note">Cadastre matérias antes de planejar.</p>')+'</div>').join(""):'<p class="note">Crie seu primeiro ciclo para começar.</p>')+'</section>'+
- '<section class="card study-library-section"><div class="card-head"><h2>Modalidades</h2><button class="btn small primary" data-s3="newMethod">+ Modalidade</button></div>'+
- (activeMethods.length?'<div class="study-library-methods">'+activeMethods.map(m=>'<div class="study-library-method"><span>'+E(m.title)+'</span><button class="btn small ghost" data-s3="editMethod" data-id="'+A(m.id)+'">Editar</button></div>').join("")+'</div>':'<p class="note">Sem modalidades cadastradas. Você pode criá-las aqui e selecioná-las no planejamento.</p>')+
- '<div class="row"><button class="btn small ghost" data-s3="openMethods">Gerenciar modalidades e arquivos</button></div></section>';
+ (db.topics.filter(t=>t.subjectId===sub.id&&!t.archived).length?'<div class="study-library-topics">'+db.topics.filter(t=>t.subjectId===sub.id&&!t.archived).map(t=>'<span class="study-library-topic">'+E(t.title)+' <button class="study-library-topic-action" title="Editar assunto" data-s3="editTopic" data-id="'+A(t.id)+'">✎</button><button class="study-library-topic-action" title="Excluir assunto" data-s3="deleteTopic" data-id="'+A(t.id)+'">×</button></span>').join("")+'</div>':'<small class="study-library-empty">Sem assuntos cadastrados. O assunto é opcional no planejamento.</small>')+'</div>').join(""):'<p class="note">Cadastre matérias antes de planejar.</p>')+'</details>').join(""):'<p class="note">Crie seu primeiro ciclo para começar.</p>')+'</section>'+
+ (archived.length?'<details class="card"><summary>Ciclos arquivados · '+archived.length+'</summary><div class="simple-list">'+archived.map(x=>'<div class="list-entry"><div class="list-main"><strong>'+E(x.title)+'</strong><small>'+E(x.area)+'</small></div><button class="btn small" data-s3="restoreCycle" data-id="'+A(x.id)+'">Reativar</button><button class="btn small ghost" data-s3="selectCycle" data-id="'+A(x.id)+'">Consultar</button></div>').join("")+'</div></details>':'');
 }
 function statsView(){
  const v=summarize(),recent=summarize({from:add(day(),-29),to:day()});
  const sections=[["Áreas de estudo",v.groups.areas],["Matérias (todas as áreas)",v.groups.disciplines],["Assuntos",v.groups.topics],["Modalidades",v.groups.methods],["Ciclos",v.groups.cycles]];
- return '<div class="hero-row"><div><div class="overline">RESULTADOS REGISTRADOS</div><h1>Estatísticas de estudo</h1><p class="kicker">Horas reais são contabilizadas somente quando informadas.</p></div><button class="btn ghost" data-s3="backStudies">← Estudos</button></div>'+
+ return '<div class="hero-row"><div><div class="overline">RESULTADOS REGISTRADOS</div><h1>Estatísticas de estudo</h1><p class="kicker">Horas reais são contabilizadas somente quando informadas.</p></div></div>'+
  '<div class="study-dashboard-grid">'+statCard("Horas reais",minuteLabel(v.actualMin),v.actualRecorded+" sessões com tempo")+statCard("Horas planejadas",minuteLabel(v.plannedMin),v.sessions+" sessões previstas")+statCard("Últimos 30 dias",minuteLabel(recent.actualMin),recent.completed+" concluídas")+'</div>'+
  (v.unrecorded?'<div class="action-strip"><span class="icon">◷</span><p>'+v.unrecorded+' sessão(ões) ainda não têm duração real registrada; não foram consideradas como zero minutos de estudo.</p></div>':"")+
  sections.map(([title,items])=>'<section class="card"><div class="card-head"><h2>'+E(title)+'</h2></div><div class="study-summary-list">'+(Object.keys(items).length?Object.entries(items).sort((a,b)=>b[1].minutes-a[1].minutes).map(([k,q])=>'<div class="study-summary-line"><div><strong>'+E(k)+'</strong><small>'+q.completed+' concluída(s) · '+q.recorded+'/'+q.sessions+' com tempo real</small></div><b>'+minuteLabel(q.minutes)+'</b></div>').join(""):'<p class="note">Sem registros suficientes nesta dimensão.</p>')+'</div></section>').join("");
 }
 let detailCycle="",screen="cycles";
+function area(){return screen==="planner"?"planejamento":screen==="stats"?"perfil":"organizar";}
 function decorate(route,base){
  if(route==="inicio"&&C.availabilityReady()){
   const needle='<div class="grid-2 dashboard-panels">';
   if(base.includes(needle))return base.replace(needle,needle+homePanel())+loadPanel(s.date);
   return base+homePanel()+loadPanel(s.date);
  }
- if(route==="organizar")return base.replace('<div class="tab-line">','<div class="row"><button class="btn small" data-s3="openStudies">◉ Gerenciar ciclos e estudos</button><button class="btn small ghost" data-s3="openMethods">Modalidades</button></div><div class="tab-line">');
+ if(route==="organizar")return base;
  if(route==="planejamento")return base+'<section class="card"><div class="card-head"><h2>Sessões planejadas · '+E(spanDate(s.date))+'</h2><button class="btn small" data-s3="openPlanner">Organizar estudos</button></div>'+tinySessions(s.date)+'</section>'+loadPanel(s.date);
  if(route==="estudos"){
   if(screen==="cycle"&&detailCycle)return cycleDetail(cycle(detailCycle));
@@ -754,7 +757,7 @@ function decorate(route,base){
   if(screen==="library")return studyLibraryView();
   if(screen==="methods")return methodsView();
   if(screen==="stats")return statsView();
-  return studyView();
+  return studyLibraryView();
  }
  return base;
 }
@@ -1057,8 +1060,8 @@ const actions={
  chooseNext(el){const x=subject(el.dataset.id),c=x&&cycle(x.cycleId);if(!c||x.paused||x.archived)return notify("Reative a matéria primeiro.");if(c.currentSubjectId!==x.id){const pending=stepSessions(c);if(pending.length)c.stepNo++;c.currentSubjectId=x.id;logs("cycle_next_manual",{cycleId:c.id,subjectId:x.id,previousStepSessions:pending.map(q=>q.id)});save();render();notify("Próxima matéria ajustada manualmente.");}},
  copySession(el){const x=session(el.dataset.id);if(!x)return;const nextDate=add(x.date,1);if(!editable(nextDate))return;const kind=x.kind==="cycle"?"reinforcement":x.kind;const c=cycle(x.cycleId);if(c?.archived)return notify("Ciclo arquivado. Reative-o para copiar sessões.");const copy={...x,id:unique(),date:nextDate,kind,stepNo:0,status:"pending",actualMin:null,actualTime:"",completedAt:null,focusId:"",createdAt:now()};db.sessions.push(copy);logs("session_copied",{fromId:x.id,toId:copy.id,date:nextDate});save();render();notify("Sessão copiada para o dia seguinte como estudo complementar, sem duplicar conclusão.");},
  copyMethod(el){const x=method(el.dataset.id);if(!x)return;saveMethod({title:x.title+" (cópia)",description:x.description});save();render();notify("Modalidade copiada.");},
- openStudies(){screen="cycles";detailCycle="";C.go("estudos")},
- backStudies(){screen="cycles";detailCycle="";plannerSelection.clear();render()},
+ openStudies(){screen="library";detailCycle="";C.go("estudos")},
+ backStudies(){screen="library";detailCycle="";plannerSelection.clear();C.go("estudos")},
  selectCycle(el){screen="cycle";detailCycle=el.dataset.id;C.go("estudos")},
  newCycle(){if(!C.availabilityReady())return notify("Configure sua disponibilidade antes de criar ciclos.");cycleModal()},editCycle(el){cycleModal(el.dataset.id)},
  addSubject(el){subjectModal(null,el.dataset.cycle||detailCycle)},editSubject(el){subjectModal(el.dataset.id)},
@@ -1355,6 +1358,6 @@ document.addEventListener("pointerup",ev=>{
 document.addEventListener("pointercancel",ev=>{if(homeDrag?.pointer===ev.pointerId)homeDragClear();});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&homeDrag)homeDragClear();});
 window.addEventListener?.("blur",homeDragClear);
-window.OrbitaStage3={decorate,inspect:{get model(){return db},saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
+window.OrbitaStage3={decorate,area,section:()=>screen,inspect:{get model(){return db},saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
 render();
 })();

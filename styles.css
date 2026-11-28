@@ -581,3 +581,24 @@ body[data-theme="light"] .mobile-nav{
 }
 @media(prefers-reduced-motion:reduce){.home-visibility-eye,.home-visibility-eye svg,.study-daily-panel .study-summary-chevron{transition:none!important}}
 body.motion-off .home-visibility-eye,body.motion-off .home-visibility-eye svg,body.motion-off .study-daily-panel .study-summary-chevron{transition:none!important}
+
+/* 5.51 — compact section navigation, deliberately scoped outside Início. */
+#view:not([data-route="inicio"]) .orb-area-tabs{display:flex;gap:4px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--border);padding:0 0 7px;margin-bottom:3px}
+#view:not([data-route="inicio"]) .orb-area-tab{background:transparent;color:var(--muted);border:1px solid transparent;border-radius:7px;font:inherit;font-size:13px;font-weight:600;padding:8px 12px;cursor:pointer}
+#view:not([data-route="inicio"]) .orb-area-tab:hover{background:var(--surface3);color:var(--text)}
+#view:not([data-route="inicio"]) .orb-area-tab.is-active{background:var(--surface3);border-color:var(--borderStrong);color:var(--text)}
+#view:not([data-route="inicio"]) .orb-area-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#view[data-area="organizar"] .orb-cycle-group>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;padding:8px 0}
+#view[data-area="organizar"] .orb-cycle-group>summary::-webkit-details-marker{display:none}
+#view[data-area="organizar"] .orb-cycle-group>summary>span{display:flex;flex-direction:column;gap:4px;min-width:0}
+#view[data-area="organizar"] .orb-cycle-group>summary>small{color:var(--muted);white-space:nowrap}
+#view[data-area="organizar"] .orb-cycle-group>summary:after{content:"";width:8px;height:8px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);flex:none;margin-right:3px}
+#view[data-area="organizar"] .orb-cycle-group[open]>summary:after{transform:rotate(45deg)}
+#view[data-area="organizar"] .orb-cycle-group[open]>summary{margin-bottom:8px}
+
+#view[data-area="perfil"] .orb-study-trend{display:block;width:100%;height:auto;overflow:visible;max-height:280px;color:var(--muted)}
+#view[data-area="perfil"] .orb-study-trend text{fill:currentColor;font-size:11px;font-family:inherit}
+#view[data-area="perfil"] .orb-chart-grid{stroke:var(--borderStrong);stroke-dasharray:4 5;stroke-width:1;opacity:.65}
+#view[data-area="perfil"] .orb-chart-axis{fill:none;stroke:var(--muted);stroke-width:1}
+#view[data-area="perfil"] .orb-chart-line{fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#view[data-area="perfil"] .orb-chart-point{fill:var(--accent);stroke:var(--bg2);stroke-width:1}
