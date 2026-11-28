@@ -20,3 +20,5 @@ O título Estudos de hoje é o próprio controle de recolher/exibir os indicador
 No navegador de datas do Início, clique simples avança um dia; manter a seta pressionada percorre dias continuamente até soltar, cancelar ou atingir a primeira data disponível. A data atual usa a cor normal do texto; datas anteriores e futuras recebem cinza suave da própria paleta do tema. Fundo, borda e seta mantêm a aparência original.
 
 No Início, H retorna a hoje; I retorna de outra tela ao Início sem alterar a data consultada. As dicas aparecem no hover dos controles correspondentes. Olhos dos focos/tarefas e chevron dos estudos são revelados pelo hover de sua seção ou foco visível de teclado, sem deslocamento. Em toque ficam acessíveis sempre. Preferências permite exibi-los sempre; respeitar redução de movimento.
+
+A pressão das setas muda a data imediatamente, inicia a repetição após 300 ms e continua a cada 150 ms enquanto pressionada. A soltura, cancelamento, perda de foco ou primeira data disponível encerram a repetição sem um passo extra. As setas físicas do teclado também aceitam a repetição nativa fora de campos de edição.

@@ -45,7 +45,7 @@ try{
   const r=await page.$eval(arrow(dir),e=>{const b=e.getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2};});
   const target=await dateDelta(delta);
   await page.mouse.move(r.x,r.y);await page.mouse.down();
-  await page.waitForFunction(({target,dir})=>dir==="next"?window.OrbitaCore.state.date>=target:window.OrbitaCore.state.date<=target,{}, {target,dir});
+  await page.waitForFunction(({target,dir})=>dir==="next"?window.OrbitaCore.state.date>=target:window.OrbitaCore.state.date<=target,{timeout:5000}, {target,dir});
   await page.mouse.up();
   const stopped=await dateValue();await new Promise(r=>setTimeout(r,400));assert.equal(await dateValue(),stopped,"soltar interrompe a repetição");
  }

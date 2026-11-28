@@ -37,3 +37,5 @@ A versão 5.39 acrescenta navegação contínua por pressão nas setas do Iníci
 A versão 5.40 acrescenta atalhos H/I com proteção de edição, modais e menus, dicas de hover e apresentação discreta dos controles de visibilidade. A preferência de exibição permanece em settings.visibilityControls (hover por padrão, always opcional), sem alteração dos filtros ou registros existentes. Sem migração SQL.
 
 A versão 5.41 substitui o dourado por texto normal na data corrente e tom discretamente atenuado nas demais datas, em ambos os temas. Alteração exclusivamente visual; a revisão de sincronização e do mobile permanece separada.
+
+A versão 5.42 corrige a navegação contínua: captura o ponteiro no contêiner estável antes de recriar os controles, avança imediatamente no pressionamento, mantém a repetição até soltar e evita o clique duplicado. Acrescenta teste isolado com mouse e toque no navegador. Sem alterações na sincronização ou nos registros.

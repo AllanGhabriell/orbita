@@ -73,22 +73,22 @@ if(window.OrbitaStage6&&typeof window.OrbitaStage6.decorate==="function")content
 if(window.OrbitaCouncilExport?.decorate)content=window.OrbitaCouncilExport.decorate(route,content);
 $("view").dataset.route=route;$("view").innerHTML=page(content);if(route==="inicio")for(const control of document.querySelectorAll('#view [data-action="goToday"]')){control.title="Hoje (H)";control.setAttribute("aria-keyshortcuts","H");}window.OrbitaStage8?.afterRender?.(route);window.OrbitaStage4?.afterRender?.(route);}
 function dateNavigator(){const current=state.date===today();return '<div class="date-nav"><button type="button" class="btn square" data-action="prevDay" '+(addDays(state.date,-1)<state.firstAccess?"disabled":"")+' aria-label="Dia anterior" title="Dia anterior (←)" aria-keyshortcuts="ArrowLeft">‹</button><button type="button" class="btn date-button" data-action="jumpDate" title="Escolher data · H: hoje"'+(current?' aria-current="date"':'')+'><span class="'+(current?'date-label is-today':'date-label')+'">'+esc(shortDate(state.date))+'</span> ▾</button><button type="button" class="btn square" data-action="nextDay" aria-label="Próximo dia" title="Próximo dia (→)" aria-keyshortcuts="ArrowRight">›</button></div>';}
-/* Pointer hold lives outside the rendered HTML; the date controls are recreated on each step. */
+/* Keep capture on the stable view, never on a button removed by render(). */
 function stopDatePress(pointerId){
  const p=datePress;if(!p||(pointerId!==undefined&&pointerId!==p.id))return;
  datePress=null;clearTimeout(p.timer);
- if(p.repeated)suppressDateClick=true;
- // Keep pointer capture until the native pointerup/cancel, to avoid redirecting a release onto another control.
+ // Native release/cancellation ends capture; no click should add another date.
+}
+function stepDatePress(p){
+ if(datePress!==p||route!=="inicio"||document.hidden||$("modal-host").innerHTML){stopDatePress(p.id);return false;}
+ const next=addDays(state.date,p.direction);
+ if(next<state.firstAccess){stopDatePress(p.id);return false;}
+ updateDate(next);
+ if(p.direction<0&&state.date<=state.firstAccess)stopDatePress(p.id);
+ return datePress===p;
 }
 function repeatDatePress(p){
- if(datePress!==p||route!=="inicio"||document.hidden||$("modal-host").innerHTML){stopDatePress(p.id);return;}
- const next=addDays(state.date,p.direction);
- if(next<state.firstAccess){stopDatePress(p.id);return;}
- if(!p.repeated){p.repeated=true;suppressDateClick=true;try{$("view").setPointerCapture?.(p.id);}catch{}}
- updateDate(next);
- if(datePress!==p)return;
- if(p.direction<0&&state.date<=state.firstAccess){stopDatePress(p.id);return;}
- p.timer=setTimeout(()=>repeatDatePress(p),180);
+ if(stepDatePress(p))p.timer=setTimeout(()=>repeatDatePress(p),150);
 }
 document.addEventListener("pointerdown",e=>{
  if(e.isPrimary===false||e.button!==0)return;
@@ -96,16 +96,23 @@ document.addEventListener("pointerdown",e=>{
  if(route!=="inicio"||$("modal-host").innerHTML)return;
  const button=e.target.closest?.('.date-nav [data-action="prevDay"], .date-nav [data-action="nextDay"]');
  if(!button||button.disabled)return;
- const p={id:e.pointerId,direction:button.dataset.action==="prevDay"?-1:1,x:e.clientX,y:e.clientY,repeated:false,timer:null};
- datePress=p;p.timer=setTimeout(()=>repeatDatePress(p),350);
+ const p={id:e.pointerId,direction:button.dataset.action==="prevDay"?-1:1,timer:null};
+ datePress=p;suppressDateClick=true;
+ // Capture BEFORE changing the date: the arrow will be replaced by the next render.
+ e.preventDefault?.();
+ try{$("view").setPointerCapture?.(p.id);}catch{}
+ if(stepDatePress(p))p.timer=setTimeout(()=>repeatDatePress(p),300);
 },true);
 document.addEventListener("pointermove",e=>{
- const p=datePress;if(p&&p.id===e.pointerId&&!p.repeated&&Math.hypot(e.clientX-p.x,e.clientY-p.y)>12)stopDatePress(e.pointerId);
+ const p=datePress;if(p&&p.id===e.pointerId&&e.pointerType==="mouse"&&e.buttons===0)stopDatePress(e.pointerId);
 },true);
 document.addEventListener("pointerup",e=>stopDatePress(e.pointerId),true);
 document.addEventListener("pointercancel",e=>stopDatePress(e.pointerId),true);
 document.addEventListener("lostpointercapture",e=>{if(e.target===$("view"))stopDatePress(e.pointerId);},true);
-document.addEventListener("contextmenu",e=>{if(datePress&&e.target.closest?.('.date-nav [data-action="prevDay"], .date-nav [data-action="nextDay"]'))e.preventDefault();},true);
+// Window-level release also handles a pointer released outside the content area.
+window.addEventListener("pointerup",e=>stopDatePress(e.pointerId),true);
+window.addEventListener("pointercancel",e=>stopDatePress(e.pointerId),true);
+document.addEventListener("contextmenu",e=>{if(datePress||e.target.closest?.('.date-nav [data-action="prevDay"], .date-nav [data-action="nextDay"]'))e.preventDefault();},true);
 window.addEventListener("blur",()=>stopDatePress());
 window.addEventListener("pagehide",()=>stopDatePress());
 function renderHome(){
@@ -270,8 +277,9 @@ if(t.id==="setting-weekstart"){state.settings.weekStart=Number(t.value);save();r
 $("theme-switch").addEventListener("click",()=>{state.settings.theme=state.settings.theme==="dark"?"light":"dark";save();render();});
 document.addEventListener("keydown",(e)=>{
  if(e.key==="Escape"&&$("modal-host").innerHTML){closeModal();return;}
- if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat)return;
+ if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
  const key=String(e.key).toLowerCase(),arrow=["ArrowLeft","ArrowRight"].includes(e.key);
+ if(e.repeat&&!arrow)return;
  if(!(route==="inicio"&&(key==="h"||arrow))&&!(route!=="inicio"&&key==="i"))return;
  if($("modal-host").innerHTML||document.querySelector?.("#s8-image-viewer, #s8-context, #s2-status-menu, .s7-flyout:not([hidden]), [role='dialog']"))return;
  if(e.target?.closest?.('input, textarea, select, button, a, [contenteditable], [role="slider"], [role="textbox"], [role="dialog"], #s8-floating-root')||window.getSelection?.()?.toString())return;
