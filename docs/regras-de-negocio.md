@@ -18,6 +18,6 @@
 - Próxima sessão segue a fila elegível, incluindo previsão de ciclo; não selecionar sessão já iniciada ou concluída para novo vínculo. Reserva válida permanece ao iniciar. Manter vínculos específicos.
 
 ## Evolução e integridade
-- Fechamento explícito e cronológico. Dados do dia fechado somente leitura. Cronômetro ativo impede fechamento da data correspondente.
-- Revisão provisória não equivale a conclusão definitiva. Relatórios usam dados reais e distinguem registros faltantes. Relatório para o Conselho factual, sem alterar registros.
+- A data termina automaticamente na virada do calendário local, sem exigir confirmação antecipada. Dias anteriores com compromissos aguardam revisão; confirmação explícita e cronológica torna os dados definitivos e somente leitura. Cronômetro ativo impede confirmação da data correspondente; nenhum tempo é truncado automaticamente.
+- Revisão provisória não equivale a conclusão definitiva. Novas confirmações preservam a avaliação original junto ao snapshot; registros antigos sem avaliação armazenada exibem análise retrospectiva identificada, sem reescrever o histórico. A confirmação individual e em lote mantém os registros ausentes como ausentes. Relatórios usam dados reais e distinguem registros faltantes. Relatório para o Conselho factual, sem alterar registros.
 - Consulte orientador.md para filosofia analítica. Fórmulas, tolerâncias e pesos permanecem na implementação e testes, sem reprodução na interface ou documentação de apresentação.
