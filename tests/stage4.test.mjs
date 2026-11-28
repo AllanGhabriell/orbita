@@ -322,6 +322,20 @@ installHistory(history("done"));
 const isolated=V.reviewTone(todayPattern,true);
 assert.equal(isolated.model.habits.latest[0].streak,1);
 assert.equal(isolated.model.trend.kind,"growth");
+const monthlyHistory=history("done",10);
+for(const [i,day] of monthlyHistory.entries()){
+ day.activities[0].status=i%2===0?"notdone":"done";
+ day.activities.push({id:"second-habit",title:"SPN",type:"habit",status:i%2===0?"notdone":"done"});
+}
+installHistory(monthlyHistory);
+const monthlyDay=structuredClone(todayPattern);
+monthlyDay.activities.push({id:"second-habit",title:"SPN",type:"habit",status:"notdone"});
+const monthlyRating=V.reviewTone(monthlyDay,true);
+assert.equal((monthlyRating.description.match(/Ocorrências não realizadas no último mês:/g)||[]).length,1);
+assert.equal((monthlyRating.description.match(/Identifique o que está impedindo a execução dessas rotinas\./g)||[]).length,1);
+assert.match(V.visualSummary(monthlyDay,true),/evo-analysis-fact/);
+assert.match(V.visualSummary(monthlyDay,true),/<strong>SPN<\/strong><span>6 ocorrências<\/span>/);
+
 const badHistory=history("notdone");installHistory(badHistory);
 const repeated=V.reviewTone(todayPattern,true);
 assert.ok(repeated.rate<isolated.rate,"reincidência diminui a nota");
