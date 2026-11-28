@@ -435,7 +435,7 @@ function selectRange(id,additive=false){
 }
 function selectionAction(act,focusId=null){
  const ids=visibleNotes().map(n=>n.id);
- if(act==="selectAll"){selecting=true;selectedNotes=new Set(ids);}
+ if(act==="selectAll"||act==="selectAllContext"){selecting=true;selectedNotes=new Set(ids);}
  else if(act==="clearSelection"){selecting=true;selectedNotes.clear();selectionAnchor=null;}
  else if(act==="invertSelection"){selecting=true;selectedNotes=new Set(ids.filter(id=>!selectedNotes.has(id)));}
  else{selecting=false;selectedNotes.clear();selectionAnchor=null;}
