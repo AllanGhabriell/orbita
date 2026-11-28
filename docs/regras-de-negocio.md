@@ -14,7 +14,7 @@
 
 ## Lembretes
 - Importância binária e fixação independente. Mural móvel, redimensionável e com zoom; seleção e ações discretas. Cartões e observações não se sobrepõem.
-- Imagens raster compactadas, miniaturas sem recorte, carrossel, visualizador opaco. Preservar texto e anexos, confirmar conversões que eliminam anexos.
+- Imagens raster compactadas, miniaturas sem recorte, carrossel, visualizador opaco. Título e observação têm anexos independentes, com os mesmos controles e limite por área e orçamento total compartilhado. O campo legado images permanece como anexos da observação; titleImages armazena os novos anexos do título. Preservar texto e anexos, confirmar conversões que eliminam anexos de qualquer área.
 - Próxima sessão segue a fila elegível, incluindo previsão de ciclo; não selecionar sessão já iniciada ou concluída para novo vínculo. Reserva válida permanece ao iniciar. Manter vínculos específicos.
 
 ## Evolução e integridade
