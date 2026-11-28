@@ -21,3 +21,5 @@ Asserções simuladas não substituem testes reais no navegador nem validação 
 Aplicação depende de permissões do navegador para som, notificações e instalação; avisos novos com navegador fechado exigem infraestrutura adicional. Para Supabase, consulte CONFIGURAR_SUPABASE.md e migração existente. Nunca divulgar segredos. Não declarar banco ou conta alterados sem execução e verificação. Não expor avaliação em UI/README/configurações; detalhes numéricos estão no código/testes e precisam de backend privado para sigilo real.
 
 ESCOPO.md, CHECKLIST.md e PROGRESSO.md são registros de etapas anteriores. Comportamento vigente deve ser verificado nestes documentos, código, testes e solicitações autorizadas. A versão 5.33 reorganizou avaliação, citações e documentação de agentes. Sem migração SQL.
+
+A versão 5.34 separa o término automático da data da revisão definitiva, preserva a avaliação no snapshot e permite recolher indicadores de estudos. A preferência visual é local ao navegador. Não altera o banco nem reprocessa registros definitivos antigos.
