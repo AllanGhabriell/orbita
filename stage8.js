@@ -35,13 +35,17 @@ function position(){
  const x=clamp(ui.x,8,Math.max(8,width-size-8)),y=clamp(ui.y,8,Math.max(8,height-size-bottom));
  return {size,width,height,bottom,x,y};
 }
-function panelRect(){
+function panelRect(anchor=false){
  const b=position(),m=8;
  const maxW=Math.max(1,b.width-2*m),maxH=Math.max(1,b.height-b.bottom-2*m);
  const w=clamp(Number(ui.width)||340,Math.min(210,maxW),maxW);
  const h=clamp(Number(ui.height)||430,Math.min(160,maxH),maxH);
- const left=clamp(Number.isFinite(ui.panelX)?ui.panelX:b.x+b.size-w,m,Math.max(m,b.width-w-m));
- const top=clamp(Number.isFinite(ui.panelY)?ui.panelY:b.y+b.size-h,m,Math.max(m,b.height-b.bottom-h-m));
+ const maxLeft=Math.max(m,b.width-w-m),maxTop=Math.max(m,b.height-b.bottom-h-m);
+ // Expand from the icon's corner toward the available space, flipping at screen edges.
+ const anchorX=b.x<=maxLeft?b.x:b.x+b.size-w;
+ const anchorY=b.y<=maxTop?b.y:b.y+b.size-h;
+ const left=clamp(!anchor&&Number.isFinite(ui.panelX)?ui.panelX:anchorX,m,maxLeft);
+ const top=clamp(!anchor&&Number.isFinite(ui.panelY)?ui.panelY:anchorY,m,maxTop);
  return {width:w,height:h,left,top};
 }
 function place(){
@@ -52,8 +56,10 @@ function place(){
 function toggleLock(){ui.locked=!ui.locked;C.save();redraw();}
 function resetLayout(){const b=bounds();ui.x=b.width-(b.width<=760?46:49)-18;ui.y=b.height-(b.width<=760?46:49)-b.bottom-18;ui.width=340;ui.height=430;ui.panelX=null;ui.panelY=null;ui.zoom=100;C.save();redraw();}
 function openPanel(){
+ // Re-anchor only on a closed-to-open transition; redraws and linked jumps
+ // while open must not undo a manual move or resize.
+ if(!opened){const r=panelRect(true);ui.panelX=r.left;ui.panelY=r.top;}
  opened=true;
- const r=panelRect();if(!Number.isFinite(ui.panelX))ui.panelX=r.left;if(!Number.isFinite(ui.panelY))ui.panelY=r.top;
  C.save();redraw();
 }
 function closePanel(){

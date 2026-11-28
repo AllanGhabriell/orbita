@@ -16,7 +16,7 @@
 ## Lembretes
 - Importância binária e fixação independente. Mural móvel, redimensionável e com zoom; seleção e ações discretas. Cartões e observações não se sobrepõem.
 - Imagens raster compactadas, miniaturas sem recorte, carrossel, visualizador opaco. Título e observação têm anexos independentes, com os mesmos controles e limite por área e orçamento total compartilhado. O campo legado images permanece como anexos da observação; titleImages armazena os novos anexos do título. Preservar texto e anexos, confirmar conversões que eliminam anexos de qualquer área.
-- URLs HTTP(S) e www. no título e na observação são links seguros em nova aba, sem alterar o texto armazenado. Seleção e exclusão em lote respeitam filtros; exclusão exige confirmação. Coordenadas do ícone fechado e do painel são independentes.
+- URLs HTTP(S) e www. no título e na observação são links seguros em nova aba, sem alterar o texto armazenado. Seleção e exclusão em lote respeitam filtros; exclusão exige confirmação. Coordenadas do ícone fechado e do painel são independentes. Ao reabrir, o painel nasce junto ao ícone e é ajustado aos limites da tela; mover o painel aberto não desloca o ícone.
 - Próxima sessão segue a fila elegível, incluindo previsão de ciclo; não selecionar sessão já iniciada ou concluída para novo vínculo. Reserva válida permanece ao iniciar. Manter vínculos específicos.
 
 ## Evolução e integridade

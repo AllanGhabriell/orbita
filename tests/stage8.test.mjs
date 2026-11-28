@@ -116,7 +116,7 @@ assert.equal(R.targetRows("today").filter(x=>x.label.includes("Matemática")).le
 assert.match(read("stage8.css"),/position:fixed/,"botão permanece fixo na tela");
 assert.match(read("stage8.css"),/safe-area-inset-bottom/,"respeita navegação mobile");
 assert.ok(read("boot.js").includes('"stage8.js"'),"módulo carregado no bootstrap");
-assert.ok(read("sw.js").includes('"./stage8.js?v=20261128-v5-46-inline-status"'),"PWA inclui arquivo versionado");
+assert.ok(read("sw.js").includes('"./stage8.js?v=20261128-v5-47-anchor-reminders"'),"PWA inclui arquivo versionado");
 console.log("Lembretes: criação, prioridade, conversão segura, botão fixo e cache.");
 
 R.saveNote(form({title:"Baixa fixada",priority:"low",color:"#123456",pinned:"on"}));
@@ -156,7 +156,9 @@ listeners.pointermove[0](event("toggle",15,120,190));
 listeners.pointerup[0](event("toggle",15,120,190));
 assert.deepEqual({x:R.layout.panelX,y:R.layout.panelY},independentPanel,"arrastar ícone não redefine posição do painel");
 const movedIcon={x:R.layout.x,y:R.layout.y};
-R.openPanel();R.closePanel();assert.deepEqual({x:R.layout.x,y:R.layout.y},movedIcon);
+const expectedAnchor=R.panelRect(true);
+R.openPanel();assert.equal(R.panelRect().left,expectedAnchor.left);assert.equal(R.panelRect().top,expectedAnchor.top);
+R.closePanel();assert.deepEqual({x:R.layout.x,y:R.layout.y},movedIcon);
 const oldWidth=window.innerWidth;window.innerWidth=180;R.position();assert.deepEqual({x:R.layout.x,y:R.layout.y},movedIcon,"ajuste visual não sobrescreve coordenadas salvas");window.innerWidth=oldWidth;
 
 assert.match(markup,/class="s8-trigger"/);
@@ -300,3 +302,21 @@ assert.equal(mathNote.link.boundSessionId,"rotation-math","vínculo válido perm
 sessions.find(x=>x.id==="rotation-math").status="done";R.prune();
 assert.equal(mathNote.link,null);
 assert.ok(R.notes.includes(mathNote));
+
+// 5.47: opening from each corner ignores stale panel coordinates, while manual moves remain independent.
+R.closePanel();window.innerWidth=1200;window.innerHeight=800;
+for(const [x,y] of [[20,20],[1100,20],[20,700],[1100,700],[450,300]]){
+ Object.assign(R.layout,{x,y,width:340,height:430,panelX:700,panelY:200,locked:false});
+ R.openPanel();const rect=R.panelRect(),icon=R.position();
+ assert.ok(rect.left<=icon.x+icon.size&&rect.left+rect.width>=icon.x,"mural nasce junto ao ícone no eixo horizontal");
+ assert.ok(rect.top<=icon.y+icon.size&&rect.top+rect.height>=icon.y,"mural nasce junto ao ícone no eixo vertical");
+ assert.ok(rect.left>=8&&rect.left+rect.width<=1192);
+ assert.ok(rect.top>=8&&rect.top+rect.height<=782);
+ const nextLeft=rect.left<400?rect.left+50:rect.left-50;
+ R.layout.panelX=nextLeft;R.openPanel();assert.equal(R.panelRect().left,nextLeft,"abertura repetida não desfaz movimento");
+ R.closePanel();assert.equal(R.layout.x,x);assert.equal(R.layout.y,y);
+}
+window.innerWidth=390;window.innerHeight=720;
+Object.assign(R.layout,{x:340,y:600,width:900,height:900,locked:true});
+R.openPanel();const small=R.panelRect();assert.ok(small.left>=8&&small.left+small.width<=382);assert.ok(small.top>=8&&small.top+small.height<=630);
+R.closePanel();assert.equal(R.layout.x,340);assert.equal(R.layout.y,600);

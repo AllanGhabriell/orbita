@@ -30,3 +30,5 @@ Na 5.44, Offline ou Deslogado permanece identificado ao lado do ponto; hover/foc
 Na 5.45, conflitos apresentam somente diferenças legíveis, sem IDs ou caminhos internos. Nuvem é a escolha inicial; escolha em massa aplica-se a todos os conflitos ou ao conjunto selecionado por Ctrl/Shift. A lista tem rolagem própria e controles de aplicação externos, sem linhas divisórias. Seleções não gravam dados até a confirmação.
 
 Na 5.46, o indicador de sincronização revela somente o texto ao lado do ponto por hover ou foco visível; Offline e Deslogado ficam permanentes. Sem tooltip nativo ou painel automático. Clique/toque abre e fecha os detalhes com acesso às preferências; clique externo e Esc fecham. Respeita redução de movimento.
+
+Na 5.47, abrir o mural a partir do estado fechado ancora o painel no ícone, expandindo para o lado com espaço e respeitando as bordas da tela. Arraste, redimensionamento e redesenhos enquanto aberto mantêm a posição do painel; fechar restaura o ícone à sua posição independente.

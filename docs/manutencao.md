@@ -47,3 +47,5 @@ A versão 5.44 integra registros por ID e ocorrências por chave, comparando a �
 A versão 5.45 compacta a resolução de conflitos, mantém a escolha por registro e resolve metadados de visualização/entrega do Orientador sem perguntar ao usuário. Metas e preferências explícitas continuam protegidas por comparação. Não altera snapshots nem banco. A seleção em massa afeta apenas divergências e exige confirmação final.
 
 A versão 5.46 altera somente a apresentação e interação do indicador de conexão: expansão horizontal, detalhes por ativação explícita, aviso persistente offline/deslogado. Não altera lógica de integração, registros ou banco. Cache renovado e regressões de interface/estado testadas.
+
+A versão 5.47 corrige a ancoragem do mural na abertura, sem modificar registros, vínculos, sincronização ou banco. O painel já aberto não é reposicionado ao redesenhar ou localizar lembretes. Testes cobrem cantos, telas pequenas e coordenadas antigas.
