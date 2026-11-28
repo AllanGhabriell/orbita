@@ -65,13 +65,13 @@ function stopPauseReminder(){
  if(pauseReminderInterval!==null){if(typeof clearInterval==="function")clearInterval(pauseReminderInterval);pauseReminderInterval=null;}
  if(pauseReminderAudio){try{pauseReminderAudio.pause();pauseReminderAudio.currentTime=0;}catch{}pauseReminderAudio=null;}
 }
-function pauseSynthLoop(){
+function pauseSynthLoop(manual=false){
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
  try{
   audioUnlock();audioContext=audioContext||new AC();
-  const rate=audioContext.sampleRate||22050,buffer=audioContext.createBuffer(1,Math.round(rate*1.5),rate),samples=buffer.getChannelData(0),selected=settings().pauseSound;
+  const rate=audioContext.sampleRate||22050,buffer=audioContext.createBuffer(1,Math.round(rate*(manual?5:1.5)),rate),samples=buffer.getChannelData(0),selected=settings().pauseSound;
   const freq=selected==="soft"?440:selected==="bell"?659:784;
-  for(let i=0;i<samples.length;i++){const t=i/rate,part=t%0.5;if(part<.16)samples[i]=Math.sin(2*Math.PI*freq*t)*Math.min(1,part*60)*Math.max(0,1-part/.16)*.35;}
+  for(let i=0;i<samples.length;i++){const t=i/rate,part=manual?t:t%0.5;if(part<.16)samples[i]=Math.sin(2*Math.PI*freq*t)*Math.min(1,part*60)*Math.max(0,1-part/.16)*.35;}
   pauseReminderSource=audioContext.createBufferSource();pauseReminderSource.buffer=buffer;pauseReminderSource.loop=true;
   pauseReminderGain=audioContext.createGain();pauseReminderGain.gain.value=Math.max(0,Math.min(1,Number(settings().volume)/100));
   pauseReminderSource.connect(pauseReminderGain);pauseReminderGain.connect(audioContext.destination);pauseReminderSource.start();return true;
@@ -82,6 +82,11 @@ function startPauseReminder(){
  if(timing.active?.phase!=="paused"||pauseReminderSilenced||timing.active.pauseSoundSilenced)return;
  const mode=settings().pauseReminderMode;
  if(mode==="off"||Number(settings().volume)===0)return;
+ if(mode==="manual"){
+  // Single short beep, then silence until the next five-second cycle.
+  if(!pauseSynthLoop(true))C.notify("O navegador não disponibilizou o áudio do apito.");
+  return;
+ }
  if(mode==="interval"){
   tone("digital");
   pauseReminderInterval=setInterval(()=>{
@@ -879,7 +884,7 @@ function togglePauseSound(){
  const q=settings();
  if(pauseSoundEnabled()){q.lastPauseReminderMode=q.pauseReminderMode;q.pauseReminderMode="off";stopPauseReminder();}
  else{
-  q.pauseReminderMode="continuous";
+  q.pauseReminderMode="manual";
   pauseReminderSilenced=false;
   if(timing.active?.phase==="paused"){timing.active.pauseSoundSilenced=false;audioUnlock();startPauseReminder();}
  }
@@ -1022,7 +1027,7 @@ function settingsPanel(){
  s7SettingRow("Som de conclusão",'<select id="s7-setting-finishSound" aria-label="Som de conclusão">'+soundOptions(q.finishSound)+'</select>')+
  s7SettingRow("Som de pausa",'<select id="s7-setting-pauseSound" aria-label="Som de pausa">'+soundOptions(q.pauseSound)+'</select>')+
  s7SettingRow("Lembrete enquanto o estudo estiver pausado",'<select id="s7-setting-pauseReminderMode" aria-label="Alarme durante toda a pausa">'+
- option("off","Desativado",q.pauseReminderMode)+option("continuous","Som contínuo até silenciar",q.pauseReminderMode)+option("interval","Apitos a cada 20 segundos",q.pauseReminderMode)+'</select>',"Opcional: silenciar não encerra a pausa. Alguns celulares impedem áudio com a tela bloqueada.")+
+ option("off","Desativado",q.pauseReminderMode)+option("continuous","Som contínuo até silenciar",q.pauseReminderMode)+option("interval","Apitos a cada 20 segundos",q.pauseReminderMode)+option("manual","Apito manual a cada 5 segundos",q.pauseReminderMode)+'</select>',"Opcional: silenciar não encerra a pausa. Alguns celulares impedem áudio com a tela bloqueada.")+
  s7SettingRow("Repetir som de conclusão",s7Switch("s7-setting-loopFinish",q.loopFinish,"Repetir som de conclusão"))+
  s7SettingRow("Repetir som de pausa",s7Switch("s7-setting-loopPause",q.loopPause,"Repetir som de pausa"))+
  s7SettingRow("Desligar som por inatividade",'<select id="s7-setting-alarmIdleMinutes" aria-label="Tempo até desligar alarme">'+[["0","Não desligar automaticamente"],["5","5 minutos"],["10","10 minutos"],["15","15 minutos (padrão)"],["30","30 minutos"]].map(([v,t])=>option(v,t,String(q.alarmIdleMinutes))).join("")+'</select>',"O som é silenciado; a sessão e a pausa continuam")+
@@ -1136,7 +1141,7 @@ async function upload(which,file){
  }
 }
 const numeric={goalMin:[1,720],blockMin:[1,180],restMin:[1,90],pauseMinutes:[0,240],volume:[0,100],alarmIdleMinutes:[0,30],inactivityWarningMinutes:[0,120],autoPauseMinutes:[0,30]};
-const strings={mode:["continuous","pomodoro","custom"],finishSound:["orbita","bell","digital","soft","custom","none"],pauseSound:["orbita","bell","digital","soft","custom","none"],pauseReminderMode:["off","continuous","interval"]};
+const strings={mode:["continuous","pomodoro","custom"],finishSound:["orbita","bell","digital","soft","custom","none"],pauseSound:["orbita","bell","digital","soft","custom","none"],pauseReminderMode:["off","continuous","interval","manual"]};
 // Evita dupla contabilização se a pessoa tentar concluir/registrar a sessão com o timer ainda aberto.
 document.addEventListener("click",e=>{
  const b=e.target.closest?.('[data-s3="quickDone"],[data-s3="recordSession"]');
@@ -1260,6 +1265,6 @@ document.addEventListener("change",e=>{
 document.addEventListener("visibilitychange",()=>{tick();});
 window.addEventListener("focus",tick);
 setInterval(tick,1000);
-window.OrbitaStage7={decorate,inspect:{get model(){return timing},tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
+window.OrbitaStage7={decorate,inspect:{get model(){return timing},tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
 C.render();renderAlarm();if(timing.active?.phase==="paused")startPauseReminder();if(timing.alarm&&!timing.alarm.silenced&&!autoSilenceAlarm()){alarmSound(timing.alarm.which);scheduleAlarmTimeout();}tick();
 })();
