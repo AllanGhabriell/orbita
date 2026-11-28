@@ -263,7 +263,7 @@ function reviewTone(snap,final=false){
  return {kind,label,description:remarks.join(" "),rate,quote,model};
 }
 function visualSummary(snap,final=false){
- const n=dailyCounts(snap),rating=reviewTone(snap,final);
+ const n=dailyCounts(snap),rating=final&&snap.reviewRating?snap.reviewRating:reviewTone(snap,final);
  const totalActivities=n.foci+n.tasks+n.habitCount,doneActivities=n.doneFocus+n.tasksDone+n.habitDone;
  const missing=snap.activities.filter(a=>["pending","progress"].includes(a.status)&&(a.type!=="task"||a.dueDate&&a.dueDate<=snap.date)).length+snap.studies.filter(a=>["pending","progress"].includes(a.status)).length;
  const title=final?"Dia finalizado e preservado":"Balanço provisório — dia aberto";
@@ -289,7 +289,7 @@ function visualSummary(snap,final=false){
  return '<section class="evo-finish-hero '+rating.kind+'"><div class="evo-finish-eyebrow">'+(final?"✓ DIA FINALIZADO":"◷ REVISÃO PROVISÓRIA")+'</div>'+
  '<h2>'+E(title)+'</h2><div class="evo-finish-rating">'+E(rating.label)+(rating.rate!==null?'<strong>'+rating.rate+'%</strong>':"")+'</div>'+
  (rating.rate!==null?'<div class="evo-finish-progress"><i style="width:'+rating.rate+'%"></i></div>':"")+
- '<p>'+E(rating.description)+'</p>'+(rating.quote?'<figure class="evo-daily-quote"><blockquote>'+E(rating.quote.quote)+'</blockquote><figcaption>'+E(rating.quote.author)+(rating.quote.translation?" · tradução livre":"")+'</figcaption></figure>':"")+'</section>'+
+ '<details class="evo-feedback-details"><summary>Ver análise detalhada</summary><p>'+E(rating.description)+'</p></details>'+(rating.quote?'<figure class="evo-daily-quote"><blockquote>'+E(rating.quote.quote)+'</blockquote><figcaption>'+E(rating.quote.author)+(rating.quote.translation?" · tradução livre":"")+'</figcaption></figure>':"")+'</section>'+
  '<div class="evo-finish-grid">'+
  '<div><small>Focos</small><strong>'+n.doneFocus+'/'+n.foci+'</strong></div>'+
  '<div><small>Tarefas</small><strong>'+n.tasksDone+'/'+n.tasks+'</strong></div>'+
@@ -369,13 +369,14 @@ function awardMilestones(){
  }
 }
 function finalize(date){
- if(!validDate(date)||date<first()||!beforeNow(date))throw Error("Só é possível finalizar datas anteriores ou iguais a hoje.");
+ if(!validDate(date)||date<first()||date>=today())throw Error("Só é possível confirmar a revisão de datas anteriores.");
  if(isClosed(date))throw Error("Este dia já foi finalizado.");
   if(window.OrbitaStage7?.inspect?.hasActiveForDate(date))throw Error("Encerre o cronômetro da sessão antes de finalizar o dia.");
  const older=pendingDates(date);
  if(older.length)throw Error("Finalize primeiro "+older.length+" dia(s) anterior(es) pendente(s), começando em "+older[0].split("-").reverse().join("/")+".");
  const snap=capture(date);
  snap.confirmed=now();
+ const rating=reviewTone(snap,true); snap.reviewRating=clone({kind:rating.kind,label:rating.label,description:rating.description,rate:rating.rate,quote:rating.quote});
  ev.closed[date]=clone(snap);
  if(!p.closedDays.includes(date))p.closedDays.push(date);
  ev.events||=[];ev.events.push({kind:"day_closed",date,at:snap.confirmed});
@@ -1154,8 +1155,8 @@ function dayReview(date){
  if(!closed)content+='<div class="evo-review-open"><button class="btn small primary" data-s4="openEditableDay" data-date="'+A(date)+'">Editar atividades e estudos deste dia</button><p class="note">Abra o dia, marque ou desmarque os registros e volte para finalizar. Você também pode sair sem encerrar.</p></div>';
  content+='<section class="card"><div class="card-head"><h2>Revisão dos estudos</h2>'+C.tag(n.missingStudyTimes+" tempos não informados")+'</div>'+(
  snap.studies.length?'<div class="review-lines">'+snap.studies.map((x,i)=>reviewStudyLine(x,i)).join("")+'</div>':'<p class="note">Nenhuma sessão de estudo cadastrada.</p>')+'</section>';
- if(!closed&&!unavailable){
- content+='<section class="card evo-confirm"><h2>Finalizar definitivamente</h2><p class="note">Atividades pendentes permanecerão pendentes ou sem registro; não serão inventadas conclusões. A tarefa secundária poderá continuar em dias futuros, mas esta fotografia do dia não poderá ser editada.</p><p class="note">Depois de finalizar, não será possível acrescentar, apagar, remanejar ou corrigir os registros desta data pela interface.</p><form id="s4-finalize"><input type="hidden" name="date" value="'+A(date)+'"><label class="checkline"><input type="checkbox" name="reviewed" required> Revisei atividades, horários, estudos e registros ausentes.</label><div class="field"><label>Digite FINALIZAR para confirmar</label><input name="phrase" type="text" autocomplete="off" required placeholder="FINALIZAR"></div><button class="btn danger" type="submit" '+(remaining.length?"disabled":"")+'>Finalizar dia sem possibilidade de reabertura</button></form></section>';
+ if(!closed&&!unavailable&&date<today()){
+ content+='<section class="card evo-confirm"><h2>Finalizar definitivamente</h2><p class="note">Atividades pendentes permanecerão pendentes ou sem registro; não serão inventadas conclusões. A tarefa secundária poderá continuar em dias futuros, mas esta fotografia do dia não poderá ser editada.</p><p class="note">Depois de finalizar, não será possível acrescentar, apagar, remanejar ou corrigir os registros desta data pela interface.</p><form id="s4-finalize"><input type="hidden" name="date" value="'+A(date)+'"><label class="checkline"><input type="checkbox" name="reviewed" required> Revisei atividades, horários, estudos e registros ausentes.</label><button class="btn danger" type="submit" '+(remaining.length?"disabled":"")+'>Finalizar dia sem possibilidade de reabertura</button></form></section>';
  }
  return content;
 }
@@ -1282,12 +1283,13 @@ function homeDecor(base){
   return '<section class="hero-row"><div><div class="overline">REGISTRO DEFINITIVO</div><h1>'+E(fmt(date,true))+'</h1><p class="kicker">Histórico somente leitura; os dados abaixo foram preservados no fechamento.</p></div><div class="row">'+C.dateNavigator()+(date!==today()?'<button class="btn small ghost" data-action="goToday">Hoje</button>':"")+'<button class="btn small" data-s4="reviewDate" data-date="'+A(date)+'">Relatório diário</button></div></section>'+
   '<div class="evo-alert evo-good">✓ Dia finalizado. Os resultados mostrados pertencem ao registro preservado no fechamento.</div>'+
    
-  '<div class="metrics-grid">'+metric("Focos",ct.doneFocus+"/"+ct.foci)+metric("Sessões",ct.studiesDone+"/"+ct.plannedStudy)+metric("Estudo real",minutes(closed.result.actualStudyMin))+metric("Carga prevista",minutes(closed.plan.totalMin))+'</div>'+
+  '<section class="card">'+visualSummary(closed,true)+'</section>'+
+   '<div class="metrics-grid">'+metric("Focos",ct.doneFocus+"/"+ct.foci)+metric("Sessões",ct.studiesDone+"/"+ct.plannedStudy)+metric("Estudo real",minutes(closed.result.actualStudyMin))+metric("Carga prevista",minutes(closed.plan.totalMin))+'</div>'+
   '<section class="card"><h2 class="section-title">Atividades registradas</h2><div class="review-lines">'+(closed.activities.map(x=>reviewLine(x.title,x.status,x.estimatedMin,x.actualMin)).join("")||'<p class="note">Sem atividades.</p>')+'</div></section>'+
   '<section class="card"><h2 class="section-title">Estudos registrados</h2><div class="review-lines">'+(closed.studies.map((x,i)=>reviewStudyLine(x,i)).join("")||'<p class="note">Sem sessões.</p>')+'</div></section>';
  }
  if(date>today())return base;
- const closeLink='<div class="evo-footer"><button class="btn primary" data-s4="reviewDate" data-date="'+A(date)+'">Finalizar dia</button><button class="btn small ghost" data-s4="viewStats">Evolução</button></div>';
+ const closeLink='<div class="evo-footer">'+(date<today()?'<button class="btn primary" data-s4="reviewDate" data-date="'+A(date)+'">Revisar dia</button>':"")+'<button class="btn small ghost" data-s4="viewStats">Evolução</button></div>';
  const miniWeek=ev.settings.mentorEnabled===false&&lastStudyDayOfWeek(date)?'<div class="evo-alert"><span>Último dia de estudos previsto na semana. O balanço semanal já pode ser consultado como prévia; será definitivo após fechar os dias restantes.</span><button class="btn small" data-s4="viewStats">Ver semana</button></div>':"";
  const remind=ev.settings.mentorEnabled===false&&reminderEligible()?'<div class="evo-alert evo-reminder"><span>Seu desempenho merece uma revisão. Há novos registros para analisar.</span><button class="btn small" data-s4="viewStats">Ver estatísticas</button><button class="btn small ghost" data-s4="dismissReminder">Depois</button><button class="btn small ghost" data-s4="disableReminder">Desativar</button></div>':"";
  return upper+base+mentorNotice()+remind+miniWeek+closeLink;
@@ -1331,7 +1333,7 @@ function markViewed(){
 }
 function goView(){period="week";referenceDate=state.date;markViewed();C.go("evolucao");}
 function confirmSubmit(data){
- if(!data.has("reviewed")||String(data.get("phrase")||"").trim()!=="FINALIZAR")throw Error("Marque a revisão e digite FINALIZAR exatamente.");
+ if(!data.has("reviewed"))throw Error("Confirme a revisão dos registros.");
  const date=String(data.get("date")||"");
  finalize(date);
  showFinishedFeedback([date]);
