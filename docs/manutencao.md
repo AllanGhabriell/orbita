@@ -25,3 +25,5 @@ ESCOPO.md, CHECKLIST.md e PROGRESSO.md são registros de etapas anteriores. Comp
 A versão 5.34 separa o término automático da data da revisão definitiva, preserva a avaliação no snapshot e permite recolher indicadores de estudos. A preferência visual é local ao navegador. Não altera o banco nem reprocessa registros definitivos antigos.
 
 A versão 5.35 melhora a apresentação do balanço diário e armazena suas seções junto à avaliação definitiva. Snapshots antigos conservam texto e pontuação; a apresentação separa frases e elimina repetições literais sem reavaliar o registro.
+
+A versão 5.36 simplifica a navegação do Início, remove atalhos redundantes e reorganiza o mural com suporte a imagens no título e na observação. Mantém imagens anteriores no campo original e não requer migração SQL.
