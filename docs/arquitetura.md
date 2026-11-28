@@ -1,0 +1,26 @@
+# Arquitetura do Órbita
+
+Aplicativo estático/PWA, JavaScript nativo, GitHub Pages, documento local e sincronização Supabase opcional. Módulos carregados em sequência por boot.js decoram a renderização de OrbitaCore; consulte o código antes de alterar contratos.
+
+| Arquivo | Responsabilidade |
+|---|---|
+| index.html, styles.css, assets/ | Estrutura, tema, navegação e recursos visuais |
+| boot.js, sw.js, manifest.webmanifest | Inicialização, cache, PWA, armazenamento durável |
+| app.js | OrbitaCore, estado, objetivos, disponibilidade, rotas, renderização e salvamento |
+| stage2.js / css | Planejamento, focos, tarefas, rotinas, recorrências e blocos |
+| stage3.js / css | Ciclos, matérias, sessões, fila e carga de estudo |
+| stage4.js / css | Fechamento, snapshots, estatísticas, orientador, metas e diagnósticos |
+| stage5.js / css, config.js | Auth, sincronização, backup, conflitos, configuração pública do cliente |
+| stage6.js / css | Complementos de objetivos, agenda ocupada e revisões |
+| stage7.js / css | Cronômetro, pausas, correções, sons, notificações |
+| stage8.js / css | Mural, anexos, seleção, importância, vínculos e indicadores |
+| stage9.js | Relatório factual para o Conselho |
+| smart-date.js | Campos de data/hora, atalhos e validação |
+| supabase/migrations/ | SQL de persistência, RPC, RLS e integridade |
+| tests/ | Verificações simuladas e Chromium |
+| .github/workflows/pages.yml | Verificação automatizada |
+
+## Estado e sincronização
+state.planner, state.studies, state.evolution, state.timing e state.reminders são componentes do documento local. C.save() persiste e aciona sincronização; IndexedDB é espelho e armazenamento local não é backup definitivo. Supabase sincroniza o documento versionado orbita_documents.content por RPC orbita_commit; preservar conflitos e políticas existentes. Proteção do banco depende da configuração real. Não alterar esquema, RLS ou chaves sem autorização.
+
+Interface e código estático não são fronteira de segurança. Não guardar segredos no cliente. Ocultação real de critérios exige execução em backend autorizado, autenticação e controles; não foi feita nesta atualização.

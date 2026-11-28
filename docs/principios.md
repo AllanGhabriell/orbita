@@ -1,0 +1,9 @@
+# Princípios do Órbita
+
+O Órbita ajuda a executar um projeto acadêmico de longo prazo. Organização, disciplina, constância, aprendizagem e progresso sustentável prevalecem sobre volume bruto de registros. O objetivo principal contextualiza ciclos vinculados; estudos de outras áreas continuam válidos.
+
+O aplicativo deve ser exigente, não complacente nem arbitrário. Importância não depende apenas do número de caixas marcadas. Um dia produtivo pode conter falhas; uma rotina sistematicamente abandonada ou uma tarefa urgente esquecida merece intervenção. Reconhecer crescimento e recuperação sem transformar recordes em obrigações.
+
+O Orientador apresenta fatos e propostas de ação, sem explicar a lógica de pontuação. Não atribui intenções, diagnostica saúde, mede valor pessoal ou promete resultados de aprendizagem a partir de horas. Descanso e disponibilidade são condições reais, não metas de preenchimento de cada minuto.
+
+O proprietário autoriza alterações; discussões e simulações não são publicação. Preferir melhorias incrementais, preservando dados e decisões anteriores.

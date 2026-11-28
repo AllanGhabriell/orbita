@@ -1,0 +1,10 @@
+# Design e linguagem
+
+Interface limpa, compacta, formal, responsiva e coerente em claro/escuro. Privilegiar hierarquia visual, símbolos discretos, contraste e espaçamento. Evitar emojis decorativos, excesso de texto, controles redundantes e mudanças de posição de ações frequentes. Preferir menus contextuais e detalhes expansíveis quando ação não precisa permanecer exposta.
+
+Estudos de hoje é área central; matéria e estado legíveis. Cronometrar/Concluir/Registrar preservam alinhamento. Reordenação por mouse usa cartão e feedback de inserção, sem botões extras. Controle de execução nunca arrasta.
+
+Mural independente e ajustável; texto não sobrepõe observações nem imagens. Ícones consistentes, botões claros, teclado e foco visível quando aplicável. Não prejudicar toque, leitura ou navegação.
+
+## Comunicação do Orientador
+Tom de acordo com personalidade. Diagnósticos específicos, objetivos e proporcionais; não atacar a pessoa. Não revelar fórmulas, pesos, limiares, tolerâncias, lógica de penalização ou seleção de frases, nem em explicações motivacionais. Citações autênticas com fonte, distintas da análise de dados. Configurações apresentam escolhas e ações, não explicações do motor.

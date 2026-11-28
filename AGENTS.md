@@ -1,0 +1,29 @@
+# AGENTS.md — instruções permanentes para manutenção do Órbita
+
+Estas instruções se aplicam a qualquer IA, agente ou colaborador. Leia-as antes de editar. A solicitação atual e a autorização explícita do proprietário delimitam a intervenção. Pedidos para discutir, compreender ou simular não autorizam publicação.
+
+## Leitura obrigatória
+
+1. [Princípios do produto](docs/principios.md)
+2. [Regras de negócio e contratos](docs/regras-de-negocio.md)
+3. [Orientador e avaliação](docs/orientador.md), se tocar em evolução, feedback, metas, notas, rotinas, tarefas ou estudos.
+4. [Arquitetura e mapa de código](docs/arquitetura.md)
+5. [Design e linguagem](docs/design.md)
+6. [Manutenção, testes e publicação](docs/manutencao.md)
+
+ESCOPO.md, CHECKLIST.md e PROGRESSO.md documentam etapas anteriores; não os trate como especificação atual quando divergem do código ou destas instruções. Examine implementação, testes e consumidores indiretos. Não invente dados, testes, citações ou requisitos.
+
+## Restrições essenciais
+
+- Desenvolvimento acadêmico é o propósito central. Estudos associados ao objetivo principal têm prioridade analítica. Não transformar o aplicativo em medidor de quantidade de tarefas.
+- O Orientador avalia resultados, constância, evolução e contexto. As quatro personalidades devem produzir exigências distintas, não somente textos diferentes. Não reduzir nota perfeita artificialmente.
+- Não expor mecanismos da avaliação (pesos, fórmulas, limiares, tolerâncias, penalizações ou condições de seleção) em UI, configurações, README, tooltips, diagnósticos ou mensagens. Explique fatos concretos e ações, não o algoritmo. Mantenha parâmetros implementados e testes como referência técnica; não duplique tabelas de pesos em documentação pública.
+- Citações são trechos existentes com fonte identificável, nunca invenções do Orientador. Diagnóstico e cobrança são textos funcionais, separados de citações. Evitar frases vazias, humilhação, privação de sono/alimentação ou incentivo à sobrecarga.
+- Registros de dias encerrados são imutáveis. Mudanças no cálculo não editam fatos históricos. Não utilizar datas futuras para avaliar datas anteriores. Não confundir ausência de registro com ausência de execução.
+- Preservar dados, vínculos, sincronização, acessibilidade, versões, ergonomia e identidade visual. Evitar alterações laterais. Não mudar banco ou permissões sem necessidade e autorização.
+- Consultar a branch atual, revisar dependências, testar cenários normais e limites, atualizar versão e cache quando necessário, documentar mudanças relevantes e reportar falhas reais. Não declarar teste no navegador, deploy ou sincronização concluídos sem confirmação.
+- O repositório e o JavaScript são públicos. Documentação para agentes não é sigilo. Não gravar credenciais, registros pessoais ou informações privadas no Git. Não publicar critérios numéricos como documentação; segredo real exige arquitetura de servidor e autorização separada.
+
+## Antes de finalizar
+
+Atualize documentação técnica desatualizada, sem expor funcionamento interno em textos de usuário. Informe decisões assumidas, resultados e limitações. Preserve o escopo aprovado.

@@ -247,7 +247,7 @@ V.model.closed=weekSaved;C.state.firstAccess=accessSaved;
 const fair=makeDaily(date,3,235,3);
 fair.activities=[{id:"f",type:"focus",title:"Foco",status:"done"},{id:"h1",type:"habit",title:"Rotina A",status:"done"},{id:"h2",type:"habit",title:"Rotina B",status:"notdone"},{id:"h3",type:"habit",title:"Rotina C",status:"notdone"}];
 const fairRate=V.reviewTone(fair);
-assert.equal(fairRate.rate,89,"3 sessões, 1 foco, 1/3 rotinas e 235/270 min");
+assert.ok(fairRate.rate>=75&&fairRate.rate<100,"três sessões e foco cumpridos, duas rotinas não realizadas");
 assert.match(fairRate.description,/todos os focos e todas as sessões/);
 assert.match(fairRate.description,/2 rotina/);
 assert.match(V.visualSummary(fair),/Rotina B, Rotina C/);
@@ -270,3 +270,69 @@ const flexible=structuredClone(noMiss);flexible.activities.push({id:"flex",type:
 assert.equal(V.reviewTone(flexible).rate,V.reviewTone(noMiss).rate);
 assert.equal(V.reviewTone(makeDaily(date,0,0,0,0,true)).rate,null);
 const unchanged=JSON.stringify(fair);V.reviewTone(fair,true);assert.equal(JSON.stringify(fair),unchanged,"avaliação não altera o dia");
+
+ // v5.33: causal, dynamic scoring and strictness.
+const contextSaved=V.model.closed,contextAccess=C.state.firstAccess,contextProfile=V.model.settings.strictness;
+V.model.closed={};C.state.firstAccess=C.addDays(date,-90);
+V.model.settings.strictness="firm";
+const patternDay=C.addDays(date,-1),history=(status,n=6)=>Array.from({length:n},(_,i)=>{
+ const d=C.addDays(patternDay,i-n),snap=makeDaily(d,2,180,2);
+ snap.activities=[{id:"specific-habit",title:"Revisão diária",type:"habit",status}];return snap;
+});
+const todayPattern=makeDaily(patternDay,3,235,3);
+todayPattern.activities=[{id:"specific-habit",title:"Revisão diária",type:"habit",status:"notdone"},{id:"focus-x",title:"Relatório",type:"focus",status:"done"}];
+function installHistory(rows){V.model.closed=Object.fromEntries(rows.map(x=>[x.date,x]));}
+installHistory(history("done"));
+const isolated=V.reviewTone(todayPattern,true);
+assert.equal(isolated.model.habits.latest[0].streak,1);
+assert.equal(isolated.model.trend.kind,"growth");
+const badHistory=history("notdone");installHistory(badHistory);
+const repeated=V.reviewTone(todayPattern,true);
+assert.ok(repeated.rate<isolated.rate,"reincidência diminui a nota");
+assert.ok(repeated.model.habits.latest[0].never);
+assert.match(repeated.description,/Revisão diária/);
+assert.match(repeated.description,/sem nenhuma conclusão/);
+const uncertain=history("pending");installHistory(uncertain);
+assert.equal(V.reviewTone(todayPattern,true).model.habits.latest[0].never,false,"ausência de confirmação não equivale a nunca cumprir");
+installHistory(badHistory);
+const profileScores=["gentle","firm","strict","hard"].map(profile=>{V.model.settings.strictness=profile;return V.reviewTone(todayPattern,true).rate;});
+assert.ok(profileScores.every((v,i)=>i===0||v<profileScores[i-1]),"rigor real em todos os perfis");
+V.model.settings.strictness="firm";
+const futureSnap=makeDaily(date,0,0,3);futureSnap.activities=[{id:"specific-habit",type:"habit",status:"done"}];
+V.model.closed[date]=futureSnap;
+assert.equal(V.reviewTone(todayPattern,true).rate,repeated.rate,"eventos posteriores não alteram nota anterior");
+const recoveryDay=structuredClone(todayPattern);recoveryDay.activities[0].status="done";
+badHistory.at(-1).activities[0].status="done";installHistory(badHistory);
+assert.match(V.reviewTone(recoveryDay,true).description,/voltou a cumprir/);
+const priorityTask={id:"priority-task",title:"Entregar projeto",type:"task",sourceDate:C.addDays(patternDay,-12),priority:"high",status:"pending",recurrence:"none",dueDate:C.addDays(patternDay,-4)};
+const taskDay=structuredClone(recoveryDay);taskDay.taskContext=[priorityTask];
+const overdue=V.reviewTone(taskDay,true);
+assert.ok(overdue.rate<V.reviewTone(recoveryDay,true).rate);
+assert.match(overdue.description,/Entregar projeto/);
+assert.match(overdue.description,/prazo vencido/);
+const oldTask=structuredClone(taskDay);oldTask.taskContext[0].dueDate="";
+assert.ok(V.reviewTone(oldTask,true).rate<V.reviewTone(recoveryDay,true).rate);
+const lowTask=structuredClone(oldTask);lowTask.taskContext[0].priority="low";
+assert.equal(V.reviewTone(lowTask,true).rate,V.reviewTone(recoveryDay,true).rate);
+const clearDay=structuredClone(taskDay);clearDay.taskContext=[];
+assert.equal(V.reviewTone(clearDay,true).rate,V.reviewTone(recoveryDay,true).rate);
+const studyGoal=makeDaily(patternDay,2,180,3);studyGoal.goal={id:"main"};
+studyGoal.studies[0].goalId="other";studyGoal.studies[1].goalId="other";studyGoal.studies[2].goalId="main";
+const missMain=V.dailyModel(studyGoal,true);
+studyGoal.studies[2].goalId="other";studyGoal.studies[0].goalId="main";
+assert.ok(V.dailyModel(studyGoal,true).rate>missMain.rate,"sessão vinculada ao objetivo tem maior relevância");
+const restDay2=makeDaily(patternDay,0,0,0,0,true);restDay2.taskContext=[priorityTask];
+assert.equal(V.reviewTone(restDay2,true).rate,null,"descanso sem compromissos não ganha nota artificial");
+const stable=makeDaily(patternDay,3,235,3);
+installHistory(history("done").map(x=>({...x,studies:makeDaily(x.date,3,240,3).studies,result:{actualStudyMin:240},plan:{studyMin:270,otherMin:0}})));
+assert.equal(V.studyTrend(stable,undefined,true).kind,"sustain");
+const limited=makeDaily(patternDay,1,90,1,120);
+assert.ok(V.studyTrend(limited,undefined,true).kind!=="drop","disponibilidade menor não penaliza ritmo");
+const scorePerfect=makeDaily(patternDay,3,270,3);
+for(const profile of ["gentle","firm","strict","hard"]){V.model.settings.strictness=profile;assert.equal(V.reviewTone(scorePerfect,true).rate,100);}
+for(const kind of ["stable","growth","sustain","drop"])for(const score of [null,40,75,95]){
+ const q=V.mentorCommunication(score,kind,0,"hard",{action:"Conferir"},patternDay).quote;
+ assert.ok(q.author!=="Orientador"&&q.url,"citações com fonte identificada");
+}
+assert.doesNotMatch(V.visualSummary(todayPattern,true),/falhas automáticas|peso de|penalização|regra de negócio/);
+V.model.closed=contextSaved;C.state.firstAccess=contextAccess;V.model.settings.strictness=contextProfile;

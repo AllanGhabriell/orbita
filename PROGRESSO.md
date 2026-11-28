@@ -272,3 +272,7 @@ Implementado `stage6.js` e `stage6.css`: etapas editáveis/concluíveis dos obje
 - Não produzir SQL nem alterar o banco antes da etapa 5.
 - Revisar ESCOPO.md e CHECKLIST.md ao término de cada etapa.
 - A próxima etapa depende de nova autorização do usuário.
+
+## v5.33 — Orientador e documentação
+
+Reformulação do acompanhamento, citações referenciadas e documentação de manutenção em AGENTS.md e docs/. Registros históricos preservados. Validação simulada do módulo de evolução: 204 asserções. Publicação e verificação geral devem ser acompanhadas no GitHub Actions.

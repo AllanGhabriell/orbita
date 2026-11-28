@@ -1,0 +1,23 @@
+# Contratos funcionais
+
+## Planejamento e rotina
+- Focos pertencem a datas específicas; não migram silenciosamente. Remanejamento explícito preserva origem.
+- Tarefas secundárias continuam acessíveis enquanto pendentes; prioridade e prazo são atributos próprios. Não confundir tarefas flexíveis com focos diários. Rotinas têm ocorrências programadas e histórico por identidade.
+- Disponibilidade configurável por semana/data, incluindo descanso e exceções. Preservar conflitos e avisos sem remanejar automaticamente.
+- Conversões entre foco/tarefa e lembrete são explícitas; dias fechados não sofrem edição retroativa.
+
+## Estudos e cronômetro
+- Ciclos independentes podem ter objetivo, matérias e repetições. Vagas rotativas seguem a previsão, resolvida na execução. Reforços e registros parciais não adiantam etapas indevidamente.
+- Fila diária única; cartões pendentes arrastáveis com mouse, sem botões adicionais. Ao iniciar fora de ordem, a sessão ocupa a primeira posição pendente. Sessões executadas não são arrastáveis. Preservar IDs, horários e registros.
+- Cronometrar, Concluir e Registrar conservam posições. Indicador de lembrete à esquerda dos controles. Tempo efetivo, pausas e correções são registros distintos. Sem duplicar minutos nem contabilizar pausas como estudo sem confirmação.
+- Vincular sessão a foco não duplica carga de tempo. Não inventar duração, acertos ou qualidade ausentes.
+
+## Lembretes
+- Importância binária e fixação independente. Mural móvel, redimensionável e com zoom; seleção e ações discretas. Cartões e observações não se sobrepõem.
+- Imagens raster compactadas, miniaturas sem recorte, carrossel, visualizador opaco. Preservar texto e anexos, confirmar conversões que eliminam anexos.
+- Próxima sessão segue a fila elegível, incluindo previsão de ciclo; não selecionar sessão já iniciada ou concluída para novo vínculo. Reserva válida permanece ao iniciar. Manter vínculos específicos.
+
+## Evolução e integridade
+- Fechamento explícito e cronológico. Dados do dia fechado somente leitura. Cronômetro ativo impede fechamento da data correspondente.
+- Revisão provisória não equivale a conclusão definitiva. Relatórios usam dados reais e distinguem registros faltantes. Relatório para o Conselho factual, sem alterar registros.
+- Consulte orientador.md para filosofia analítica. Fórmulas, tolerâncias e pesos permanecem na implementação e testes, sem reprodução na interface ou documentação de apresentação.

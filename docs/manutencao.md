@@ -1,0 +1,23 @@
+# Manutenção e publicação
+
+1. Leia AGENTS.md e documentos pertinentes. Confirme escopo e autorização.
+2. Confira branch main e versão atual. Não sobrescrever alterações concorrentes; manter mudanças ligadas ao pedido.
+3. Examine origem dos dados, consumidores e testes. Preserve compatibilidade, IDs e snapshots; sem migração de banco por conveniência.
+4. Execute verificações de sintaxe, lógica e, para interface, Chromium. Teste sucessos e falhas, casos sem registros, dias fechados e temas/tamanhos relevantes.
+5. Atualize ORBITA_VERSION em boot.js, versão visível em index.html e referências versionadas/cache em boot.js, index.html, sw.js e testes. Atualize documentação sem expor motor.
+6. Commit descritivo e atualização não forçada da branch. Verifique separadamente GitHub Pages e workflow de testes.
+
+## Testes
+
+Node.js 22+; Chromium/Chrome para testes reais. Workflow instala puppeteer-core@24.
+```sh
+node --check stage4.js
+npm install --no-save --no-package-lock puppeteer-core@24
+node --test tests/*.test.mjs
+```
+Asserções simuladas não substituem testes reais no navegador nem validação de login/sincronização. Pages publica independentemente do workflow de testes. Consulte resultados e logs.
+
+## Limites operacionais
+Aplicação depende de permissões do navegador para som, notificações e instalação; avisos novos com navegador fechado exigem infraestrutura adicional. Para Supabase, consulte CONFIGURAR_SUPABASE.md e migração existente. Nunca divulgar segredos. Não declarar banco ou conta alterados sem execução e verificação. Não expor avaliação em UI/README/configurações; detalhes numéricos estão no código/testes e precisam de backend privado para sigilo real.
+
+ESCOPO.md, CHECKLIST.md e PROGRESSO.md são registros de etapas anteriores. Comportamento vigente deve ser verificado nestes documentos, código, testes e solicitações autorizadas. A versão 5.33 reorganizou avaliação, citações e documentação de agentes. Sem migração SQL.

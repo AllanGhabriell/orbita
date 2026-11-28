@@ -13,8 +13,6 @@
 ## Aplicação e limites
 As pesquisas fundamentam princípios, não validam pesos, limiares, notas ou prognósticos individuais do Órbita. O motor é determinístico, não um psicólogo ou uma IA clínica. Critérios internos são heurísticas ajustáveis; não inferir intenção, preguiça, aprendizagem, saúde ou valor pessoal. Não recomendar restrição de alimentação, sono ou descanso. Disponibilidade não é obrigação de preencher todo o intervalo. Dados ausentes não comprovam falha; histórico fechado permanece intacto. Pendências flexíveis não equivalem a compromissos diários. Cobranças são acompanhadas por histórico de consultas e não acionam notificações a cada ação.
 
-A interface mostra evidências e orientações, sem pesos, penalidades unitárias ou limiares internos. O código de um aplicativo estático é inspecionável; isso não é sigilo de servidor. Metas da versão anterior não devem ser julgadas pela nova fórmula como se fosse idêntica.
+A interface mostra evidências e orientações. Consulte orientador.md. Os parâmetros exatos estão no código e nos testes; não os reproduza em documentação pública.
 
-## Revisão v5.32
 
-A avaliação diária pondera estudos (45), focos (35), rotinas (15) e tarefas com prazo (5); a semanal, execução de estudos (35), focos (30), rotinas (15), trajetória de carga (10) e tarefas (10). Categorias não aplicáveis são excluídas e os pesos restantes normalizados. São escolhas heurísticas de produto, não uma escala validada. Crédito de estudo por sessão (peso pela duração prevista, ou referência de 90 minutos): conclusão 85% e duração registrada até 15%; parcial proporcional limitado a 80%; não realizada sem crédito. Tempo extra não compensa outra sessão omitida. Mensagens contextualizadas, sem exposição das ponderações na interface. Metas anteriores não são julgadas pela nova escala. Os fatos dos dias fechados não são alterados; as notas calculadas historicamente passam pela escala revisada.

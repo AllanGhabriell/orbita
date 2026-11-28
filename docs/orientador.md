@@ -1,0 +1,30 @@
+# Orientador — especificação de manutenção
+
+Leia [princípios](principios.md), [fontes](mentor-quotes.md) e [fundamentação](mentor-foundations.md). O motor vigente é determinístico em stage4.js; parâmetros e testes da implementação são referência para valores exatos. Não duplicá-los em documentação pública.
+
+## Intenção e contratos
+- Avaliação diária e semanal coerentes: execução dos estudos e focos, regularidade das rotinas, evolução contextualizada e gestão de responsabilidades secundárias. Priorizar objetivo acadêmico e ciclos explicitamente vinculados ao objetivo principal vigente na data.
+- Considerar ocorrências anteriores da mesma rotina, sequências registradas, frequência recente e longitudinal e recuperação. Diferenciar histórico suficiente de falta de confirmação. Rotina nunca concluída deve ser apontada nominalmente somente quando os registros sustentarem isso; não inferir comportamento em datas sem dados.
+- Comparar data anterior, semanas e janelas recentes/longas com disponibilidade comparável. Reconhecer sessões, duração, crescimento e manutenção do ritmo. Não transformar conclusão antecipada em abandono nem excesso de horas em crédito para outra sessão omitida. Não exigir repetir recordes.
+- Tarefas secundárias identificadas por ID e ocorrência quando recorrentes. Avaliar prioridade, prazo, idade e conclusão. Gravidade cresce com atraso; tarefas antigas importantes exigem ação. Não multiplicar pendência pelo número de aparições. Não inventar prazos.
+- Compreensivo, Equilibrado, Chefe exigente e Chefe implacável alteram rigor efetivo. Desempenho perfeito não perde pontos apenas pelo perfil. Usar informações disponíveis até a data analisada.
+- Preservar descanso, variação de disponibilidade e snapshots. Não preencher fatos ausentes a partir do estado atual. Avaliações recalculáveis podem mudar com versão ou personalidade, mas não por fatos posteriores. Metas antigas têm referência própria.
+
+## Comunicação
+Mostrar nota, fatos concretos, melhoria observada e próximos passos específicos. Citar nome da rotina e ocorrências registradas não realizadas; título da tarefa e atraso; sessões e tempo real antes/depois. Não explicar ponderações, condições ou regras do algoritmo, mesmo sutilmente. Evitar repetição de cobranças e generalizações.
+
+Citações separadas do diagnóstico: trechos reais de obras identificadas, autor/obra e tradução livre quando aplicável. Variar repertório e tom adequado ao contexto. Proibido inventar frases e atribuí-las a autores ou ao Orientador. Evitar conteúdo humilhante ou incentivo à privação de sono e descanso.
+
+## Mapa técnico
+- capture / finalize: fatos e snapshots; contexto de tarefas e vínculo de objetivo na data.
+- habitPattern / habitContext: histórico por rotina e custo contextual.
+- studyTrend / studyCredit: comparação temporal e crédito da sessão.
+- taskHistory / assessTasks: consolidação e análise de pendências.
+- dailyModel / reviewTone / visualSummary: avaliação e feedback diário.
+- executionAssessment / mentorWeek: avaliação semanal, histórico e comparações.
+- mentorIssues / mentorVisualData / mentorCommunication: diagnóstico, cobranças, citações e apresentação.
+- weeklyStudyInsights: fatos do progresso recente.
+- profiles: personalidades; mentorQuotes: repertório com referências.
+- tests/stage4.test.mjs: cenários e invariantes obrigatórios.
+
+Registros anteriores à captura de goalId e taskContext têm informação histórica mais limitada. Não reescrever snapshots antigos nem inferir ligações atuais retroativamente.
