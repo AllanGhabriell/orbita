@@ -297,3 +297,27 @@
 .evo-daily-quote{margin:10px 0 0;padding:9px 0 0;border-top:1px solid var(--border);color:var(--text)}
 .evo-daily-quote blockquote{margin:0;font-size:12px;line-height:1.5;font-style:italic}
 .evo-daily-quote figcaption{margin-top:4px;font-size:10px;color:var(--muted);font-style:normal}
+
+
+/* 5.35 — o cabeçalho inteiro é o controle; a citação permanece visível. */
+.evo-analysis-toggle>summary{display:block;position:relative;list-style:none;cursor:pointer;border-radius:9px;outline-offset:5px}
+.evo-analysis-toggle>summary::-webkit-details-marker{display:none}
+.evo-analysis-toggle>summary::marker{content:""}
+.evo-analysis-toggle>summary:focus-visible{outline:2px solid var(--finish-accent)}
+.evo-analysis-toggle>summary .evo-finish-eyebrow{display:block;padding-right:28px}
+.evo-analysis-title{display:block;margin:7px 28px 0 0;font-size:clamp(20px,3vw,27px);font-weight:750;line-height:1.2;letter-spacing:-.035em;overflow-wrap:anywhere}
+.evo-analysis-subtitle{display:block;color:var(--muted);font-size:12px;margin:3px 0 13px}
+.evo-analysis-chevron{position:absolute;top:2px;right:0;color:var(--muted);display:grid;place-items:center;width:24px;height:24px}
+.evo-analysis-toggle[open] .evo-analysis-chevron{transform:rotate(180deg)}
+.evo-analysis-header .evo-finish-progress{display:block}
+.evo-analysis-header .evo-finish-rating>span{min-width:0}
+.evo-analysis-content{border-top:1px solid var(--border);margin-top:13px;padding-top:3px;display:grid;gap:0}
+.evo-analysis-group{padding:12px 0}
+.evo-analysis-group+.evo-analysis-group{border-top:1px solid var(--border)}
+.evo-analysis-group h3{display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:12px;line-height:1.4;font-weight:750;color:var(--text)}
+.evo-analysis-group h3::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);flex:none}
+.evo-analysis-group.good h3::before{background:#27bb84}
+.evo-analysis-group.warning h3::before{background:#d6a437}
+.evo-analysis-items{display:grid;gap:5px}
+.evo-analysis-items p{font-size:12px;line-height:1.6;margin:0;overflow-wrap:anywhere}
+@media(max-width:480px){.evo-finish-hero{padding:16px}.evo-analysis-title{font-size:21px}.evo-analysis-header .evo-finish-rating{font-size:13px;gap:8px}.evo-analysis-header .evo-finish-rating strong{font-size:24px;flex:none}}
