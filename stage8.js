@@ -120,9 +120,13 @@ const IMAGE_LIMIT=8,IMAGE_SIZE=240000,IMAGE_TOTAL=1500000,FILE_LIMIT=25*1024*102
 let imageDraft=null,imageViewer=null;
 const imagePositions=new Map();
 function validImage(x){return !!x&&typeof x.src==="string"&&x.src.length<=IMAGE_SIZE&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(x.src);}
-function noteImages(n){return Array.isArray(n?.images)?n.images.filter(validImage).slice(0,IMAGE_LIMIT):[];}
+const imageArea=value=>value==="title"?"title":"observation";
+const imageKey=(id,area)=>id+"@"+imageArea(area);
+function noteImages(n,area="observation"){const items=imageArea(area)==="title"?n?.titleImages:n?.images;return Array.isArray(items)?items.filter(validImage).slice(0,IMAGE_LIMIT):[];}
+function allNoteImages(n){return [...noteImages(n,"title"),...noteImages(n)];}
+function hasObservation(n){return !!n&&(!!n.description||noteImages(n).length>0);}
 function imageBudget(items,except=""){
- const total=notes.filter(n=>n.id!==except).reduce((n,x)=>n+noteImages(x).reduce((a,y)=>a+y.src.length,0),0);
+ const total=notes.filter(n=>n.id!==except).reduce((n,x)=>n+allNoteImages(x).reduce((a,y)=>a+y.src.length,0),0);
  return total+items.reduce((n,x)=>n+x.src.length,0)<=IMAGE_TOTAL;
 }
 function imageData(file){
@@ -153,66 +157,71 @@ function imageData(file){
   img.src=url;
  });
 }
-function imageEditorMarkup(items){
- return items.map((x,i)=>'<div class="s8-image-edit-item"><img src="'+A(x.src)+'" alt="'+A(x.name||"Imagem "+(i+1))+'"><button type="button" data-s8="removeImageDraft" data-index="'+i+'" class="s8-image-remove" aria-label="Remover imagem '+(i+1)+'" title="Remover imagem">×</button></div>').join("");
+function imageEditorMarkup(items,area="observation"){
+ return items.map((x,i)=>'<div class="s8-image-edit-item"><img src="'+A(x.src)+'" alt="'+A(x.name||"Imagem "+(i+1))+'"><button type="button" data-s8="removeImageDraft" data-area="'+imageArea(area)+'" data-index="'+i+'" class="s8-image-remove" aria-label="Remover imagem '+(i+1)+'" title="Remover imagem">×</button></div>').join("");
 }
+function draftItems(draft,area){return imageArea(area)==="title"?draft.titleItems:draft.items;}
+function editorSuffix(area){return imageArea(area)==="title"?"-title":"";}
 function refreshImageEditor(draft){
  if(!draft||imageDraft!==draft||!draft.form?.isConnected)return;
- const list=$("s8-image-edit-list"),hint=$("s8-image-edit-status"),picker=$("s8-image-input");
- if(list)list.innerHTML=imageEditorMarkup(draft.items);
- if(hint)hint.textContent=draft.busy?"Preparando imagens…":[draft.items.length?draft.items.length+"/"+IMAGE_LIMIT+" imagens":"",draft.message].filter(Boolean).join(" · ");
- if(picker)picker.disabled=draft.busy||draft.items.length>=IMAGE_LIMIT;
- const attach=draft.form.querySelector('[data-s8="chooseImages"]');if(attach)attach.disabled=draft.busy||draft.items.length>=IMAGE_LIMIT;
+ for(const area of ["observation","title"]){
+  const suffix=editorSuffix(area),items=draftItems(draft,area),list=$("s8-image-edit-list"+suffix),hint=$("s8-image-edit-status"+suffix),picker=$("s8-image-input"+suffix);
+  if(list)list.innerHTML=imageEditorMarkup(items,area);
+  if(hint)hint.textContent=draft.busy&&draft.activeArea===area?"Preparando imagens…":[items.length?items.length+"/"+IMAGE_LIMIT+" imagens":"",draft.activeArea===area?draft.message:""].filter(Boolean).join(" · ");
+  if(picker)picker.disabled=draft.busy||items.length>=IMAGE_LIMIT;
+  const attach=draft.form.querySelector('[data-s8="chooseImages"][data-area="'+area+'"]');if(attach)attach.disabled=draft.busy||items.length>=IMAGE_LIMIT;
+ }
  const submit=draft.form.querySelector('button[type="submit"]');if(submit)submit.disabled=draft.busy;
 }
-async function addDraftImages(files){
+async function addDraftImages(files,area="observation"){
  const draft=imageDraft;if(!draft||!draft.form?.isConnected||draft.busy)return;
- draft.busy=true;draft.message="";refreshImageEditor(draft);
+ area=imageArea(area);const items=draftItems(draft,area);
+ draft.busy=true;draft.activeArea=area;draft.message="";refreshImageEditor(draft);
  try{
   for(const file of files){
    if(imageDraft!==draft||!draft.form.isConnected)return;
-   if(draft.items.length>=IMAGE_LIMIT){draft.message="Limite de imagens atingido.";break;}
+   if(items.length>=IMAGE_LIMIT){draft.message="Limite de imagens atingido nesta área.";break;}
    try{
     const item=await imageData(file);
     if(imageDraft!==draft||!draft.form.isConnected)return;
-    if(!imageBudget([...draft.items,item],draft.id)){draft.message="Espaço de imagens esgotado. Remova algum anexo.";break;}
-    draft.items.push(item);
+    if(!imageBudget([...draft.items,...draft.titleItems,item],draft.id)){draft.message="Espaço de imagens esgotado. Remova algum anexo.";break;}
+    items.push(item);
    }catch(e){draft.message=e.message||"Não foi possível adicionar a imagem.";}
   }
  }finally{draft.busy=false;refreshImageEditor(draft);}
 }
-function imageIndex(n){const len=noteImages(n).length;return len?((Number(imagePositions.get(n.id)||0)%len)+len)%len:0;}
-function galleryMarkup(n){
- const imgs=noteImages(n);if(!imgs.length)return "";
- const i=imageIndex(n),x=imgs[i],key=A(n.id);
- return '<div class="s8-gallery" data-s8-gallery="'+key+'"><button type="button" class="s8-image-preview" data-s8="imageOpen" data-id="'+key+'" aria-label="Ampliar imagem '+(i+1)+' de '+imgs.length+'" title="Ampliar imagem"><img src="'+A(x.src)+'" alt="'+A(x.name||"Imagem do lembrete")+'" loading="lazy" decoding="async" draggable="false"><span class="s8-image-expand" aria-hidden="true">'+glyph("expand")+'</span></button>'+
- (imgs.length>1?'<button type="button" class="s8-image-nav s8-image-prev" data-s8="imagePrev" data-id="'+key+'" aria-label="Imagem anterior">'+glyph("chevronLeft")+'</button><button type="button" class="s8-image-nav s8-image-next" data-s8="imageNext" data-id="'+key+'" aria-label="Próxima imagem">'+glyph("chevronRight")+'</button><span class="s8-image-count" aria-live="polite">'+(i+1)+' / '+imgs.length+'</span>':'')+'</div>';
+function imageIndex(n,area="observation"){const len=noteImages(n,area).length;return len?((Number(imagePositions.get(imageKey(n.id,area))||0)%len)+len)%len:0;}
+function galleryMarkup(n,area="observation"){
+ area=imageArea(area);const imgs=noteImages(n,area);if(!imgs.length)return "";
+ const i=imageIndex(n,area),x=imgs[i],key=A(n.id),scope=' data-area="'+area+'"';
+ return '<div class="s8-gallery" data-s8-gallery="'+key+'"'+scope+'><button type="button" class="s8-image-preview" data-s8="imageOpen" data-id="'+key+'"'+scope+' aria-label="Ampliar imagem '+(i+1)+' de '+imgs.length+'" title="Ampliar imagem"><img src="'+A(x.src)+'" alt="'+A(x.name||"Imagem do lembrete")+'" loading="lazy" decoding="async" draggable="false"><span class="s8-image-expand" aria-hidden="true">'+glyph("expand")+'</span></button>'+
+ (imgs.length>1?'<button type="button" class="s8-image-nav s8-image-prev" data-s8="imagePrev" data-id="'+key+'"'+scope+' aria-label="Imagem anterior">'+glyph("chevronLeft")+'</button><button type="button" class="s8-image-nav s8-image-next" data-s8="imageNext" data-id="'+key+'"'+scope+' aria-label="Próxima imagem">'+glyph("chevronRight")+'</button><span class="s8-image-count" aria-live="polite">'+(i+1)+' / '+imgs.length+'</span>':'')+'</div>';
 }
-function moveImage(idValue,delta){
- const n=note(idValue),imgs=noteImages(n);if(imgs.length<2)return;
- imagePositions.set(idValue,(imageIndex(n)+delta+imgs.length)%imgs.length);
- const card=$("s8-note-"+idValue),gallery=card?.querySelector?.(".s8-gallery");
- if(gallery){const action=document.activeElement?.dataset?.s8;gallery.outerHTML=galleryMarkup(n);if(action==="imagePrev"||action==="imageNext")card.querySelector('[data-s8="'+action+'"]')?.focus({preventScroll:true});}
- if(imageViewer?.id===idValue){imageViewer.zoom=1;renderImageViewer();}
+function moveImage(idValue,delta,area="observation"){
+ area=imageArea(area);const n=note(idValue),imgs=noteImages(n,area);if(imgs.length<2)return;
+ imagePositions.set(imageKey(idValue,area),(imageIndex(n,area)+delta+imgs.length)%imgs.length);
+ const card=$("s8-note-"+idValue),gallery=card?.querySelector?.('.s8-gallery[data-area="'+area+'"]');
+ if(gallery){const action=document.activeElement?.dataset?.s8;gallery.outerHTML=galleryMarkup(n,area);if(action==="imagePrev"||action==="imageNext")card.querySelector('[data-s8="'+action+'"][data-area="'+area+'"]')?.focus({preventScroll:true});}
+ if(imageViewer?.id===idValue&&imageViewer.area===area){imageViewer.zoom=1;renderImageViewer();}
 }
 function closeImageViewer(){
  const v=imageViewer;if(!v)return;imageViewer=null;v.root.remove();if(v.returnFocus?.isConnected)v.returnFocus.focus({preventScroll:true});
 }
 function renderImageViewer(){
  const v=imageViewer;if(!v)return;
- const n=note(v.id),imgs=noteImages(n);if(!imgs.length){closeImageViewer();return;}
- const i=imageIndex(n),x=imgs[i];
+ const n=note(v.id),imgs=noteImages(n,v.area);if(!imgs.length){closeImageViewer();return;}
+ const i=imageIndex(n,v.area),x=imgs[i];
  v.root.innerHTML='<div class="s8-viewer-top"><div><strong>'+E(n.title)+'</strong><small>'+E(x.name||"Imagem")+' · '+(i+1)+' / '+imgs.length+'</small></div><button type="button" data-s8="imageClose" class="s8-viewer-btn" aria-label="Fechar imagem" title="Fechar">'+glyph("close")+'</button></div>'+
  '<div class="s8-viewer-stage"><div class="s8-viewer-canvas" style="--s8-image-zoom:'+v.zoom+'"><img src="'+A(x.src)+'" alt="'+A(x.name||"Imagem do lembrete")+'" draggable="false"></div></div>'+
  '<div class="s8-viewer-controls">'+(imgs.length>1?'<button type="button" class="s8-viewer-btn" data-s8="viewerPrev" aria-label="Imagem anterior">'+glyph("chevronLeft")+'</button>':'')+
  '<button type="button" class="s8-viewer-btn" data-s8="imageZoomOut" aria-label="Diminuir zoom">'+glyph("minus")+'</button><button type="button" class="s8-viewer-btn s8-viewer-percent" data-s8="imageZoomReset" aria-label="Restaurar zoom">'+Math.round(v.zoom*100)+'%</button><button type="button" class="s8-viewer-btn" data-s8="imageZoomIn" aria-label="Aumentar zoom">'+glyph("plus")+'</button>'+
  (imgs.length>1?'<button type="button" class="s8-viewer-btn" data-s8="viewerNext" aria-label="Próxima imagem">'+glyph("chevronRight")+'</button>':'')+'</div>';
 }
-function openImageViewer(idValue){
- const n=note(idValue);if(!noteImages(n).length||!document.createElement)return;
+function openImageViewer(idValue,area="observation"){
+ area=imageArea(area);const n=note(idValue);if(!noteImages(n,area).length||!document.createElement)return;
  closeContext();closeImageViewer();
  const overlay=document.createElement("div");overlay.id="s8-image-viewer";overlay.className="s8-image-viewer";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Visualização de imagem");
- imageViewer={id:idValue,zoom:1,root:overlay,returnFocus:document.activeElement};
+ imageViewer={id:idValue,area,zoom:1,root:overlay,returnFocus:document.activeElement};
  document.body.appendChild(overlay);renderImageViewer();
  overlay.addEventListener("click",ev=>{if(ev.target===overlay||ev.target.classList?.contains("s8-viewer-stage")||ev.target.classList?.contains("s8-viewer-canvas"))closeImageViewer();});
  overlay.querySelector('[data-s8="imageClose"]')?.focus();
@@ -421,7 +430,7 @@ function selectionAction(act){
  else{selecting=false;selectedNotes.clear();}
  C.save();redraw();
 }
-function toggleObservation(id){if(!note(id)?.description)return;const list=document.querySelector?.("#s8-panel .s8-note-list"),top=list?.scrollTop||0;expandedNotes.has(id)?expandedNotes.delete(id):expandedNotes.add(id);redraw();const next=document.querySelector?.("#s8-panel .s8-note-list");if(next)next.scrollTop=top;const fold=$("s8-note-"+id)?.querySelector?.(".s8-fold");fold?.scrollIntoView?.({block:"nearest",inline:"nearest"});}
+function toggleObservation(id){if(!hasObservation(note(id)))return;const list=document.querySelector?.("#s8-panel .s8-note-list"),top=list?.scrollTop||0;expandedNotes.has(id)?expandedNotes.delete(id):expandedNotes.add(id);redraw();const next=document.querySelector?.("#s8-panel .s8-note-list");if(next)next.scrollTop=top;const fold=$("s8-note-"+id)?.querySelector?.(".s8-fold");fold?.scrollIntoView?.({block:"nearest",inline:"nearest"});}
 
 function togglePin(idValue){const n=note(idValue);if(!n)return;n.pinned=!n.pinned;C.save();redraw();}
 function setZoom(value,commit=false){
@@ -554,15 +563,15 @@ function markup(){
  if(!opened)return '<div id="s8-floating-root" class="s8-float" aria-label="Lembretes"><button type="button" class="s8-trigger" data-s8="toggle" aria-expanded="false" title="Abrir lembretes" aria-label="Abrir lembretes">'+"<svg width=\"27\" height=\"27\" viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><path d=\"M5 7h18v17H5z\" fill=\"#f4e5ad\" stroke=\"#aa9860\" stroke-width=\"1.5\"/><path d=\"M7 11h14M7 15h14M7 19h10\" stroke=\"#b4a675\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><path d=\"m15 4 4 5\" stroke=\"#a44950\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><circle cx=\"14\" cy=\"5\" r=\"4\" fill=\"#d96874\" stroke=\"#a44950\" stroke-width=\"1\"/><circle cx=\"13\" cy=\"4\" r=\"1.1\" fill=\"#ffe2e5\"/></svg>"+(notes.length?'<span class="s8-count">'+notes.length+'</span>':"")+'</button></div>';
  const renderNote=n=>{
   const p=important(n)?"high":"low",link=n.link?linkLabel(n.link):n.lastLinkLabel?"Vínculo encerrado · "+n.lastLinkLabel:"";
-  return '<article id="s8-note-'+A(n.id)+'" data-s8-card="'+A(n.id)+'" class="s8-note s8-priority-'+p+(highlightIds.includes(n.id)?' s8-highlight':'')+(selecting&&selectedNotes.has(n.id)?' s8-selected':'')+(n.pinned?' s8-pinned':'')+(n.description?' s8-has-observation':'')+(expandedNotes.has(n.id)?' s8-expanded':'')+'" tabindex="0" '+(selecting?'role="checkbox" aria-checked="'+selectedNotes.has(n.id)+'"': 'role="group"')+' aria-label="'+A(n.title)+'" style="--s8-note-bg:'+noteColor(n)+';--s8-note-fg:'+contrastColor(noteColor(n))+'">'+
+  return '<article id="s8-note-'+A(n.id)+'" data-s8-card="'+A(n.id)+'" class="s8-note s8-priority-'+p+(highlightIds.includes(n.id)?' s8-highlight':'')+(selecting&&selectedNotes.has(n.id)?' s8-selected':'')+(n.pinned?' s8-pinned':'')+(hasObservation(n)?' s8-has-observation':'')+(expandedNotes.has(n.id)?' s8-expanded':'')+'" tabindex="0" '+(selecting?'role="checkbox" aria-checked="'+selectedNotes.has(n.id)+'"': 'role="group"')+' aria-label="'+A(n.title)+'" style="--s8-note-bg:'+noteColor(n)+';--s8-note-fg:'+contrastColor(noteColor(n))+'">'+
    '<div class="s8-note-top">'+(selecting&&selectedNotes.has(n.id)?'<span class="s8-selected-mark" aria-hidden="true">'+glyph("check")+'</span>':"")+
    (important(n)?'<span class="s8-note-priority" data-priority="high" title="Precisa de atenção especial">Importante</span>':"")+'<div class="s8-note-tools">'+
    '<small class="s8-age">'+E(age(n.createdAt))+'</small><small class="s8-created">'+E(String(n.createdAt||"").slice(0,10).split("-").reverse().join("/"))+'</small>'+(link?'<span class="s8-link-symbol" title="'+A(link)+'" aria-label="'+A(link)+'">'+glyph("link")+'</span>':"")+
    smallButton("pinNote","pin",n.pinned?"Desafixar lembrete":"Fixar no topo",'data-id="'+A(n.id)+'" aria-pressed="'+!!n.pinned+'"')+
    smallButton("noteMenu","more","Mais opções",'data-id="'+A(n.id)+'"')+'</div></div>'+
-   '<button class="s8-note-title" type="button" data-s8="noteMenu" data-id="'+A(n.id)+'">'+E(n.title)+'</button>'+
-   (n.description?'<button class="s8-fold" type="button" data-s8="observation" data-id="'+A(n.id)+'" aria-label="Abrir ou recolher observação" aria-expanded="'+expandedNotes.has(n.id)+'"></button>':"")+
-   (n.description&&expandedNotes.has(n.id)?'<p class="s8-observation">'+E(n.description)+'</p>':"")+galleryMarkup(n)+'</article>';
+   '<button class="s8-note-title" type="button" data-s8="noteMenu" data-id="'+A(n.id)+'">'+E(n.title)+'</button>'+galleryMarkup(n,"title")+
+   (hasObservation(n)?'<button class="s8-fold" type="button" data-s8="observation" data-id="'+A(n.id)+'" aria-label="Abrir ou recolher observação" aria-expanded="'+expandedNotes.has(n.id)+'"></button>':"")+
+   (n.description&&expandedNotes.has(n.id)?'<p class="s8-observation">'+E(n.description)+'</p>':"")+galleryMarkup(n,"observation")+'</article>';
  };
  const visible=visibleNotes(),pinned=visible.filter(n=>n.pinned),urgent=visible.filter(n=>!n.pinned&&important(n)),others=visible.filter(n=>!n.pinned&&!important(n));
  const list=(pinned.length?'<div class="s8-note-group s8-pinned-group">'+pinned.map(renderNote).join("")+'</div>':"")+(urgent.length?'<div class="s8-note-group s8-important-group">'+urgent.map(renderNote).join("")+'</div>':"")+(others.length?'<div class="s8-note-group">'+others.map(renderNote).join("")+'</div>':"");
@@ -595,13 +604,15 @@ function edit(idValue,preselected){
  const n=idValue?note(idValue):null;
  if(idValue&&!n)return C.notify("Lembrete não encontrado.");
  const scope=preselected?.scope||initialScope(n),target=preselected?.target||encodedTarget(n),targetDate=selectedDateForLink(n,preselected);
- const attachments=noteImages(n).slice();
+ const attachments=noteImages(n).slice(),titleAttachments=noteImages(n,"title").slice();
  C.openModal(n?"Editar lembrete":"Novo lembrete",'<form id="s8-note-form" class="section-stack">'+
  '<input type="hidden" name="id" value="'+A(n?.id||"")+'">'+
- '<div class="field"><label>Título</label><input name="title" maxlength="140" required value="'+A(n?.title||"")+'" placeholder="O que você quer lembrar?"></div>'+
+ '<div class="field"><label for="s8-title">Título</label><div class="s8-composer"><input id="s8-title" name="title" maxlength="140" required value="'+A(n?.title||"")+'" placeholder="O que você quer lembrar?">'+
+ '<div class="s8-image-edit-list" id="s8-image-edit-list-title">'+imageEditorMarkup(titleAttachments,"title")+'</div>'+
+ '<div class="s8-composer-tools"><small id="s8-image-edit-status-title" aria-live="polite"></small><button type="button" class="s8-composer-attach" data-s8="chooseImages" data-area="title" aria-label="Adicionar imagens ao título" title="Adicionar imagens ao título">'+glyph("imageAdd")+'</button><input class="s8-image-file" id="s8-image-input-title" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple tabindex="-1" aria-label="Selecionar imagens do título"></div></div></div>'+
  '<div class="field"><label for="s8-description">Observações (opcional)</label><div class="s8-composer" id="s8-composer"><textarea id="s8-description" name="description" maxlength="1200" rows="3" placeholder="Escreva ou cole uma imagem (Ctrl + V)…">'+E(n?.description||"")+'</textarea>'+
  '<div class="s8-image-edit-list" id="s8-image-edit-list">'+imageEditorMarkup(attachments)+'</div>'+
- '<div class="s8-composer-tools"><small id="s8-image-edit-status" aria-live="polite">'+(attachments.length?attachments.length+'/'+IMAGE_LIMIT+' imagens':'')+'</small><button type="button" class="s8-composer-attach" data-s8="chooseImages" aria-label="Adicionar imagens" title="Adicionar imagens de uma pasta">'+glyph("imageAdd")+'</button><input class="s8-image-file" id="s8-image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple tabindex="-1" aria-label="Selecionar arquivos de imagem"></div></div></div>'+
+ '<div class="s8-composer-tools"><small id="s8-image-edit-status" aria-live="polite">'+(attachments.length?attachments.length+'/'+IMAGE_LIMIT+' imagens':'')+'</small><button type="button" class="s8-composer-attach" data-s8="chooseImages" data-area="observation" aria-label="Adicionar imagens à observação" title="Adicionar imagens de uma pasta">'+glyph("imageAdd")+'</button><input class="s8-image-file" id="s8-image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple tabindex="-1" aria-label="Selecionar arquivos de imagem"></div></div></div>'+
  '<fieldset class="s8-importance-field"><legend>Este lembrete precisa de atenção especial?</legend><div class="s8-importance-choice">'+[["low","Não"],["high","Sim"]].map(([key,label])=>'<label><input type="radio" name="priority" value="'+key+'" '+((important(n)? "high":"low")===key?"checked":"")+'><span>'+label+'</span></label>').join("")+'</div></fieldset>'+
  '<div class="field"><label>Cor do papel</label><div class="s8-swatches">'+swatches.map(color=>'<button type="button" class="s8-swatch" data-s8="presetColor" data-color="'+color+'" style="--swatch:'+color+'" aria-label="Cor '+color+'"></button>').join("")+'<input type="color" name="color" id="s8-note-color" aria-label="Escolher qualquer cor" value="'+noteColor(n||{priority:"medium"})+'"></div><label class="checkline"><input type="checkbox" name="autoColor" '+(!safeColor(n?.color)?"checked":"")+'> Cor automática</label><label class="checkline"><input type="checkbox" name="pinned" '+(n?.pinned?"checked":"")+'> Fixar este lembrete no topo</label></div>'+
  '<div class="field"><label>Ícone quando vinculado</label><select name="icon">'+Object.entries(icons).map(([key,value])=>'<option value="'+key+'" '+((n?.icon||"pin")===key?"selected":"")+'>'+E(value)+'</option>').join("")+'</select></div>'+
@@ -613,9 +624,9 @@ function edit(idValue,preselected){
  '<small id="s8-link-help">Vínculos específicos encerram ao concluir a atividade; o lembrete permanece no mural.</small></div>'+
  '<p class="note">Lembretes não possuem conclusão ou data obrigatória. Ficam aqui até você excluir ou transformar em uma atividade.</p>'+
  '<div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="submit" class="btn primary">Salvar lembrete</button></div></form>');
- imageDraft={id:n?.id||"",items:attachments,busy:false,message:"",form:$("s8-note-form")};refreshImageEditor(imageDraft);
+ imageDraft={id:n?.id||"",items:attachments,titleItems:titleAttachments,activeArea:"observation",busy:false,message:"",form:$("s8-note-form")};refreshImageEditor(imageDraft);
 }
-function saveNote(data,attachments){
+function saveNote(data,attachments,titleAttachments){
  const title=String(data.get("title")||"").trim().slice(0,140);
  const description=String(data.get("description")||"").trim().slice(0,1200);
  const priority=notePriority(data.get("priority"));
@@ -628,8 +639,8 @@ function saveNote(data,attachments){
  if(!title)throw Error("Informe o título do lembrete.");
  if(!Object.hasOwn(labels,priority))throw Error("Prioridade inválida.");
  const existing=note(String(data.get("id")||""));
- const images=attachments===undefined?noteImages(existing):attachments;
- if(!Array.isArray(images)||images.length>IMAGE_LIMIT||!images.every(validImage)||!imageBudget(images,existing?.id||""))throw Error("Limite de armazenamento de imagens atingido.");
+ const images=attachments===undefined?noteImages(existing):attachments,titleImages=titleAttachments===undefined?noteImages(existing,"title"):titleAttachments;
+ if(![images,titleImages].every(items=>Array.isArray(items)&&items.length<=IMAGE_LIMIT&&items.every(validImage))||!imageBudget([...images,...titleImages],existing?.id||""))throw Error("Limite de armazenamento de imagens atingido.");
  const old=existing?{...existing}:null;
  const color=data.get("autoColor")?null:safeColor(data.get("color"))||existing?.color||null;
  const pinned=data.get("pinned")!==null;
@@ -637,8 +648,8 @@ function saveNote(data,attachments){
   const old=existing.link,bound=S3?.model?.sessions?.find(x=>x.id===old.boundSessionId);
   if(old.bindingVersion===2&&bound&&!bound.archived&&(bound.status==="progress"||bound.id===root.timing?.active?.sessionId)){link.boundSessionId=old.boundSessionId;link.bindingVersion=2;}
  }
- if(existing)Object.assign(existing,{title,description,priority,icon,link,color,pinned,images:images.slice(),lastLinkLabel:link?null:existing.lastLinkLabel,updatedAt:new Date().toISOString()});
- else notes.push({id:id(),title,description,priority,icon,link,color,pinned,images:images.slice(),createdAt:new Date().toISOString()});
+ if(existing)Object.assign(existing,{title,description,priority,icon,link,color,pinned,images:images.slice(),titleImages:titleImages.slice(),lastLinkLabel:link?null:existing.lastLinkLabel,updatedAt:new Date().toISOString()});
+ else notes.push({id:id(),title,description,priority,icon,link,color,pinned,images:images.slice(),titleImages:titleImages.slice(),createdAt:new Date().toISOString()});
  if(C.save()===false){
   if(existing){for(const k of Object.keys(existing))if(!Object.hasOwn(old,k))delete existing[k];Object.assign(existing,old);}else notes.pop();
   throw Error("Não foi possível salvar. Remova imagens ou libere espaço e tente novamente.");
@@ -662,7 +673,7 @@ function updateTargetSelect(scope,keepSelection=false){
 function remove(idValue){
  const n=note(idValue);if(!n)return;
  if(!window.confirm("Excluir o lembrete “"+n.title+"”?"))return;
- notes.splice(notes.indexOf(n),1);imagePositions.delete(n.id);if(imageViewer?.id===n.id)closeImageViewer();
+ notes.splice(notes.indexOf(n),1);imagePositions.delete(imageKey(n.id,"title"));imagePositions.delete(imageKey(n.id,"observation"));if(imageViewer?.id===n.id)closeImageViewer();
  C.save();redraw();C.notify("Lembrete excluído.");
 }
 function convert(idValue){
@@ -671,7 +682,7 @@ function convert(idValue){
  const date=C.today()>C.state.firstAccess?C.today():C.state.firstAccess;
  C.openModal("Transformar em atividade",'<form id="s8-convert-form" class="section-stack"><input type="hidden" name="id" value="'+A(n.id)+'">'+
  '<p class="note">Crie um foco do dia ou uma tarefa secundária. O lembrete será removido somente após salvar a atividade.</p>'+
- (noteImages(n).length?'<label class="checkline"><input type="checkbox" name="discardImages" required> Entendo que as imagens serão excluídas na conversão.</label>':"")+
+ (allNoteImages(n).length?'<label class="checkline"><input type="checkbox" name="discardImages" required> Entendo que as imagens serão excluídas na conversão.</label>':"")+
  '<div class="field"><label>Transformar em</label><select name="type"><option value="task">Tarefa secundária</option><option value="focus">Foco do dia</option></select></div>'+
  '<div class="field"><label>Atividade</label><input name="title" required maxlength="140" value="'+A(n.title)+'"></div>'+
  '<div class="field"><label>Data</label><input type="date" name="date" required min="'+A(C.state.firstAccess)+'" value="'+A(date)+'"></div>'+
@@ -684,7 +695,7 @@ function convert(idValue){
 }
 function convertSubmit(data){
  const n=note(String(data.get("id")||""));if(!n)throw Error("Lembrete não encontrado.");
- if(noteImages(n).length&&!data.get("discardImages"))throw Error("Confirme a remoção das imagens antes de converter.");
+ if(allNoteImages(n).length&&!data.get("discardImages"))throw Error("Confirme a remoção das imagens antes de converter.");
  const type=String(data.get("type")||"");
  if(!["focus","task"].includes(type))throw Error("Selecione um tipo de atividade.");
  const title=String(data.get("title")||"").trim();
@@ -729,13 +740,13 @@ document.addEventListener("click",ev=>{
   else if(action==="selectAllContext"||action==="clearSelection"||action==="invertSelection"||action==="exitSelection")selectionAction(action);
   else if(action==="resetAppearance")resetAppearance();
   else if(action==="themeColor"){ui.backgroundColor="";C.save();applyAppearance();settingsMenu();}
-  else if(action==="imageOpen")openImageViewer(b.dataset.id);
-  else if(action==="imagePrev"||action==="imageNext")moveImage(b.dataset.id,action==="imagePrev"?-1:1);
-  else if(action==="viewerPrev"||action==="viewerNext"){if(imageViewer){moveImage(imageViewer.id,action==="viewerPrev"?-1:1);imageViewer?.root.querySelector('[data-s8="'+action+'"]')?.focus();}}
+  else if(action==="imageOpen")openImageViewer(b.dataset.id,b.dataset.area);
+  else if(action==="imagePrev"||action==="imageNext")moveImage(b.dataset.id,action==="imagePrev"?-1:1,b.dataset.area);
+  else if(action==="viewerPrev"||action==="viewerNext"){if(imageViewer){moveImage(imageViewer.id,action==="viewerPrev"?-1:1,imageViewer.area);imageViewer?.root.querySelector('[data-s8="'+action+'"]')?.focus();}}
   else if(action==="imageClose")closeImageViewer();
   else if(action==="imageZoomIn"||action==="imageZoomOut"||action==="imageZoomReset")imageZoom(action==="imageZoomIn"?.5:action==="imageZoomOut"?-.5:0);
-  else if(action==="chooseImages"){$("s8-image-input")?.click();}
-  else if(action==="removeImageDraft"){if(imageDraft&&!imageDraft.busy){imageDraft.items.splice(Number(b.dataset.index),1);imageDraft.message="";refreshImageEditor(imageDraft);}}
+  else if(action==="chooseImages"){$("s8-image-input"+editorSuffix(b.dataset.area))?.click();}
+  else if(action==="removeImageDraft"){if(imageDraft&&!imageDraft.busy){draftItems(imageDraft,b.dataset.area).splice(Number(b.dataset.index),1);imageDraft.activeArea=imageArea(b.dataset.area);imageDraft.message="";refreshImageEditor(imageDraft);}}
   else if(action==="new")edit();
   else if(action==="lock")toggleLock();
   else if(action==="reset"){if(window.confirm("Restaurar posição, tamanho e zoom do mural?"))resetLayout();}
@@ -760,11 +771,11 @@ document.addEventListener("contextmenu",ev=>{
  const select=ev.target.closest?.('[data-s8="selectMode"]');if(select){ev.preventDefault();selectionMenu(select);return;}
  const card=ev.target.closest?.("[data-s8-card]");if(!card)return;ev.preventDefault();
  if(selecting){toggleSelection(card.dataset.s8Card);return;}
- if(note(card.dataset.s8Card)?.description&&!ev.target.closest?.('[data-s8="noteMenu"].s8-mini'))toggleObservation(card.dataset.s8Card);else noteMenu(card.dataset.s8Card,card);
+ if(hasObservation(note(card.dataset.s8Card))&&!ev.target.closest?.('[data-s8="noteMenu"].s8-mini'))toggleObservation(card.dataset.s8Card);else noteMenu(card.dataset.s8Card,card);
 });
 document.addEventListener("change",event=>{
  const t=event.target;
- if(t?.id==="s8-image-input"){const files=Array.from(t.files||[]);t.value="";void addDraftImages(files);return;}
+ if(["s8-image-input","s8-image-input-title"].includes(t?.id)){const files=Array.from(t.files||[]);t.value="";void addDraftImages(files,t.id.endsWith("-title")?"title":"observation");return;}
  if(t?.dataset?.s8Pref){setAppearance(t.dataset.s8Pref,t.type==="checkbox"?t.checked:t.value);C.save();return;}
  if(t?.dataset?.s8Select){if(t.checked)selectedNotes.add(t.dataset.s8Select);else selectedNotes.delete(t.dataset.s8Select);syncSelection();return;}
  if(t?.id==="s8-zoom-slider"){setZoom(t.value,true);return;}
@@ -777,7 +788,7 @@ document.addEventListener("change",event=>{
  if(event.target?.id==="s8-link-scope")updateTargetSelect(event.target.value);
  if(event.target?.id==="s8-future-date")updateTargetSelect($("s8-link-scope")?.value||"future");
 });
-document.addEventListener("paste",event=>{if(!imageDraft?.form?.isConnected||event.target?.id!=="s8-description"||!imageDraft.form.contains(event.target))return;const clip=event.clipboardData;const items=Array.from(clip?.items||[]).filter(x=>x.kind==="file"&&x.type.startsWith("image/")).map(x=>x.getAsFile()).filter(Boolean);const files=items.length?items:Array.from(clip?.files||[]).filter(x=>x.type.startsWith("image/"));if(files.length){event.preventDefault();void addDraftImages(files);}});
+document.addEventListener("paste",event=>{if(!imageDraft?.form?.isConnected||!["s8-description","s8-title"].includes(event.target?.id)||!imageDraft.form.contains(event.target))return;const clip=event.clipboardData;const items=Array.from(clip?.items||[]).filter(x=>x.kind==="file"&&x.type.startsWith("image/")).map(x=>x.getAsFile()).filter(Boolean);const files=items.length?items:Array.from(clip?.files||[]).filter(x=>x.type.startsWith("image/"));if(files.length){event.preventDefault();void addDraftImages(files,event.target.id==="s8-title"?"title":"observation");}});
 document.addEventListener("input",event=>{
  if(event.target?.dataset?.s8Pref&&["range","color"].includes(event.target.type)){setAppearance(event.target.dataset.s8Pref,event.target.value);return;}
  if(event.target?.id==="s8-zoom-slider"){setZoom(event.target.value);return;}
@@ -816,7 +827,7 @@ document.addEventListener("submit",ev=>{
  ev.preventDefault();
  try{
   const data=new FormData(ev.target);
-  if(formId==="s8-note-form"){const draft=imageDraft?.form===ev.target?imageDraft:null;if(draft?.busy)throw Error("Aguarde o preparo das imagens.");saveNote(data,draft?.items);}
+  if(formId==="s8-note-form"){const draft=imageDraft?.form===ev.target?imageDraft:null;if(draft?.busy)throw Error("Aguarde o preparo das imagens.");saveNote(data,draft?.items,draft?.titleItems);}
   else if(formId==="s8-layout-form")applyLayout(data);
   else if(formId==="s8-bulk-form")bulkEdit(data);
   else convertSubmit(data);
@@ -827,7 +838,7 @@ document.addEventListener("keydown",ev=>{
  if(imageViewer){
   if(["Escape","ArrowLeft","ArrowRight","+","-","=","0","Tab"].includes(ev.key)){ev.preventDefault();ev.stopImmediatePropagation?.();
    if(ev.key==="Escape")closeImageViewer();
-   else if(ev.key==="ArrowLeft"||ev.key==="ArrowRight"){moveImage(imageViewer.id,ev.key==="ArrowLeft"?-1:1);imageViewer?.root.querySelector('[data-s8="imageClose"]')?.focus();}
+   else if(ev.key==="ArrowLeft"||ev.key==="ArrowRight"){moveImage(imageViewer.id,ev.key==="ArrowLeft"?-1:1,imageViewer.area);imageViewer?.root.querySelector('[data-s8="imageClose"]')?.focus();}
    else if(ev.key==="Tab"){const bs=Array.from(imageViewer.root.querySelectorAll("button"));const i=bs.indexOf(document.activeElement);bs[(i+(ev.shiftKey?-1:1)+bs.length)%bs.length]?.focus();}
    else imageZoom(ev.key==="0"?0:ev.key==="-"?-.5:.5);
   }else if(!imageViewer.root.contains(ev.target)){ev.preventDefault();ev.stopImmediatePropagation?.();}
