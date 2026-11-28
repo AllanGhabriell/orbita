@@ -29,3 +29,5 @@ A versão 5.35 melhora a apresentação do balanço diário e armazena suas seç
 A versão 5.36 simplifica a navegação do Início, remove atalhos redundantes e reorganiza o mural com suporte a imagens no título e na observação. Mantém imagens anteriores no campo original e não requer migração SQL.
 
 A versão 5.37 adiciona reconhecimento de links, seleção por atalhos restrita ao mural, apito manual de cinco segundos e coordenadas independentes para ícone e painel. O modo manual é armazenado separadamente dos modos contínuo e intervalo existentes; uma configuração antiga de som contínuo não é migrada automaticamente. Sem migração SQL.
+
+A versão 5.38 incorpora o controle de visibilidade dos indicadores ao título Estudos de hoje e usa um ponto independente de inserção do cronômetro para preservar sua exibição com indicadores recolhidos. Conserva a chave local de preferência e não modifica registros. O teste de navegador também passa a esperar o modo manual de apito introduzido na 5.37.

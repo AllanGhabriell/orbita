@@ -977,11 +977,8 @@ function decorate(route,html){
   // The fixed control slots stay present even when there is no timer or menu.
   html=html.replace(/(<span class="study-control-(?:timer|menu)" data-s7-slot="(timer|manage)" data-id="([^"]+)">)<\/span>/g,(_all,open,kind,id)=>open+(kind==="timer"?homeButtons(id):sessionMenu(id))+"</span>");
   // Cronômetro dentro do próprio quadro de estudos (nunca no topo global).
-  if(timing.active&&session(timing.active.sessionId)?.date===C.state.date){
-   const marker='<div class="study-daily-summary">';
-   const pos=html.indexOf(marker),end=pos>=0?html.indexOf("</div>",pos+marker.length):-1;
-   if(end>=0)html=html.slice(0,end+6)+ring()+html.slice(end+6);
-  }
+  // Independent slot: collapsing study indicators must never hide a live timer.
+  html=html.replace("<!--s7-study-timer-->",timing.active&&session(timing.active.sessionId)?.date===C.state.date?ring():"");
   return html;
  }
  if(route==="estudos"||route==="evolucao"||route==="perfil"){

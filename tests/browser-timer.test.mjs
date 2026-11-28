@@ -41,6 +41,17 @@ test("cronômetro integrado: iniciar, pausar, recuperar da atualização e final
   await page.click('[data-s7="start"][data-id="browser-test-study"]');
   await page.waitForSelector(".s7-timer.s7-running");
   assert.match(await page.$eval(".study-home-panel .s7-timer",el=>el.textContent),/Em estudo/);
+  const titleToggle='h2 > [data-s3="toggleStudySummary"]';
+  assert.equal(await page.$eval(titleToggle,el=>el.getAttribute("aria-expanded")),"true");
+  await page.click(titleToggle);
+  assert.equal(await page.$(".study-daily-summary"),null);
+  assert.equal(await page.$eval(titleToggle,el=>el.getAttribute("aria-expanded")),"false");
+  await page.waitForSelector(".s7-timer.s7-running");
+  assert.equal(await page.evaluate(()=>window.OrbitaCore.state.timing.active.sessionId),"browser-test-study");
+  assert.ok(await page.$("[data-home-queue]"));
+  await page.focus(titleToggle);await page.keyboard.press("Space");
+  await page.waitForSelector(".study-daily-summary");
+  assert.equal(await page.$eval(titleToggle,el=>el.getAttribute("aria-expanded")),"true");
   assert.equal(await page.evaluate(()=>!!document.querySelector("#s7-global-status")),false,"faixa de inatividade não ocupa o topo");
   const beforeMenu=await page.$eval('#s7-trigger-more',el=>({x:el.getBoundingClientRect().x,y:el.getBoundingClientRect().y,h:el.closest('.s7-timer').offsetHeight}));
   await page.click('#s7-trigger-more');
@@ -54,13 +65,19 @@ test("cronômetro integrado: iniciar, pausar, recuperar da atualização e final
   assert.equal(stateBefore,"paused");
   await page.click('#s7-trigger-pause');
   await page.click('[data-s7="togglePauseSound"]');
-  assert.equal(await page.evaluate(()=>window.OrbitaCore.state.timing.settings.pauseReminderMode),"continuous");
+  assert.equal(await page.evaluate(()=>window.OrbitaCore.state.timing.settings.pauseReminderMode),"manual");
   await page.click('[data-s7="togglePauseSound"]');
   assert.equal(await page.evaluate(()=>window.OrbitaCore.state.timing.settings.pauseReminderMode),"off");
   assert.equal(await page.evaluate(()=>window.OrbitaCore.state.timing.active.phase),"paused");
+  await page.click(titleToggle);
+  assert.equal(await page.$(".study-daily-summary"),null);
+  await page.waitForSelector(".s7-timer.s7-paused");
   await page.reload({waitUntil:"load"});
   await page.waitForFunction(()=>!!window.OrbitaStage7,{timeout:20000});
   await page.waitForSelector(".s7-timer.s7-paused");
+  assert.equal(await page.$(".study-daily-summary"),null,"preferência preservada ao recarregar");
+  assert.equal(await page.$eval(titleToggle,el=>el.getAttribute("aria-expanded")),"false");
+  await page.click(titleToggle);await page.waitForSelector(".study-daily-summary");
   await page.click('.s7-timer [data-s7="resume"]');
   await page.waitForSelector(".s7-timer.s7-running");
   await new Promise(resolve=>setTimeout(resolve,1250)); // garante tempo produtivo não nulo antes do encerramento

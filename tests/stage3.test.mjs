@@ -363,11 +363,18 @@ assert.match(read("stage3.css"),/grid-template-columns:32px 116px 90px 94px 34px
 
 // Indicadores recolhíveis sem alterar os registros ou remover a fila.
 assert.match(element("view").innerHTML,/class="study-daily-summary"/);
+assert.match(element("view").innerHTML,/<h2><button type="button" class="study-summary-toggle" data-s3="toggleStudySummary" aria-expanded="true"[^>]*>Estudos de hoje/);
+assert.equal((element("view").innerHTML.match(/data-s3="toggleStudySummary"/g)||[]).length,1);
+assert.match(element("view").innerHTML,/<!--s7-study-timer-->/);
+assert.match(read("stage3.css"),/\.study-summary-toggle:focus-visible/);
 const beforeSummaryToggle=JSON.stringify(T.model);
 T.actions.toggleStudySummary();
 assert.doesNotMatch(element("view").innerHTML,/class="study-daily-summary"/);
 assert.match(element("view").innerHTML,/data-home-queue/);
 assert.equal(store.get("orbita.studySummaryHidden"),"1");
+assert.match(element("view").innerHTML,/data-s3="toggleStudySummary" aria-expanded="false"/);
+assert.match(element("view").innerHTML,/<!--s7-study-timer-->/);
+assert.match(element("view").innerHTML,/data-s7-slot="timer"/);
 C.render();
 assert.doesNotMatch(element("view").innerHTML,/class="study-daily-summary"/);
 assert.equal(JSON.stringify(T.model),beforeSummaryToggle);

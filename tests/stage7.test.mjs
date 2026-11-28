@@ -321,8 +321,12 @@ test("finalizar como não realizada só é permitido sem estudo efetivo",()=>{
 });
 test("timer 5.15 exibe ações estáveis e menu de pausas",()=>{
  const h=harness();h.stage.start("math-1");
- const html=h.decorate("inicio",'<div class="study-daily-summary"></div>');
+ const html=h.decorate("inicio",'<div class="study-daily-summary"></div><!--s7-study-timer-->');
  assert.match(html,/s7-primary-actions/);
+ const collapsed=h.decorate("inicio",'<!--s7-study-timer--><div data-home-queue></div>');
+ assert.match(collapsed,/s7-timer/);
+ assert.match(collapsed,/s7-primary-actions/);
+ assert.doesNotMatch(collapsed,/study-daily-summary/);
  assert.match(html,/data-s7="finishChoices"/);
  assert.match(html,/s7-more/);
  assert.equal((html.match(/data-s7="correct"/g)||[]).length,1,"corrigir tempo aparece somente uma vez");
@@ -345,10 +349,10 @@ test("lembrete durante pausa é opcional e não modifica os minutos estudados",(
  const savedStudy=h.state.timing.records["math-1"].studyMs;
  assert.equal(savedStudy,10*60000);
  assert.equal(h.state.timing.active.phase,"paused");
- assert.match(h.decorate("inicio",'<div class="study-daily-summary"></div>'),/aria-pressed="true"/);
+ assert.match(h.decorate("inicio",'<div class="study-daily-summary"></div><!--s7-study-timer-->'),/aria-pressed="true"/);
  h.stage.silencePauseReminder();
  assert.equal(h.state.timing.active.pauseSoundSilenced,true);
- assert.match(h.decorate("inicio",'<div class="study-daily-summary"></div>'),/aria-pressed="false"/);
+ assert.match(h.decorate("inicio",'<div class="study-daily-summary"></div><!--s7-study-timer-->'),/aria-pressed="false"/);
  h.stage.resume();
  assert.equal(h.state.timing.records["math-1"].studyMs,savedStudy,"silenciar não altera estudo");
  assert.equal(h.state.timing.active.phase,"running");

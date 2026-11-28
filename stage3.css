@@ -556,3 +556,10 @@
 
 .s3-home-ghost{position:fixed!important;z-index:9990;pointer-events:none!important;box-sizing:border-box;opacity:.93;box-shadow:0 10px 28px #0005;border:1px solid var(--accent)!important;background:var(--surface2)!important;cursor:grabbing!important;max-width:calc(100vw - 16px)}
 .s3-home-ghost .study-daily-controls{display:none}
+
+/* 5.38 — the section title itself controls the optional indicators. */
+.study-daily-panel .study-summary-toggle{display:inline-flex;align-items:center;gap:7px;padding:0;border:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer;min-height:28px}
+.study-summary-toggle .study-summary-chevron{flex:none;opacity:.48;transform:rotate(-90deg)}
+.study-summary-toggle[aria-expanded=true] .study-summary-chevron{transform:rotate(0)}
+.study-summary-toggle:hover .study-summary-chevron,.study-summary-toggle:focus-visible .study-summary-chevron{opacity:1}
+.study-summary-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
