@@ -601,8 +601,8 @@ function homePanel(){
  }).join("");
  const body=groups.length?'<div class="study-daily-group study-daily-queue"><div class="study-daily-cycle-summaries">'+cycleSummary+'</div><div class="study-daily-list" data-home-queue>'+entries+'</div></div>':'<div class="study-daily-empty"><p class="note">Sem sessões planejadas.</p></div>';
  const real=summarize({from:date,to:date}),partial=daily.filter(x=>x.status==="progress"&&x.id!==active?.sessionId).length,missed=daily.filter(x=>x.status==="notdone").length;
- return '<section class="card study-home-panel study-daily-panel"><div class="card-head"><h2>Estudos de hoje</h2><button class="btn small ghost" data-s3="openStudies" title="Configurar estudos" aria-label="Configurar estudos">Configurar</button></div>'+
-  '<div class="study-daily-summary">'+stat("Planejadas",daily.length,"")+stat("Concluídas",done,"check",done?"is-good":"")+stat("Parciais",partial,"partial",partial?"is-warning":"")+stat("Não realizadas",missed,"missed",missed?"is-danger study-missed-count":"")+stat("Registrado",minuteLabel(real.actualMin),"clock")+'</div>'+
+ return '<section class="card study-home-panel study-daily-panel"><div class="card-head"><h2>Estudos de hoje</h2><div class="row"><button type="button" class="btn small ghost" data-s3="toggleStudySummary" aria-expanded="'+(!studySummaryHidden)+'" title="Mostrar ou ocultar indicadores" aria-label="Mostrar ou ocultar indicadores">'+(studySummaryHidden?"▸":"▾")+'</button><button class="btn small ghost" data-s3="openStudies" title="Configurar estudos" aria-label="Configurar estudos">Configurar</button></div></div>'+
+  (studySummaryHidden?"":'<div class="study-daily-summary">'+stat("Planejadas",daily.length,"")+stat("Concluídas",done,"check",done?"is-good":"")+stat("Parciais",partial,"partial",partial?"is-warning":"")+stat("Não realizadas",missed,"missed",missed?"is-danger study-missed-count":"")+stat("Registrado",minuteLabel(real.actualMin),"clock")+'</div>')+
   body+(activeCycles.length&&!groups.length?'<div class="study-daily-next" title="Próxima matéria dos ciclos">↪ '+E(activeCycles.slice(0,3).map(x=>cycleProgress(x).cur?.title||"Sem matéria").join(" · "))+'</div>':"")+
   '</section>';
 }
@@ -992,7 +992,9 @@ function recordModal(id){
 function ask(title,description,action,extra=""){
  modal(title,'<p class="note">'+E(description)+'</p><div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="button" class="btn danger" data-s3="'+action+'" '+extra+'>Confirmar</button></div>');
 }
+let studySummaryHidden=false; try{studySummaryHidden=localStorage.getItem("orbita.studySummaryHidden")==="1"}catch{}
 const actions={
+ toggleStudySummary(){studySummaryHidden=!studySummaryHidden;try{localStorage.setItem("orbita.studySummaryHidden",studySummaryHidden?"1":"0")}catch{} C.render()},
  loadInfo(){C.openModal("Analisador de carga",'<p class="note">As horas vêm das sessões cadastradas. Atividades vinculadas a um foco são contadas uma única vez.</p>');},
  openPlanner(){screen="planner";plannerWeek=s.date;plannerSelectedDate=s.date;plannerSelection.clear();C.go("estudos");},
  openLibrary(){screen="library";C.go("estudos");},
