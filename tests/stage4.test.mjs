@@ -13,9 +13,11 @@ function el(id){
 const document={body:{dataset:{},classList:{toggle(){}}},getElementById:el,querySelectorAll(){return[]},
 querySelector(){return {content:""}},addEventListener(name,fn){(handlers[name]??=[]).push(fn);}};
 const window={matchMedia:()=>({matches:false}),addEventListener(){}},location={hash:"#inicio"};
+let testClockOffset=0;
+class TestDate extends Date{constructor(...args){super(...(args.length?args:[Date.now()+testClockOffset]));}static now(){return Date.now()+testClockOffset;}}
 const ctx={document,window,location,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},
 history:{replaceState(a,b,h){location.hash=h}},crypto:{randomUUID:()=>("generated-"+(++counter))},
-setTimeout:()=>1,clearTimeout(){},requestAnimationFrame(){},structuredClone,FormData:class{},Date,Intl,console};
+setTimeout:()=>1,clearTimeout(){},requestAnimationFrame(){},structuredClone,FormData:class{},Date:TestDate,Intl,console};
 vm.createContext(ctx);
 for(const file of ["app.js","stage2.js","stage3.js","stage4.js"])vm.runInContext(code(file),ctx,{filename:file});
 const C=window.OrbitaCore, P=window.OrbitaStage2.inspect, T=window.OrbitaStage3.inspect, V=window.OrbitaStage4.inspect;
@@ -37,8 +39,20 @@ T.setSessionStatus(study.id,"done",65,"");
 study.evidence={questions:20,correct:16,quality:4};
 P.quickRecord(focus.id,previous,"done");
 assert.equal(V.pendingDates().length,1);
-assert.throws(()=>V.finalize(date),/Finalize primeiro/,"não fecha hoje antes do dia pendente");
+assert.throws(()=>V.finalize(date),/Só é possível/,"não fecha hoje antes da virada");
+assert.equal(V.dayState(date),"inProgress");
+assert.equal(V.dayState(previous),"awaitingReview");
+assert.match(el("view").innerHTML,/Revisar dia/);
 const snap=V.finalize(previous);
+assert.equal(V.dayState(previous),"reviewed");
+assert.ok(snap.reviewRating,"nota original registrada");
+assert.match(V.visualSummary(snap,true),/Ver análise detalhada/);
+assert.doesNotMatch(V.visualSummary(snap,true),/<details[^>]*\bopen\b/);
+const originalRating=JSON.stringify(snap.reviewRating);
+const originalProfile=V.model.settings.strictness;V.model.settings.strictness="hard";
+assert.equal(JSON.stringify(V.model.closed[previous].reviewRating),originalRating);
+assert.ok(V.visualSummary(snap,true).includes(String(snap.reviewRating.rate)+"%"));
+V.model.settings.strictness=originalProfile;
 assert.equal(snap.activities[0].title,"Estudar Matemática");
 assert.equal(snap.studies[0].actualMin,65);
 assert.equal(snap.studies[0].evidence.correct,16);
@@ -67,6 +81,7 @@ assert.match(el("view").innerHTML,/Sessão 1/,"dia finalizado distingue a sessã
 assert.match(el("view").innerHTML,/study-review-context/,"matéria e modalidade aparecem como contexto do histórico");
 C.go("fechamento");
 assert.match(el("view").innerHTML,/Revisão dos estudos/);
+assert.match(el("view").innerHTML,/Ver análise detalhada/);
 assert.match(el("view").innerHTML,/Sessão 1/,"a revisão do dia mantém identidade de cada sessão");
 C.go("inicio");
 assert.ok(!el("view").innerHTML.includes("Título alterado fora do histórico"),"não exibe título mutável no dia fechado");
@@ -75,7 +90,11 @@ assert.ok(el("view").innerHTML.includes("Dia finalizado · somente leitura"));
 
 C.state.date=date;
 P.submission("s2-entry",form({type:"focus",title:"Compromisso ainda não concluído",date,estimatedMin:"30",repeat:"none"}));
+assert.throws(()=>V.finalize(date),/Só é possível/,"não permite finalização antecipada mesmo sem backlog");
+testClockOffset=86400000;
+assert.equal(V.dayState(date),"awaitingReview");
 const daySnap=V.finalize(date);
+testClockOffset=0;
 assert.equal(daySnap.activities.some(x=>x.status==="pending"),true,"não inventa conclusão");
 assert.equal(V.periodData("week",date).count.missingStudyTimes,0);
 assert.equal(V.periodData("day",previous).final,true);
