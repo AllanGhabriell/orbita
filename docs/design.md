@@ -16,3 +16,5 @@ No Início, setas esquerda/direita navegam por datas fora de campos editáveis, 
 No mural, Ctrl/clique alterna seleção individual, Shift/clique seleciona intervalo na ordem visível, Ctrl+Shift/clique acrescenta intervalo, Ctrl+A seleciona visíveis, Ctrl+Shift+A inverte, Espaço alterna o cartão em foco, Tab/Shift+Tab percorre cartões no modo seleção, Esc sai da seleção e Delete confirma exclusão. Links mantêm interação nativa e não iniciam arraste. Alt permanece reservado. Atalhos não capturam campos de edição ou outras telas.
 
 O título Estudos de hoje é o próprio controle de recolher/exibir os indicadores, com chevron discreto e foco por teclado. O cronômetro ativo e a fila são independentes da visibilidade dos indicadores; Configurar permanece separado.
+
+No navegador de datas do Início, clique simples avança um dia; manter a seta pressionada percorre dias continuamente até soltar, cancelar ou atingir a primeira data disponível. Apenas o texto da data atual usa dourado suave, com contraste adequado nos dois temas; demais datas, fundo, borda e seta mantêm a aparência original.

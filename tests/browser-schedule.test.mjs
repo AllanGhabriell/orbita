@@ -32,6 +32,29 @@ try{
  page.on("pageerror",err=>errors.push(err.message));
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#disponibilidade",{waitUntil:"load"});
  await page.waitForFunction(()=>!!window.OrbitaStage6,{timeout:20000});
+ await page.evaluate(()=>{const c=window.OrbitaCore;c.state.firstAccess=c.addDays(c.today(),-10);c.go("inicio");});
+ const current=await page.evaluate(()=>window.OrbitaCore.today());
+ const dateValue=()=>page.evaluate(()=>window.OrbitaCore.state.date);
+ const dateDelta=n=>page.evaluate(({d,n})=>window.OrbitaCore.addDays(d,n),{d:current,n});
+ const arrow=dir=>'.date-nav [data-action="'+dir+'Day"]';
+ assert.ok(await page.$('.date-button[aria-current="date"] .is-today'));
+ await page.click(arrow("next"));assert.equal(await dateValue(),await dateDelta(1));
+ assert.equal(await page.$(".date-button .is-today"),null);
+ await page.click(arrow("prev"));assert.equal(await dateValue(),current);
+ async function holdArrow(dir,delta){
+  const r=await page.$eval(arrow(dir),e=>{const b=e.getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2};});
+  const target=await dateDelta(delta);
+  await page.mouse.move(r.x,r.y);await page.mouse.down();
+  await page.waitForFunction(({target,dir})=>dir==="next"?window.OrbitaCore.state.date>=target:window.OrbitaCore.state.date<=target,{}, {target,dir});
+  await page.mouse.up();
+  const stopped=await dateValue();await new Promise(r=>setTimeout(r,400));assert.equal(await dateValue(),stopped,"soltar interrompe a repetição");
+ }
+ await holdArrow("next",3);
+ await holdArrow("prev",-2);
+ await page.evaluate(()=>{const c=window.OrbitaCore;c.state.date=c.addDays(c.state.firstAccess,1);c.render();});
+ await holdArrow("prev",-10);
+ assert.equal(await dateValue(),await dateDelta(-10));
+ await page.evaluate(()=>{const c=window.OrbitaCore;c.state.date=c.today();c.go("disponibilidade");});
  await page.waitForSelector('[data-s6="newBusy"]');
  await page.click('[data-s6="newBusy"]');
  await page.waitForSelector("#s6-busy-form");

@@ -37,9 +37,9 @@ class MockFormData {
 const localIso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
 const previousDate=new Date();previousDate.setDate(previousDate.getDate()-3);
 store.set("orbita:stage1:v1",JSON.stringify({schema:1,firstAccess:localIso(previousDate),date:localIso(previousDate),settings:{theme:"dark",motion:true,weekStart:0},availability:{weekly:[null,null,null,null,null,null,null],overrides:{}},goals:[],primaryGoalId:null}));
-let clockOffset=0, midnightCallback;
+let clockOffset=0, midnightCallback;const timers=new Map();let timerSeq=0;
 class TestDate extends Date{constructor(...args){super(...(args.length?args:[Date.now()+clockOffset]));}static now(){return Date.now()+clockOffset;}}
-vm.runInNewContext(script,{document:doc,localStorage:memory,window,location,history:{replaceState(_a,_b,h){location.hash=h}},FormData:MockFormData,crypto:{randomUUID:()=>String(Date.now())},requestAnimationFrame(){},setTimeout(fn){midnightCallback??=fn;return 1},clearTimeout(){},console,Date:TestDate,Intl,structuredClone}, {filename:"app.js"});
+vm.runInNewContext(script,{document:doc,localStorage:memory,window,location,history:{replaceState(_a,_b,h){location.hash=h}},FormData:MockFormData,crypto:{randomUUID:()=>String(Date.now())},requestAnimationFrame(){},setTimeout(fn,delay){midnightCallback??=fn;const id=++timerSeq;timers.set(id,{fn,delay});return id},clearTimeout(id){timers.delete(id)},console,Date:TestDate,Intl,structuredClone}, {filename:"app.js"});
 const html=()=>makeElement("view").innerHTML;
 assert.equal(JSON.parse(store.get("orbita:stage1:v1")).date,localIso(new Date()),"retomar o Órbita abre no dia atual, não na última data visitada");
 assert.ok(script.includes('document.addEventListener("visibilitychange"'),"mudança do dia é observada ao voltar ao aplicativo");
@@ -86,8 +86,25 @@ pressArrow("ArrowLeft");assert.equal(core.state.date,initialDay,"modal bloqueia 
 makeElement("modal-host").innerHTML="";
 navigate("perfil");pressArrow("ArrowRight");assert.equal(core.state.date,initialDay,"atalho exclusivo do Início");
 navigate("inicio");
-
-
+assert.match(core.dateNavigator(),/aria-current="date"><span class="date-label is-today"/);
+const arrowEvent=(action)=>({pointerId:7,button:0,isPrimary:true,clientX:10,clientY:10,target:{closest:()=>({dataset:{action}})}});
+const runDelay=delay=>{const pair=[...timers].find(([,v])=>v.delay===delay);assert.ok(pair,"timer "+delay);timers.delete(pair[0]);pair[1].fn();};
+handlers.pointerdown(arrowEvent("nextDay"));handlers.pointerup({pointerId:7});assert.equal(core.state.date,initialDay,"pressionar brevemente espera o clique");
+clickAction("nextDay");assert.equal(core.state.date,core.addDays(initialDay,1));
+assert.doesNotMatch(core.dateNavigator(),/is-today/);
+handlers.pointerdown(arrowEvent("nextDay"));runDelay(350);runDelay(180);
+assert.equal(core.state.date,core.addDays(initialDay,3),"pressão longa avança repetidamente");
+handlers.pointerup({pointerId:7});assert.ok(![...timers.values()].some(v=>v.delay===180));
+clickAction("nextDay");assert.equal(core.state.date,core.addDays(initialDay,3),"soltar não produz passo extra");
+handlers.pointerdown(arrowEvent("prevDay"));runDelay(350);runDelay(180);
+handlers.pointercancel({pointerId:7});assert.equal(core.state.date,core.addDays(initialDay,1));assert.ok(![...timers.values()].some(v=>v.delay===180));
+handlers.pointerdown(arrowEvent("prevDay"));handlers.pointerup({pointerId:7});clickAction("prevDay");
+assert.equal(core.state.date,initialDay);
+core.state.date=core.addDays(core.state.firstAccess,1);core.render();
+handlers.pointerdown(arrowEvent("prevDay"));runDelay(350);assert.equal(core.state.date,core.state.firstAccess);assert.ok(![...timers.values()].some(v=>v.delay===180));
+handlers.pointerup({pointerId:7});clickAction("prevDay");
+handlers.pointerdown(arrowEvent("nextDay"));handlers.pointerup({pointerId:7});clickAction("goToday");
+assert.equal(core.state.date,initialDay);
 navigate("planejamento");
 assert.ok(html().includes("VISÃO SEMANAL"));
 navigate("configuracoes");
@@ -98,4 +115,5 @@ const beforeMidnight=window.OrbitaCore.today();
 clockOffset=86400000;
 midnightCallback();
 assert.equal(window.OrbitaCore.state.date,window.OrbitaCore.addDays(beforeMidnight,1),"data muda sem interação na virada");
+assert.match(core.dateNavigator(),/is-today/);
 console.log("Etapa 1: 10 verificações de inicialização, armazenamento, disponibilidade, objetivos, calendário e navegação passaram.");
