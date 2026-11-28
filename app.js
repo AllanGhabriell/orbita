@@ -230,8 +230,14 @@ if(t.id==="setting-motion"){state.settings.motion=t.value==="yes";save();render(
 if(t.id==="setting-weekstart"){state.settings.weekStart=Number(t.value);save();render();return;}
 });
 $("theme-switch").addEventListener("click",()=>{state.settings.theme=state.settings.theme==="dark"?"light":"dark";save();render();});
-$("settings-switch").addEventListener("click",()=>go("configuracoes"));
-document.addEventListener("keydown",(e)=>{if(e.key==="Escape"&&$("modal-host").innerHTML)closeModal();});
+document.addEventListener("keydown",(e)=>{
+ if(e.key==="Escape"&&$("modal-host").innerHTML){closeModal();return;}
+ if(route!=="inicio"||!["ArrowLeft","ArrowRight"].includes(e.key)||e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat)return;
+ if($("modal-host").innerHTML||document.querySelector?.("#s8-image-viewer, #s8-context, .s7-flyout:not([hidden])"))return;
+ if(e.target?.closest?.('input, textarea, select, button, a, [contenteditable], [role="slider"], [role="textbox"], [role="dialog"], #s8-floating-root'))return;
+ e.preventDefault();const next=addDays(state.date,e.key==="ArrowLeft"?-1:1);
+ if(next>=state.firstAccess)updateDate(next);
+});
 window.addEventListener("hashchange",()=>{const next=location.hash.slice(1);if(PAGES[next]){route=next;render();}});
 // Se o app ficou aberto durante a virada do dia, voltar ao calendário atual ao retornar.
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshCalendarDay();});
