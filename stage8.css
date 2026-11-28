@@ -273,3 +273,10 @@ body:has(.s8-image-viewer){overflow:hidden}
 .s8-importance-choice input:focus-visible+span{outline:2px solid var(--accent)}
 
 .s8-note-list{scrollbar-gutter:stable}
+
+/* 5.36 — compact layout spans the complete mural, without priority-specific blank bands. */
+.s8-note-list>.s8-note-group{width:100%;align-self:stretch;box-sizing:border-box}
+.s8-panel[data-layout=masonry] .s8-note-group{display:grid;grid-template-columns:repeat(var(--s8-cols,1),minmax(0,1fr));grid-auto-rows:4px;row-gap:0;column-gap:var(--s8-gap,6px);align-items:start;column-count:auto;align-content:start}
+.s8-panel[data-layout=masonry] .s8-note-group>.s8-note{display:flex;margin:0;align-self:start;height:auto;min-height:0}
+.field .s8-composer input[name=title]{border:0!important;box-shadow:none!important;background:transparent!important;color:var(--text);width:100%;min-width:0;padding:10px 3px 3px;border-radius:0;outline:none!important}
+.s8-note .s8-gallery[data-area=observation]:not(:first-child){margin-top:calc(5px * var(--s8-z,1))}
