@@ -45,20 +45,20 @@ assert.equal((markup.match(/class="day-meta"/g)||[]).length,7,"texto integral ma
 assert.ok((markup.match(/aria-label="/g)||[]).length>=7,"descrição completa para leitores de tela");
 assert.ok(markup.includes("6h"),"tempo real disponível convertido em rótulo curto");
 const sw=read("sw.js");
-assert.ok(read("index.html").includes("stage8.css?v=20261128-v5-43-sync-status"),"mural flutuante tem CSS versionado");
+assert.ok(read("index.html").includes("stage8.css?v=20261128-v5-44-record-merge"),"mural flutuante tem CSS versionado");
 assert.ok(read("boot.js").includes('"stage8.js"'),"mural carregado em todas as inicializacoes");
-assert.match(sw,/orbita-app-20261128-v5-43-sync-status/,"cache PWA renovado para a versao das rotinas");
-assert.ok(read("boot.js").includes('file==="stage2.js"?"?v=20261128-v5-43-sync-status"'),"bootstrap carrega versao especifica do modulo de rotinas");
+assert.match(sw,/orbita-app-20261128-v5-44-record-merge/,"cache PWA renovado para a versao das rotinas");
+assert.ok(read("boot.js").includes('file==="stage2.js"?"?v=20261128-v5-44-record-merge"'),"bootstrap carrega versao especifica do modulo de rotinas");
  const html=read("index.html");
-assert.match(html,/boot\.js\?v=20261128-v5-43-sync-status/,"HTML carrega bootstrap atualizado");
+assert.match(html,/boot\.js\?v=20261128-v5-44-record-merge/,"HTML carrega bootstrap atualizado");
  const cssVersion=html.match(/stage7\.css\?v=([a-zA-Z0-9-]+)/)?.[1];
  assert.ok(cssVersion,"CSS do cronômetro tem versão explícita no HTML");
  assert.ok(sw.includes("./stage7.js")&&sw.includes("./stage7.css?v="+cssVersion),"o Service Worker contém a versão de CSS realmente usada no HTML");
  assert.ok(sw.includes("./stage7.js")&&sw.includes("./stage7.css"),"cronômetro incluído no cache PWA");
-assert.ok(html.includes("styles.css?v=20261128-v5-43-sync-status"),"CSS do perfil no celular tem versão nova");
-assert.ok(html.includes("stage2.css?v=20261128-v5-43-sync-status"),"Organizar recebe CSS atualizado");
-assert.ok(html.includes("stage2.css?v=20261128-v5-43-sync-status"),"CSS das prioridades de tarefas com versão atualizada");
-assert.ok(html.includes("stage3.css?v=20261128-v5-43-sync-status"),"stylesheet recebe versão para superar cache antigo");
+assert.ok(html.includes("styles.css?v=20261128-v5-44-record-merge"),"CSS do perfil no celular tem versão nova");
+assert.ok(html.includes("stage2.css?v=20261128-v5-44-record-merge"),"Organizar recebe CSS atualizado");
+assert.ok(html.includes("stage2.css?v=20261128-v5-44-record-merge"),"CSS das prioridades de tarefas com versão atualizada");
+assert.ok(html.includes("stage3.css?v=20261128-v5-44-record-merge"),"stylesheet recebe versão para superar cache antigo");
 assert.ok(sw.includes("const isAppCode="),"CSS, JS e HTML tratados como recursos atualizáveis");
 assert.ok(sw.includes("return isAppCode?online:(cached||online)"),"prioriza rede para estilo atualizado e preserva fallback offline");
 const stage2Styles=read("stage2.css");
@@ -101,3 +101,5 @@ assert.match(html,/id="storage-indicator" data-sync="loading" data-s5="openSetti
 assert.match(styles,/\.state-dot\[data-sync="synced"\]\{color:var\(--good\)\}/);
 assert.match(styles,/\.state-dot\[data-sync="conflict"\]/);
 assert.match(stage2Styles,/\.view\[data-route="inicio"\] \.board \.task-list\{max-height:none;overflow:visible/);
+
+assert.match(html,/id="s5-status-flag"/);assert.match(html,/id="s5-popover-status"/);

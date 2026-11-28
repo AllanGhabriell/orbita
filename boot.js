@@ -1,7 +1,8 @@
 /* Órbita: bootstrap offline-first, sem dependência de servidor no primeiro uso. */
 (async function(){
 "use strict";
-window.ORBITA_VERSION="5.43";
+window.ORBITA_VERSION="5.44";
+let bootReady;window.OrbitaBootReady=new Promise(resolve=>{bootReady=resolve;});
 const KEY="orbita:stage1:v1",DB="orbita-offline-v1",STORE="documents";
 let database=null;
 function openDb(){
@@ -37,14 +38,29 @@ function markSynced(){
   try{const tx=database.transaction(STORE,"readwrite");tx.objectStore(STORE).delete("pending");tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);}catch{resolve(false);}
  });
 }
+// Private device recovery records. Never send them to the cloud or GitHub.
+function syncKey(kind,account){return "sync:"+kind+":"+String(account||"local");}
+function putSync(kind,account,value){
+ if(!database)return Promise.resolve(false);
+ return new Promise(resolve=>{try{const tx=database.transaction(STORE,"readwrite");tx.objectStore(STORE).put(value,syncKey(kind,account));tx.oncomplete=()=>resolve(true);tx.onerror=tx.onabort=()=>resolve(false);}catch{resolve(false);}});
+}
+function getSync(kind,account){
+ if(!database)return Promise.resolve(null);
+ return new Promise(resolve=>{try{const req=database.transaction(STORE,"readonly").objectStore(STORE).get(syncKey(kind,account));req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>resolve(null);}catch{resolve(null);}});
+}
+function clearSync(account){
+ if(!database)return Promise.resolve(false);
+ return new Promise(resolve=>{try{const tx=database.transaction(STORE,"readwrite");const store=tx.objectStore(STORE);for(const kind of ["base","recovery"])store.delete(syncKey(kind,account));store.delete(syncKey("prelogin","local"));tx.oncomplete=()=>resolve(true);tx.onerror=tx.onabort=()=>resolve(false);}catch{resolve(false);}});
+}
 const storage={
+ putSync,getSync,clearSync,
  get supportsIndexedDB(){return !!database;},
  markSynced,
  get currentKey(){return KEY;},
- async replaceDocument(doc){
+ replaceDocument(doc){
   const serialized=JSON.stringify(doc);
   localStorage.setItem(KEY,serialized);
-  await writeDoc(serialized);
+  return writeDoc(serialized);
  },
  async clearDocument(){
   localStorage.removeItem(KEY);
@@ -70,12 +86,13 @@ function load(src){
  });
 }
 for(const file of ["config.js","smart-date.js","app.js","stage2.js","stage3.js","stage4.js","stage5.js","stage6.js","stage7.js","stage8.js","stage9.js"]){
- try{await load("./"+file+(file==="smart-date.js"?"?v=20261128-v5-43-sync-status":file==="stage2.js"?"?v=20261128-v5-43-sync-status":file==="stage3.js"?"?v=20261128-v5-43-sync-status":file==="stage4.js"?"?v=20261128-v5-43-sync-status":file==="stage7.js"?"?v=20261128-v5-43-sync-status":file==="stage8.js"?"?v=20261128-v5-43-sync-status":file==="app.js"?"?v=20261128-v5-43-sync-status":file==="stage5.js"?"?v=20261128-v5-43-sync-status":file==="stage9.js"?"?v=20261121-daily-review-v5-14b":""));}catch(err){
+ try{await load("./"+file+(file==="smart-date.js"?"?v=20261128-v5-44-record-merge":file==="stage2.js"?"?v=20261128-v5-44-record-merge":file==="stage3.js"?"?v=20261128-v5-44-record-merge":file==="stage4.js"?"?v=20261128-v5-44-record-merge":file==="stage7.js"?"?v=20261128-v5-44-record-merge":file==="stage8.js"?"?v=20261128-v5-44-record-merge":file==="app.js"?"?v=20261128-v5-44-record-merge":file==="stage5.js"?"?v=20261128-v5-44-record-merge":file==="stage9.js"?"?v=20261121-daily-review-v5-14b":""));}catch(err){
   console.error(err);
   const view=document.getElementById("view");if(view)view.textContent="Não foi possível carregar o aplicativo. Verifique a conexão e atualize a página.";
   return;
  }
 }
+bootReady();
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(err=>console.warn("PWA indisponível:",err));
 }

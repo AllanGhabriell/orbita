@@ -24,3 +24,5 @@ No Início, H retorna a hoje; I retorna de outra tela ao Início sem alterar a d
 A pressão das setas muda a data imediatamente, inicia a repetição após 300 ms e continua a cada 150 ms enquanto pressionada. A soltura, cancelamento, perda de foco ou primeira data disponível encerram a repetição sem um passo extra. As setas físicas do teclado têm repetição própria acelerada, interrompida na soltura, perda de foco, abertura de edição ou mudança de rota. Botões comuns em foco não bloqueiam H/I e setas; campos de edição e sobreposições visíveis continuam protegidos.
 
 O ponto discreto da barra superior indica a sincronização: verde confirmado, amarelo pendente/conectando, cinza deslogado/offline, vermelho falha/conflito. Dica ao passar o mouse, acesso direto às Preferências por clique ou toque. Listas de tarefas no celular usam a rolagem da página.
+
+Na 5.44, Offline ou Deslogado permanece identificado ao lado do ponto; hover/foco revela o estado e a explicação, sem aviso permanente quando conectado. Clique/toque abre Dados e sincronização. Divergências são apresentadas individualmente, sem escolha global de uma cópia inteira.

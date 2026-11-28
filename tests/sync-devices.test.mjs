@@ -11,10 +11,10 @@ const client={from(){return {select(){return this},eq(){return this},async maybe
 function device(initial){
  const state=clone(initial),cache=new Map(),nodes=new Map(),nav={onLine:true};
  const node=id=>{if(!nodes.has(id))nodes.set(id,{dataset:{},setAttribute(){},textContent:"",title:""});return nodes.get(id);};
- const storage={supportsIndexedDB:true,async replaceDocument(){},markSynced(){}};
+ const copies=new Map();const storage={supportsIndexedDB:true,async replaceDocument(){},markSynced(){},async putSync(kind,account,value){copies.set(kind+account,clone(value));return true;},async getSync(kind,account){return copies.get(kind+account)||null;}};
  const w={OrbitaCore:{state,esc:String,attr:String,today:()=>"2026-11-28",render(){},notify(){}},OrbitaStorage:storage,addEventListener(){}};
  const context={window:w,document:{getElementById:node,addEventListener(){},hidden:false},navigator:nav,localStorage:{getItem:k=>cache.get(k)||null,setItem:(k,v)=>cache.set(k,v)},setTimeout(){return 1},clearTimeout(){},console,Date,JSON,Object,Array,Math};
- const instrumented=source.replace("create();\n})();","window.__test={connect(){client=window.__fake;user={id:'account'};mode='ready';},initialReconcile,checkRemoteUpdates,scheduleSync};\n})();");
+ const instrumented=source.replace("create();\n})();","window.__test={connect(){client=window.__fake;user={id:'account'};mode='ready';},initialReconcile,checkRemoteUpdates,scheduleSync,resolveRecords};\n})();");
  assert.notEqual(instrumented,source);
  w.__fake=client;vm.runInNewContext(instrumented,context);
  return {state,node,nav,storage,t:w.__test,inspect:w.OrbitaStage5.inspect};
@@ -39,7 +39,30 @@ fail=false;await phone.t.checkRemoteUpdates(true);assert.equal(version,3);assert
 await desktop.t.checkRemoteUpdates(true);assert.equal(desktop.state.planner.entries.length,3);
 desktop.state.planner.entries.push({id:"d",title:"Desktop",type:"task"});phone.state.planner.entries.push({id:"e",title:"Phone",type:"task"});
 await desktop.t.checkRemoteUpdates(true);assert.equal(version,4);
-await phone.t.checkRemoteUpdates(true);assert.equal(phone.node("storage-indicator").dataset.sync,"conflict");assert.equal(version,4);assert.ok(phone.state.planner.entries.some(e=>e.id==="e"));assert.ok(!cloud.planner.entries.some(e=>e.id==="e"));
+await phone.t.checkRemoteUpdates(true);assert.equal(phone.node("storage-indicator").dataset.sync,"synced");assert.equal(version,5);assert.ok(cloud.planner.entries.some(e=>e.id==="e"));assert.ok(cloud.planner.entries.some(e=>e.id==="d"));
+await desktop.t.checkRemoteUpdates(true);assert.equal(desktop.state.planner.entries.length,5);
+// Both edit the same record, with distinct additional records. Only that record needs a decision.
+desktop.state.planner.entries.find(e=>e.id==="a").title="Nuvem";
+phone.state.planner.entries.find(e=>e.id==="a").title="Local";
+phone.state.planner.entries.push({id:"g",title:"Novo local",type:"task"});
+await desktop.t.checkRemoteUpdates(true);await phone.t.checkRemoteUpdates(true);
+assert.equal(phone.node("storage-indicator").dataset.sync,"conflict");
+assert.ok(phone.state.planner.entries.some(e=>e.id==="g"));
+await phone.t.resolveRecords({get:()=>"local"});
+assert.equal(phone.node("storage-indicator").dataset.sync,"synced");
+assert.equal(cloud.planner.entries.find(e=>e.id==="a").title,"Local");
+assert.ok(cloud.planner.entries.some(e=>e.id==="g"));assert.ok(cloud.planner.entries.some(e=>e.id==="d"));
+// Known-base deletion vs an unchanged item, and unknown-base absence, differ.
+const api=phone.inspect;
+let l=clone(base),r=clone(base);l.planner.entries=[];r.planner.entries.push({id:"z",title:"Outra"});
+let result=api.mergeDocuments(l,r,base);assert.equal(result.conflicts.length,0);assert.ok(!result.document.planner.entries.some(e=>e.id==="a"));
+result=api.mergeDocuments(l,r,null);assert.ok(result.document.planner.entries.some(e=>e.id==="a"));
+l=clone(base);r=clone(base);l.planner.entries=[];r.planner.entries[0].title="Editado";
+result=api.mergeDocuments(l,r,base);assert.equal(result.conflicts.length,1);
+l=clone(base);r=clone(base);l.planner.records["a@2026-11-01"]={status:"done"};r.planner.records["b@2026-11-01"]={status:"done"};
+result=api.mergeDocuments(l,r,base);assert.equal(result.conflicts.length,0);assert.equal(Object.keys(result.document.planner.records).length,2);
+l=clone(base);r=clone(base);l.evolution.closed["2026-11-01"]={date:"2026-11-01",confirmed:"a"};r.evolution.closed["2026-11-01"]={date:"2026-11-01",confirmed:"b"};
+assert.ok(api.mergeDocuments(l,r,base).blocked.length>0);
 const fresh=device(cloud);fresh.t.connect();await fresh.t.initialReconcile();fresh.state.planner.entries.push({id:"f",title:"Local",type:"task"});compete=true;await fresh.t.checkRemoteUpdates(true);
-assert.equal(fresh.node("storage-indicator").dataset.sync,"pending");await fresh.t.checkRemoteUpdates(true);assert.equal(fresh.node("storage-indicator").dataset.sync,"conflict");assert.ok(fresh.state.planner.entries.some(e=>e.id==="f"));assert.ok(cloud.planner.entries.some(e=>e.id==="remote"));
-console.log("Two-device sync, visual preferences, offline recovery, CAS conflict and indicator passed.");
+assert.equal(fresh.node("storage-indicator").dataset.sync,"pending");await fresh.t.checkRemoteUpdates(true);assert.equal(fresh.node("storage-indicator").dataset.sync,"synced");assert.ok(cloud.planner.entries.some(e=>e.id==="f"));assert.ok(cloud.planner.entries.some(e=>e.id==="remote"));
+console.log("Two-device merge, per-record conflicts, deletions, offline recovery and frozen days passed.");

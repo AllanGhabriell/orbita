@@ -14,3 +14,21 @@
  .s5-panel .row .btn{flex:1}
  .s5-panel .card-head{align-items:flex-start}
 }
+
+/* Small persistent offline label; expandable status explanation on hover/focus. */
+.s5-indicator-wrap{position:relative;display:flex;align-items:center;gap:0;flex:none}
+.s5-status-flag{font-size:10px;color:var(--muted);white-space:nowrap;margin-right:3px}
+.s5-status-popover{display:none;position:absolute;right:0;top:100%;width:min(255px,70vw);padding:10px 12px;background:var(--surface2);color:var(--text);border:1px solid var(--borderStrong);border-radius:10px;box-shadow:0 8px 20px #0003;z-index:150;white-space:normal;font-size:12px;line-height:1.45}
+.s5-status-popover strong{display:block;font-size:12px}
+.s5-status-popover span{display:none;color:var(--muted);margin-top:5px}
+.s5-indicator-wrap:hover .s5-status-popover,.s5-indicator-wrap:focus-within .s5-status-popover{display:block}
+.s5-status-popover:hover span,.s5-indicator-wrap:focus-within .s5-status-popover span{display:block}
+#s5-merge-form{display:grid;gap:10px}
+.s5-merge-record{min-width:0;border:1px solid var(--border);border-radius:10px;padding:10px;margin:0}
+.s5-merge-record legend{font-size:12px;font-weight:650;overflow-wrap:anywhere;max-width:100%}
+.s5-merge-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.s5-merge-option{display:flex;gap:8px;align-items:flex-start;min-width:0;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);cursor:pointer}
+.s5-merge-option input{flex:none;width:auto;margin-top:3px}
+.s5-merge-option span{min-width:0;overflow-wrap:anywhere}
+.s5-merge-value{display:block;white-space:pre-wrap;font-size:12px;line-height:1.5;margin-top:6px;color:var(--muted)}
+@media(max-width:600px){.s5-merge-options{grid-template-columns:minmax(0,1fr)}.s5-status-flag{font-size:9px}.s5-status-popover{right:-35px}}
