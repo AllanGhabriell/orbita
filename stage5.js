@@ -70,6 +70,27 @@ const own=(o,k)=>object(o)&&Object.hasOwn(o,k)?o[k]:MISSING;
 const recordLists=new Set(["goals","reminders","planner.entries","planner.blocks","studies.cycles","studies.subjects","studies.methods","studies.sessions","studies.templates","evolution.milestones"]);
 const recordMaps=new Set(["planner.records","planner.overrides","planner.dayPauses","availability.overrides","timing.records","extension.busyDates"]);
 const recordNames={"goals":"Objetivo","reminders":"Lembrete","planner.entries":"Foco, tarefa ou rotina","planner.blocks":"Bloco","studies.cycles":"Ciclo de estudos","studies.subjects":"Matéria","studies.methods":"Método de estudo","studies.sessions":"Sessão de estudo","evolution.milestones":"Marco","planner.records":"Registro de execução","planner.overrides":"Alteração de ocorrência","planner.dayPauses":"Pausa do dia","availability.overrides":"Disponibilidade","timing.records":"Cronometragem","extension.busyDates":"Compromissos","timing.active":"Cronômetro ativo"};
+const laterStamp=(l,r)=>{const lt=typeof l==="string"?Date.parse(l):NaN,rt=typeof r==="string"?Date.parse(r):NaN;return Number.isFinite(lt)&&(!Number.isFinite(rt)||lt>rt)?l:r===MISSING?l:r;};
+const viewFields=new Set(["lastViewed","lastReadSignature","dismissedSignature","snoozeUntil","lastDelivery","reviewDay","lastReview","previousReview","issueHistory"]);
+function mergeMentorMetadata(l,r){
+ const result={};
+ const stamp=x=>Math.max(0,...["lastViewed","lastDelivery","reviewDay"].map(k=>Date.parse(x?.[k]||"")).filter(Number.isFinite));
+ const latest=stamp(l)>stamp(r)?l:r,other=latest===l?r:l;
+ const viewSource=Date.parse(l?.lastViewed||0)>Date.parse(r?.lastViewed||0)?l:r;
+ const reviewSource=String(l?.reviewDay||"")>String(r?.reviewDay||"")?l:String(l?.reviewDay||"")<String(r?.reviewDay||"")?r:latest;
+ for(const key of ["lastViewed","lastReadSignature","dismissedSignature"]){const value=own(viewSource,key);if(value!==MISSING)result[key]=cloneValue(value);}
+ for(const key of ["snoozeUntil","lastDelivery"]){const value=key==="lastDelivery"?laterStamp(own(l,key),own(r,key)):own(latest,key);if(value!==MISSING)result[key]=cloneValue(value);}
+ for(const key of ["reviewDay","lastReview","previousReview"]){const value=own(reviewSource,key);if(value!==MISSING)result[key]=cloneValue(value);}
+ if(object(l?.issueHistory)||object(r?.issueHistory)){
+  const history={};for(const k of new Set([...Object.keys(l?.issueHistory||{}),...Object.keys(r?.issueHistory||{})])){
+   if(["__proto__","constructor","prototype"].includes(k))continue;
+   const a=own(l?.issueHistory,k),b=own(r?.issueHistory,k);
+   const v=a===MISSING?b:b===MISSING?a:String(a.last||"")>String(b.last||"")?a:String(a.last||"")<String(b.last||"")?b:reviewSource===l?a:b;
+   history[k]=cloneValue(v);
+  }result.issueHistory=history;
+ }
+ return result;
+}
 function mergeDocuments(local,remote,base=null,choices={}){
  const conflicts=[],blocked=[];
  const hasBase=!!base;
@@ -120,6 +141,15 @@ function mergeDocuments(local,remote,base=null,choices={}){
    return [...unique.values()].sort((a,b)=>String(a.at||"").localeCompare(String(b.at||"")));
   }
   if(name==="evolution.visitedDays"&&object(l)&&object(r))return {...l,...r};
+  if(name==="evolution.lastStatsView"||name==="evolution.lastReminderDismissed")return cloneValue(laterStamp(l,r));
+  if(name==="evolution.mentor"&&object(l)&&object(r)){
+   const out=mergeMentorMetadata(l,r);
+   for(const k of new Set([...Object.keys(l),...Object.keys(r),...Object.keys(object(b)?b:{})])){
+    if(viewFields.has(k)||["__proto__","constructor","prototype"].includes(k))continue;
+    const v=k==="goal"?choose(own(l,k),own(r,k),own(b,k),[...path,k],"Meta semanal"):walk(own(l,k),own(r,k),own(b,k),[...path,k]);
+    if(v!==MISSING)out[k]=v;
+   }return out;
+  }
   if(eq(l,r))return cloneValue(l);
   if(recordLists.has(name)&&Array.isArray(l)&&Array.isArray(r))return mergeList(l,r,b,path,name);
   if(path.slice(0,-1).join(".")==="extension.busyDates"&&(Array.isArray(l)||l===MISSING)&&(Array.isArray(r)||r===MISSING)&&(Array.isArray(b)||b===MISSING)){const list=mergeList(l===MISSING?[]:l,r===MISSING?[]:r,b,path,"extension.busyDates");return list.length?list:MISSING;}
@@ -413,7 +443,7 @@ async function integrate(doc,remote,local){
  await push(currentDoc());
 }
 function showConflict(data){
- conflict=data;status("conflict");
+ conflict=data;mergeUi=null;status("conflict");
  if($("view")?.dataset?.route==="configuracoes"&&!$("modal-host")?.innerHTML)C.render();
  else notify("Há registros a conferir na sincronização. Toque no indicador de conexão.");
 }
@@ -528,24 +558,130 @@ async function receiveBackup(file){
  }
  await importState(incoming,user?cloudVersion:0,false);
 }
-function conflictText(v){
- if(v===MISSING)return "Excluído ou ausente nesta cópia";
- if(v===null)return "Sem registro";
- if(typeof v!=="object")return String(v);
- if(Array.isArray(v))return v.map(x=>typeof x==="object"?(x.title||x.name||x.date||x.id||"Registro"):String(x)).join(" · ")||"Lista vazia";
- const fields={title:"Título",defaultMin:"Duração padrão (min)",plannedMin:"Tempo planejado (min)",targetSessions:"Sessões previstas",kind:"Modalidade",archived:"Arquivado",paused:"Pausado",reason:"Motivo",returnDate:"Retorno",currentSubjectId:"Matéria atual",stepNo:"Etapa",planOrder:"Ordem",pinned:"Fixado",color:"Cor",icon:"Ícone",link:"Vínculo",name:"Nome",date:"Data",status:"Situação",type:"Tipo",description:"Descrição",text:"Texto",observation:"Observação",priority:"Prioridade",estimatedMin:"Tempo previsto (min)",duration:"Duração",durationMin:"Duração (min)",minutes:"Minutos",actualMin:"Tempo registrado (min)",start:"Início",end:"Fim",startTime:"Horário",studyMs:"Estudo (ms)",pauseMs:"Pausa (ms)",archivedAt:"Arquivado em",completedAt:"Conclusão",removed:"Excluído",subjectId:"Matéria",cycleId:"Ciclo",methodId:"Método",goalId:"Objetivo",blockId:"Bloco",dueDate:"Prazo",recurrence:"Recorrência",notes:"Notas"};
- const lines=Object.entries(fields).filter(([k])=>Object.hasOwn(v,k)).map(([k,label])=>label+": "+(typeof v[k]==="object"?JSON.stringify(v[k]):String(v[k]??"—")));
- for(const k of ["images","titleImages"])if(Array.isArray(v[k]))lines.push("Anexos "+(k==="images"?"observação":"título")+": "+v[k].length);
- // Do not expose internal assessment rules or raw unknown structures.
- return lines.join("\n")||"Registro com configuração diferente";
+// User-facing labels and values are deliberately allowlisted. Never show raw paths or internal IDs.
+const displayFields={title:"Título",name:"Nome",description:"Descrição",text:"Texto",observation:"Observação",notes:"Notas",topic:"Assunto",discipline:"Disciplina",purpose:"Objetivo da sessão",defaultMin:"Duração padrão",plannedMin:"Tempo previsto",estimatedMin:"Tempo previsto",durationMin:"Duração",actualMin:"Tempo registrado",minutes:"Minutos",studyMs:"Tempo de estudo",pauseMs:"Tempo de pausa",targetSessions:"Sessões previstas",stepNo:"Etapa atual",currentSubjectId:"Matéria atual",subjectId:"Matéria",cycleId:"Ciclo",methodId:"Método",goalId:"Objetivo",blockId:"Bloco",focusId:"Foco",date:"Data",dueDate:"Prazo",returnDate:"Retorno",start:"Início",end:"Fim",startTime:"Horário",status:"Situação",priority:"Prioridade",type:"Tipo",kind:"Modalidade",archived:"Arquivado",archivedAt:"Arquivamento",paused:"Pausado",removed:"Exclusão",pinned:"Fixado",recurrence:"Repetição",reason:"Motivo",planOrder:"Ordem",color:"Cor",icon:"Ícone",link:"Vínculo",images:"Imagens da observação",titleImages:"Imagens do título",target:"Meta",weekStart:"Início da semana",weekEnd:"Fim da semana",profile:"Perfil",strictness:"Perfil do Orientador",mentorEnabled:"Orientador",mentorNotices:"Avisos do Orientador",mentorInterval:"Intervalo dos avisos",reminders:"Lembretes de revisão",mode:"Modo",hours:"Horas disponíveis",slots:"Horários disponíveis",volume:"Volume",pauseMinutes:"Duração da pausa",goalMin:"Meta de estudo",blockMin:"Duração do bloco",restMin:"Duração do descanso"};
+const friendlyValues={high:"Alta",medium:"Média",low:"Baixa",done:"Concluída",pending:"Pendente",progress:"Em andamento",notdone:"Não realizada",moved:"Remanejada",focus:"Foco",task:"Tarefa",habit:"Rotina",none:"Sem repetição",daily:"Diária",weekly:"Semanal",monthly:"Mensal",cycle:"Ciclo",reinforcement:"Reforço",rotation:"Rotação",firm:"Chefe exigente",balanced:"Equilibrado",gentle:"Compreensivo",strict:"Chefe implacável",rest:"Descanso",slots:"Horários definidos",broad:"Dia livre",continuous:"Contínuo",pomodoro:"Pomodoro"};
+const referenceLists={currentSubjectId:"studies.subjects",subjectId:"studies.subjects",cycleId:"studies.cycles",methodId:"studies.methods",goalId:"goals",primaryGoalId:"goals",blockId:"planner.blocks",focusId:"planner.entries",sessionId:"studies.sessions"};
+function lookupName(id,key,doc){
+ const list=referenceLists[key]?.split(".").reduce((v,k)=>v?.[k],doc);
+ const item=Array.isArray(list)?list.find(x=>x.id===id):null;
+ return item?.title||item?.name||item?.discipline||item?.topic||"Registro vinculado";
+}
+const uuidLike=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function friendlyDate(v){return /^\d{4}-\d{2}-\d{2}$/.test(v)?v.split("-").reverse().join("/"):v;}
+function displayValue(value,key,doc){
+ if(value===MISSING||value===null||value==="")return "—";
+ if(referenceLists[key])return lookupName(value,key,doc);
+ if(typeof value==="boolean")return value?"Sim":"Não";
+ if(key==="images"||key==="titleImages")return Array.isArray(value)?value.length+" imagem(ns)":"Sem imagens";
+ if(["studyMs","pauseMs"].includes(key)&&typeof value==="number")return Math.round(value/60000)+" min";
+ if(/Min$/.test(key)&&typeof value==="number")return value+" min";
+ if(key==="target"&&typeof value==="number")return value+"%";
+ if(key==="recurrence"&&object(value))return friendlyValues[value.kind]||"Personalizada";
+ if(key==="slots"&&Array.isArray(value))return value.map(x=>[x.start,x.end].filter(Boolean).join("–")).join(", ")||"Sem horários";
+ if(typeof value==="number")return String(value);
+ if(typeof value==="string"){
+  if(uuidLike.test(value))return "Registro vinculado";
+  if(/^\d{4}-\d{2}-\d{2}/.test(value))return friendlyDate(value.slice(0,10))+(value.includes("T")?" "+new Date(value).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"");
+  return ["priority","status","type","kind","profile","strictness","mode"].includes(key)?friendlyValues[value]||"Personalizado":value;
+ }
+ return "Configuração diferente";
+}
+function conflictView(item,data){
+ let path=[];try{path=JSON.parse(item.id);}catch{}
+ const l=item.local,r=item.remote,ld=data.local,rd=data.remote?.document;
+ const root=path.slice(0,2).join("."),last=path.at(-1);
+ const record=object(l)?l:object(r)?r:null;
+ const kind=root==="planner.entries"?friendlyValues[record?.type]||"Atividade":recordNames[root]||recordNames[path[0]]||recordNames[path.slice(0,-1).join(".")];
+ let title=kind||"Preferência",detail="";
+ if(root==="evolution.mentor"&&path.includes("goal"))title="Meta semanal";
+ else if(root==="evolution.settings")title="Preferências do Orientador";
+ else if(path[0]==="timing")title=kind||"Cronômetro";
+ else if(path[0]==="availability")title="Disponibilidade";
+ else if(root==="extension.busyWeekly"||root==="extension.busyDates")title="Compromisso";
+ else if(path[0]==="settings")title="Preferência";
+ if(root==="planner.records"||root==="planner.overrides"){
+  const [id,date]=String(last||"").split("@");
+  const entry=[...(ld?.planner?.entries||[]),...(rd?.planner?.entries||[])].find(x=>x.id===id);
+  if(entry?.title)detail=entry.title;
+  if(date&&/^\d{4}-\d{2}-\d{2}$/.test(date))detail+=(detail?" · ":"")+friendlyDate(date);
+ }else if(record?.title||record?.name||record?.discipline||record?.topic)detail=record.title||record.name||record.discipline||record.topic;
+ else if(record?.date&&/^\d{4}-\d{2}-\d{2}$/.test(record.date))detail=friendlyDate(record.date);
+ else if(typeof last==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(last))detail=friendlyDate(last);
+ if(last==="$order")return {title:title+" · Ordem",hint:"Ordem dos registros alterada",rows:[{label:"",local:"Ordem deste dispositivo",remote:"Ordem da nuvem"}]};
+ if(l===MISSING||r===MISSING)return {title:title+(detail?" · "+detail:""),hint:"Registro presente em apenas uma versão",rows:[{label:"",local:l===MISSING?"Remover registro":"Manter registro",remote:r===MISSING?"Remover registro":"Manter registro"}]};
+ const rows=[];
+ if(object(l)&&object(r)){
+  for(const [key,label] of Object.entries(displayFields)){
+   const a=own(l,key),b=own(r,key);if(eq(a,b))continue;
+   const local=displayValue(a,key,ld),remote=displayValue(b,key,rd);
+   rows.push({label,local,remote});
+  }
+  const extra=Object.keys({...l,...r}).some(k=>!Object.hasOwn(displayFields,k)&&!["id","createdAt","updatedAt","lastLinkLabel"].includes(k)&&!eq(own(l,k),own(r,k)));
+  if(extra&&rows.length)rows.push({label:"Outras alterações",local:"Versão deste dispositivo",remote:"Versão da nuvem"});
+ }else{
+  const label=displayFields[last]||(last==="primaryGoalId"?"Objetivo principal":"");
+  if(label)rows.push({label,local:displayValue(l,last,ld),remote:displayValue(r,last,rd)});
+ }
+ if(!rows.length)rows.push({label:"",local:"Versão deste dispositivo",remote:"Versão da nuvem"});
+ const hint=rows.length===1&&rows[0].label?rows[0].label+" alterado(a)":rows.length>1?"Informações alteradas":"Registro alterado";
+ return {title:title+(detail?" · "+detail:""),hint,rows};
+}
+let mergeUi=null;
+function uiFor(data){
+ if(!mergeUi||mergeUi.data!==data)mergeUi={data,choices:data.conflicts.map(()=>"remote"),selected:new Set(),anchor:null};
+ return mergeUi;
+}
+function selectMerge(ui,i,shift=false,ctrl=false){
+ if(shift&&ui.anchor!==null){if(!ctrl)ui.selected.clear();for(let n=Math.min(i,ui.anchor);n<=Math.max(i,ui.anchor);n++)ui.selected.add(n);}
+ else{if(!ctrl)ui.selected.clear();if(ctrl&&ui.selected.has(i))ui.selected.delete(i);else ui.selected.add(i);ui.anchor=i;}
+}
+function applyMergeSide(ui,side){const indices=ui.selected.size?[...ui.selected]:ui.choices.map((_,i)=>i);for(const i of indices)ui.choices[i]=side;}
+function refreshMergeUi(){
+ const form=$("s5-merge-form");if(!form||!conflict?.conflicts?.length||!form.querySelectorAll)return;
+ const ui=uiFor(conflict);
+ for(const el of form.querySelectorAll("[data-merge-row]")){
+  const i=Number(el.dataset.mergeRow);el.classList.toggle("is-selected",ui.selected.has(i));
+  el.querySelector("[data-merge-select]")?.setAttribute("aria-pressed",String(ui.selected.has(i)));
+  for(const radio of el.querySelectorAll("input[type=radio]"))radio.checked=radio.value===ui.choices[i];
+ }
+ const count=$("s5-merge-count");if(count)count.textContent=ui.choices.filter(x=>x==="remote").length+" nuvem · "+ui.choices.filter(x=>x==="local").length+" dispositivo";
+ const batch=$("s5-merge-batch");if(batch)batch.textContent=ui.selected.size?ui.selected.size+" selecionado(s)":"Todos os conflitos";
+ const remote=$("s5-batch-remote"),local=$("s5-batch-local"),select=$("s5-select-all");
+ if(remote)remote.textContent=ui.selected.size?"Selecionados: nuvem":"Tudo da nuvem";
+ if(local)local.textContent=ui.selected.size?"Selecionados: dispositivo":"Tudo do dispositivo";
+ if(select)select.textContent=ui.selected.size?"Limpar seleção":"Selecionar todos";
 }
 function conflictPanel(){
  const data=conflict;if(!data)return '<p class="note">Confira a conexão e tente novamente.</p>';
  if(data.blocked?.length)return '<strong>Integração protegida</strong>'+data.blocked.map(x=>'<p class="note">'+E(x)+'</p>').join("")+'<p class="note">Nenhum registro foi substituído. Exporte as duas cópias para análise.</p><button class="btn small" data-s5="reviewAgain">Verificar novamente</button>';
  const items=data.conflicts||[];
  if(!items.length)return '<p class="note">Os dados foram preservados. Verifique novamente antes de integrar.</p><button class="btn small" data-s5="reviewAgain">Verificar novamente</button>';
- return '<strong>'+items.length+' registro(s) precisam de decisão</strong><p class="note">Os registros sem conflito serão integrados automaticamente. Escolha apenas as diferenças abaixo.</p><form id="s5-merge-form">'+items.map((item,i)=>'<fieldset class="s5-merge-record"><legend>'+E(item.label)+'</legend><div class="s5-merge-options">'+["remote","local"].map(side=>'<label class="s5-merge-option"><input required type="radio" name="merge-'+i+'" value="'+side+'"><span><strong>'+(side==="remote"?"Nuvem":"Neste dispositivo")+'</strong><span class="s5-merge-value">'+E(conflictText(item[side]))+'</span></span></label>').join("")+'</div></fieldset>').join("")+'<button class="btn primary" type="submit">Integrar registros selecionados</button></form>';
+ const ui=uiFor(data);
+ return '<div class="s5-merge-heading"><strong>Resolver divergências</strong><span>'+items.length+' registros</span></div><form id="s5-merge-form"><div class="s5-merge-toolbar"><div class="s5-merge-actions"><button type="button" class="btn small" id="s5-batch-remote" data-merge-batch="remote">Tudo da nuvem</button><button type="button" class="btn small" id="s5-batch-local" data-merge-batch="local">Tudo do dispositivo</button><button type="button" class="btn small ghost" id="s5-select-all" data-merge-select-all>Selecionar todos</button></div><span class="note" id="s5-merge-batch">Todos os conflitos</span></div><div class="s5-merge-scroll" tabindex="0" aria-label="Registros em conflito">'+items.map((item,i)=>{
+  const v=conflictView(item,data);
+  return '<fieldset class="s5-merge-record'+(ui.selected.has(i)?' is-selected':'')+'" data-merge-row="'+i+'"><legend><button type="button" class="s5-merge-select" data-merge-select="'+i+'" aria-pressed="'+ui.selected.has(i)+'" title="Selecionar registro · Ctrl: alternar · Shift: intervalo"><span class="s5-select-mark" aria-hidden="true"></span>'+E(v.title)+'</button></legend><p class="s5-merge-hint">'+E(v.hint)+'</p><div class="s5-merge-options">'+["remote","local"].map(side=>'<label class="s5-merge-option"><input required type="radio" name="merge-'+i+'" value="'+side+'" '+(ui.choices[i]===side?'checked':'')+'><span class="s5-merge-card"><span class="s5-merge-side">'+(side==="remote"?"Nuvem":"Dispositivo")+'<span class="s5-radio-mark" aria-hidden="true"></span></span>'+v.rows.map(row=>'<span class="s5-merge-value">'+(row.label?'<small>'+E(row.label)+'</small>':'')+'<b>'+E(row[side])+'</b></span>').join("")+'</span></label>').join("")+'</div></fieldset>';
+ }).join("")+'</div><div class="s5-merge-footer"><span class="note" id="s5-merge-count">'+ui.choices.filter(x=>x==="remote").length+' nuvem · '+ui.choices.filter(x=>x==="local").length+' dispositivo</span><button class="btn primary" type="submit">Integrar registros</button></div><p class="note">Os demais registros serão preservados.</p></form>';
 }
+document.addEventListener("click",event=>{
+ const form=event.target.closest?.("#s5-merge-form");if(!form||!conflict?.conflicts?.length)return;
+ const ui=uiFor(conflict),batch=event.target.closest?.("[data-merge-batch]"),all=event.target.closest?.("[data-merge-select-all]"),select=event.target.closest?.("[data-merge-select]"),row=event.target.closest?.("[data-merge-row]");
+ if(batch){event.preventDefault();applyMergeSide(ui,batch.dataset.mergeBatch);}
+ else if(all){event.preventDefault();if(ui.selected.size){ui.selected.clear();ui.anchor=null;}else ui.choices.forEach((_,i)=>ui.selected.add(i));}
+ else if(select||row&&(event.ctrlKey||event.metaKey||event.shiftKey)){event.preventDefault();selectMerge(ui,Number(row?.dataset.mergeRow??select.dataset.mergeSelect),event.shiftKey,event.ctrlKey||event.metaKey||!!select&&!event.shiftKey);}
+ else return;
+ refreshMergeUi();
+});
+document.addEventListener("change",event=>{
+ const radio=event.target;if(!radio?.closest?.("#s5-merge-form")||!/^merge-\d+$/.test(radio.name)||!conflict?.conflicts?.length)return;
+ const ui=uiFor(conflict);ui.choices[Number(radio.name.slice(6))]=radio.value;refreshMergeUi();
+});
+document.addEventListener("keydown",event=>{
+ if(!event.target?.closest?.("#s5-merge-form")||!conflict?.conflicts?.length)return;
+ const ui=uiFor(conflict);
+ if((event.ctrlKey||event.metaKey)&&!event.altKey&&event.key.toLowerCase()==="a"){event.preventDefault();ui.choices.forEach((_,i)=>ui.selected.add(i));refreshMergeUi();}
+ else if(event.key==="Escape"&&ui.selected.size){event.preventDefault();ui.selected.clear();ui.anchor=null;refreshMergeUi();}
+});
 async function resolveRecords(form){
  if(!conflict||busy||remoteCheckBusy||conflict.blocked?.length)return;
  const selected=conflict,choices={};
@@ -612,7 +748,7 @@ window.addEventListener("online",()=>{syncIndicator();if(user&&mode!=="conflict"
 window.addEventListener("offline",()=>{if(user&&mode!=="conflict")status("offline");else syncIndicator();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRemoteUpdates(true).catch(err=>status("error",err));});
 window.addEventListener("focus",()=>{checkRemoteUpdates(true).catch(err=>status("error",err));});
-window.OrbitaStage5={decorate,afterRender:syncIndicator,inspect:{mergeDocuments,sharedHash,preserveDevice,reconcilePlan,syncPresentation,oauthCallback,clearOAuthCallback,explainOAuthError,checksum,isConfigured,meaningful,checkFrozenCompatibility,get mode(){return mode},get version(){return cloudVersion},get user(){return user},get client(){return client},mergeClosures,checkRemoteUpdates}};
+window.OrbitaStage5={decorate,afterRender(){syncIndicator();refreshMergeUi();},inspect:{conflictView,selectMerge,applyMergeSide,mergeDocuments,sharedHash,preserveDevice,reconcilePlan,syncPresentation,oauthCallback,clearOAuthCallback,explainOAuthError,checksum,isConfigured,meaningful,checkFrozenCompatibility,get mode(){return mode},get version(){return cloudVersion},get user(){return user},get client(){return client},mergeClosures,checkRemoteUpdates}};
 C.render();
 create();
 })();

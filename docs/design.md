@@ -26,3 +26,5 @@ A pressão das setas muda a data imediatamente, inicia a repetição após 300 m
 O ponto discreto da barra superior indica a sincronização: verde confirmado, amarelo pendente/conectando, cinza deslogado/offline, vermelho falha/conflito. Dica ao passar o mouse, acesso direto às Preferências por clique ou toque. Listas de tarefas no celular usam a rolagem da página.
 
 Na 5.44, Offline ou Deslogado permanece identificado ao lado do ponto; hover/foco revela o estado e a explicação, sem aviso permanente quando conectado. Clique/toque abre Dados e sincronização. Divergências são apresentadas individualmente, sem escolha global de uma cópia inteira.
+
+Na 5.45, conflitos apresentam somente diferenças legíveis, sem IDs ou caminhos internos. Nuvem é a escolha inicial; escolha em massa aplica-se a todos os conflitos ou ao conjunto selecionado por Ctrl/Shift. A lista tem rolagem própria e controles de aplicação externos, sem linhas divisórias. Seleções não gravam dados até a confirmação.
