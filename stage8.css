@@ -280,3 +280,10 @@ body:has(.s8-image-viewer){overflow:hidden}
 .s8-panel[data-layout=masonry] .s8-note-group>.s8-note{display:flex;margin:0;align-self:start;height:auto;min-height:0}
 .field .s8-composer input[name=title]{border:0!important;box-shadow:none!important;background:transparent!important;color:var(--text);width:100%;min-width:0;padding:10px 3px 3px;border-radius:0;outline:none!important}
 .s8-note .s8-gallery[data-area=observation]:not(:first-child){margin-top:calc(5px * var(--s8-z,1))}
+
+/* 5.37 — links não participam do arraste; foco é distinto da seleção. */
+.s8-note-link{color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px;overflow-wrap:anywhere;word-break:break-word;cursor:pointer;user-select:text;touch-action:manipulation}
+.s8-note-link:hover{opacity:.75}
+.s8-note-link:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:2px}
+.s8-note:focus-visible{outline:2px dashed var(--s8-note-fg);outline-offset:2px}
+.s8-note.s8-selected:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;box-shadow:0 0 0 2px var(--s8-note-bg),0 0 0 4px var(--s8-note-fg)}
