@@ -559,9 +559,9 @@ body[data-theme="light"] .mobile-nav{
 .study-plan-date-pick .orb-date-calendar{flex-basis:30px;min-height:30px}
 @media(max-width:600px){.orb-date-row .orb-date-text{font-size:16px;padding:8px 9px}.study-plan-date-pick .orb-date-text{font-size:14px}.orb-date-calendar{flex-basis:38px}}
 
-/* 5.39 — only the current date text is accented; arrows retain their original appearance. */
-.date-nav .date-button .date-label.is-today{color:#cbb17b}
-body[data-theme="light"] .date-nav .date-button .date-label.is-today{color:#866b35}
+/* 5.41 — today uses the normal text color; other dates are slightly muted. */
+.date-nav .date-button .date-label{color:var(--muted);color:color-mix(in srgb,var(--text) 45%,var(--muted))}
+.date-nav .date-button .date-label.is-today{color:var(--text)}
 .view[data-route="inicio"] .date-nav [data-action="prevDay"],.view[data-route="inicio"] .date-nav [data-action="nextDay"]{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 
 /* 5.40 — reserve the control's space, reveal only inside its own section. */

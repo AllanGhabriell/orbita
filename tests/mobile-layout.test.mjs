@@ -45,20 +45,20 @@ assert.equal((markup.match(/class="day-meta"/g)||[]).length,7,"texto integral ma
 assert.ok((markup.match(/aria-label="/g)||[]).length>=7,"descrição completa para leitores de tela");
 assert.ok(markup.includes("6h"),"tempo real disponível convertido em rótulo curto");
 const sw=read("sw.js");
-assert.ok(read("index.html").includes("stage8.css?v=20261128-v5-40-quiet-controls"),"mural flutuante tem CSS versionado");
+assert.ok(read("index.html").includes("stage8.css?v=20261128-v5-41-neutral-dates"),"mural flutuante tem CSS versionado");
 assert.ok(read("boot.js").includes('"stage8.js"'),"mural carregado em todas as inicializacoes");
-assert.match(sw,/orbita-app-20261128-v5-40-quiet-controls/,"cache PWA renovado para a versao das rotinas");
-assert.ok(read("boot.js").includes('file==="stage2.js"?"?v=20261128-v5-40-quiet-controls"'),"bootstrap carrega versao especifica do modulo de rotinas");
+assert.match(sw,/orbita-app-20261128-v5-41-neutral-dates/,"cache PWA renovado para a versao das rotinas");
+assert.ok(read("boot.js").includes('file==="stage2.js"?"?v=20261128-v5-41-neutral-dates"'),"bootstrap carrega versao especifica do modulo de rotinas");
  const html=read("index.html");
-assert.match(html,/boot\.js\?v=20261128-v5-40-quiet-controls/,"HTML carrega bootstrap atualizado");
+assert.match(html,/boot\.js\?v=20261128-v5-41-neutral-dates/,"HTML carrega bootstrap atualizado");
  const cssVersion=html.match(/stage7\.css\?v=([a-zA-Z0-9-]+)/)?.[1];
  assert.ok(cssVersion,"CSS do cronômetro tem versão explícita no HTML");
  assert.ok(sw.includes("./stage7.js")&&sw.includes("./stage7.css?v="+cssVersion),"o Service Worker contém a versão de CSS realmente usada no HTML");
  assert.ok(sw.includes("./stage7.js")&&sw.includes("./stage7.css"),"cronômetro incluído no cache PWA");
-assert.ok(html.includes("styles.css?v=20261128-v5-40-quiet-controls"),"CSS do perfil no celular tem versão nova");
-assert.ok(html.includes("stage2.css?v=20261128-v5-40-quiet-controls"),"Organizar recebe CSS atualizado");
-assert.ok(html.includes("stage2.css?v=20261128-v5-40-quiet-controls"),"CSS das prioridades de tarefas com versão atualizada");
-assert.ok(html.includes("stage3.css?v=20261128-v5-40-quiet-controls"),"stylesheet recebe versão para superar cache antigo");
+assert.ok(html.includes("styles.css?v=20261128-v5-41-neutral-dates"),"CSS do perfil no celular tem versão nova");
+assert.ok(html.includes("stage2.css?v=20261128-v5-41-neutral-dates"),"Organizar recebe CSS atualizado");
+assert.ok(html.includes("stage2.css?v=20261128-v5-41-neutral-dates"),"CSS das prioridades de tarefas com versão atualizada");
+assert.ok(html.includes("stage3.css?v=20261128-v5-41-neutral-dates"),"stylesheet recebe versão para superar cache antigo");
 assert.ok(sw.includes("const isAppCode="),"CSS, JS e HTML tratados como recursos atualizáveis");
 assert.ok(sw.includes("return isAppCode?online:(cached||online)"),"prioriza rede para estilo atualizado e preserva fallback offline");
 const stage2Styles=read("stage2.css");
@@ -88,3 +88,11 @@ assert.match(styles,/\.goal-list-entry \.list-main\{\s*display:block;\s*width:10
 
 assert.doesNotMatch(html,/id="settings-switch"/,"preferências não tem atalho duplicado");
 assert.match(html,/data-nav="configuracoes"/,"acesso às preferências preservado");
+
+// Data atual em cor normal; datas vizinhas atenuadas pela paleta do tema.
+assert.match(styles,/\.date-nav \.date-button \.date-label\{color:var\(--muted\);color:color-mix\(in srgb,var\(--text\) 45%,var\(--muted\)\)\}/);
+assert.match(styles,/\.date-nav \.date-button \.date-label\.is-today\{color:var\(--text\)\}/);
+assert.doesNotMatch(styles,/\.date-label\.is-today\{color:#/);
+C.state.date=C.today();assert.match(C.dateNavigator(),/class="date-label is-today"/);
+for(const delta of [-1,1]){C.state.date=C.addDays(C.today(),delta);assert.doesNotMatch(C.dateNavigator(),/is-today/);}
+C.state.date=C.today();
