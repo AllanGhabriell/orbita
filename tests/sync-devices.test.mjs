@@ -10,7 +10,7 @@ const client={from(){return {select(){return this},eq(){return this},async maybe
  cloud=clone(args.p_document);version++;return {data:{status:"ok",version}};}};
 function device(initial){
  const state=clone(initial),cache=new Map(),nodes=new Map(),nav={onLine:true};
- const node=id=>{if(!nodes.has(id))nodes.set(id,{dataset:{},setAttribute(){},textContent:"",title:""});return nodes.get(id);};
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{dataset:{},setAttribute(k,v){this[k]=v;},removeAttribute(k){delete this[k];},textContent:"",title:""});return nodes.get(id);};
  const copies=new Map();const storage={supportsIndexedDB:true,async replaceDocument(){},markSynced(){},async putSync(kind,account,value){copies.set(kind+account,clone(value));return true;},async getSync(kind,account){return copies.get(kind+account)||null;}};
  const w={OrbitaCore:{state,esc:String,attr:String,today:()=>"2026-11-28",render(){},notify(){}},OrbitaStorage:storage,addEventListener(){}};
  const context={window:w,document:{getElementById:node,addEventListener(){},hidden:false},navigator:nav,localStorage:{getItem:k=>cache.get(k)||null,setItem:(k,v)=>cache.set(k,v)},setTimeout(){return 1},clearTimeout(){},console,Date,JSON,Object,Array,Math};
@@ -73,3 +73,13 @@ l.evolution.mentor.goal={target:80,weekStart:"2026-11-29",baseline:50};r.evoluti
 l=clone(base);r=clone(base);l.studies.cycles=[{id:"cycle",title:"ENEM",defaultMin:90,stepNo:6,currentSubjectId:"some-id",goalId:null}];r.studies.cycles=[{...l.studies.cycles[0],stepNo:3}];result=api.mergeDocuments(l,r,null);assert.equal(result.conflicts.length,1);view=api.conflictView(result.conflicts[0],{local:l,remote:{document:r}});assert.equal(view.rows.length,1);assert.equal(view.rows[0].label,"Etapa atual");assert.equal(view.rows[0].local,"6");assert.equal(view.rows[0].remote,"3");assert.ok(!JSON.stringify(view).includes("some-id"));assert.ok(!JSON.stringify(view).includes("90"));
 l.planner.entries[0].priority="medium";r.planner.entries[0].priority="high";result=api.mergeDocuments(l,r,null);view=api.conflictView(result.conflicts.find(c=>c.id.includes("planner")),{local:l,remote:{document:r}});assert.equal(view.rows[0].local,"Média");assert.equal(view.rows[0].remote,"Alta");
 let selection={choices:["remote","remote","remote","remote"],selected:new Set(),anchor:null};api.selectMerge(selection,1,false,true);api.selectMerge(selection,3,true,false);api.applyMergeSide(selection,"local");assert.equal(selection.choices.join(","),"remote,local,local,local");api.selectMerge(selection,2,false,true);api.applyMergeSide(selection,"remote");assert.equal(selection.choices.join(","),"remote,remote,local,remote");selection.selected.clear();api.applyMergeSide(selection,"remote");assert.equal(selection.choices.join(","),"remote,remote,remote,remote");
+
+// 5.46: explicit detail toggle, inline status, no native tooltip.
+const dot=phone.node("storage-indicator"),panel=phone.node("s5-status-details");
+phone.inspect.setStatusDetails(false);assert.equal(panel.hidden,true);assert.equal(dot["aria-expanded"],"false");
+phone.inspect.setStatusDetails(true);assert.equal(panel.hidden,false);assert.equal(dot["aria-expanded"],"true");
+phone.inspect.setStatusDetails(false);assert.equal(panel.hidden,true);
+assert.equal(dot.title,undefined);
+assert.equal(phone.node("s5-status-flag").textContent,"Ativo");assert.equal(dot.dataset.persistent,"false");
+phone.nav.onLine=false;await phone.t.checkRemoteUpdates(true);assert.equal(dot.dataset.persistent,"true");assert.equal(phone.node("s5-status-flag").textContent,"Offline");assert.equal(panel.hidden,true);
+phone.nav.onLine=true;await phone.t.checkRemoteUpdates(true);assert.equal(phone.node("s5-status-flag").textContent,"Ativo");assert.equal(dot.dataset.persistent,"false");assert.equal(panel.hidden,true);

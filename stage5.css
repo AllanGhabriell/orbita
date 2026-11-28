@@ -15,14 +15,21 @@
  .s5-panel .card-head{align-items:flex-start}
 }
 
-/* Small persistent offline label; expandable status explanation on hover/focus. */
-.s5-indicator-wrap{position:relative;display:flex;align-items:center;gap:0;flex:none}
-.s5-status-flag{font-size:10px;color:var(--muted);white-space:nowrap;margin-right:3px}
-.s5-status-popover{display:none;position:absolute;right:0;top:100%;width:min(255px,70vw);padding:10px 12px;background:var(--surface2);color:var(--text);border:1px solid var(--borderStrong);border-radius:10px;box-shadow:0 8px 20px #0003;z-index:150;white-space:normal;font-size:12px;line-height:1.45}
+/* Inline status expansion. Only explicit activation opens the details. */
+.s5-indicator-wrap{position:relative;display:flex;align-items:center;flex:none;min-width:0}
+.s5-indicator-wrap .state-dot{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:25px;max-width:120px;padding:0 9px;box-sizing:border-box;gap:0}
+.s5-indicator-wrap .state-dot::before{flex:0 0 7px}
+.s5-status-flag{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;font-size:11px;font-weight:600;color:var(--text);transition:max-width .18s ease,opacity .18s ease,margin-left .18s ease;margin-left:0}
+.s5-indicator-wrap .state-dot[data-persistent="true"] .s5-status-flag,.s5-indicator-wrap .state-dot:focus-visible .s5-status-flag,.s5-indicator-wrap .state-dot[aria-expanded="true"] .s5-status-flag{max-width:90px;opacity:1;margin-left:6px}
+@media(hover:hover) and (pointer:fine){.s5-indicator-wrap:hover .s5-status-flag{max-width:90px;opacity:1;margin-left:6px}}
+.s5-status-popover{position:absolute;right:0;top:calc(100% + 6px);width:min(255px,70vw);padding:11px 12px;background:var(--bg2);color:var(--text);border:1px solid var(--borderStrong);border-radius:10px;box-shadow:0 8px 20px #0003;z-index:150;white-space:normal;font-size:12px;line-height:1.45}
+.s5-status-popover[hidden]{display:none}
 .s5-status-popover strong{display:block;font-size:12px}
-.s5-status-popover span{display:none;color:var(--muted);margin-top:5px}
-.s5-indicator-wrap:hover .s5-status-popover,.s5-indicator-wrap:focus-within .s5-status-popover{display:block}
-.s5-status-popover:hover span,.s5-indicator-wrap:focus-within .s5-status-popover span{display:block}
+.s5-status-popover>span{display:block;color:var(--muted);margin-top:5px}
+.s5-status-popover .btn{margin-top:8px;padding:5px 0;font-size:11px}
+@media(pointer:coarse){.s5-indicator-wrap .state-dot{min-width:30px;height:38px}}
+@media(prefers-reduced-motion:reduce){.s5-status-flag{transition:none}}
+body[data-motion="off"] .s5-status-flag{transition:none}
 
 /* Compact conflict review: only the list scrolls; controls remain outside it. */
 .s5-merge-heading,.s5-merge-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}

@@ -213,12 +213,15 @@ function syncPresentation(mode,hasUser,hasChanges,online,storageError=false){
 function syncIndicator(){
  const dot=$("storage-indicator");if(!dot)return;
  const [state,label]=syncPresentation(mode,!!user,dirty(),navigator.onLine!==false,dot.dataset.storageError==="true");
- dot.dataset.sync=state;dot.title=label;dot.setAttribute?.("aria-label",label+" · abrir Dados e sincronização");
+ dot.dataset.sync=state;dot.removeAttribute?.("title");dot.setAttribute?.("aria-label",label+" · detalhes da conexão");
  const offline=navigator.onLine===false||state==="offline",loggedOut=!user&&state!=="loading";
- const flag=$("s5-status-flag");if(flag){flag.textContent=offline?"Offline":loggedOut?"Deslogado":"";flag.hidden=!offline&&!loggedOut;}
+ dot.dataset.persistent=String(offline||loggedOut);
  const names={synced:"Ativo",pending:"Pendente",syncing:"Sincronizando",loading:"Conectando",offline:"Offline",signedout:"Deslogado",conflict:"Conflito",error:"Atenção","storage-error":"Falha ao salvar"};
  const messages={synced:"Conta conectada. Os registros foram confirmados na nuvem.",pending:"Há alterações aguardando confirmação. Não apague os dados do navegador.",syncing:"Enviando registros. Aguarde a confirmação antes de fechar ou limpar o armazenamento.",loading:"Verificando sua conta e os registros da nuvem.",offline:"Sem internet. As novas alterações ficam neste aparelho até a conexão voltar. Se apagar o armazenamento local antes de sincronizar, poderá perder registros.",signedout:"Nenhuma conta conectada. Os registros estão somente neste aparelho e podem ser perdidos se o armazenamento local for apagado.",conflict:"Existem divergências que precisam ser conferidas. Nenhuma versão conflitante será sobrescrita automaticamente.",error:"A sincronização não foi confirmada. Confira a conexão e as Preferências.", "storage-error":"Não foi possível confirmar o salvamento local. Exporte uma cópia de segurança."};
- const title=$("s5-popover-status"),desc=$("s5-popover-desc");if(title){title.textContent=names[state]||"Atenção";title.title=messages[state]||label;}if(desc)desc.textContent=messages[state]||label;
+ const short=offline?"Offline":loggedOut?"Deslogado":names[state]||"Atenção";
+ const flag=$("s5-status-flag");if(flag)flag.textContent=short;
+ const title=$("s5-popover-status"),desc=$("s5-popover-desc");if(title){title.textContent=short;title.removeAttribute?.("title");}
+ if(desc)desc.textContent=(offline&&loggedOut?"Sem internet e sem conta conectada. Seus registros permanecem somente neste aparelho e podem ser perdidos se apagar o armazenamento local.":messages[state]||label);
  const node=$("s5-status");if(node&&mode==="ready")node.textContent=state==="synced"?"Sincronizado":state==="offline"?"Offline":"Aguardando sincronização";
  const last=$("s5-last-sync");if(last){const at=boundMeta()?.at;last.textContent=at?"Última sincronização confirmada: "+new Date(at).toLocaleString("pt-BR"):"Nenhuma sincronização confirmada neste dispositivo.";}
 }
@@ -722,6 +725,11 @@ function decorate(route,base){
  if(route==="perfil")return base+'<section class="card"><div class="card-head"><h2>Conta e backups</h2></div><p class="note">'+E(user?"Conectado a "+(user.email||"Google"):"Use os dados localmente ou conecte sua conta Google nas Preferências.")+'</p><button class="btn small" data-s5="openSettings">Gerenciar conta e backups</button></section>';
  return base;
 }
+function setStatusDetails(open,returnFocus=false){
+ const panel=$("s5-status-details"),button=$("storage-indicator");if(!panel||!button)return;
+ panel.hidden=!open;button.setAttribute?.("aria-expanded",String(open));
+ if(returnFocus)button.focus?.();
+}
 async function handleAction(type){
  switch(type){
  case "login":await signIn();break;
@@ -732,13 +740,19 @@ async function handleAction(type){
  case "reviewAgain":await reviewAgain();break;
  case "backupLocal":await exportRecovery("local");break;
  case "backupRemote":await exportRecovery("remote");break;
- case "openSettings":C.go("configuracoes");$("s5-status")?.closest?.(".s5-panel")?.scrollIntoView?.({block:"start"});break;
+ case "toggleDetails":setStatusDetails(!!$("s5-status-details")?.hidden);break;
+ case "openSettings":setStatusDetails(false);C.go("configuracoes");$("s5-status")?.closest?.(".s5-panel")?.scrollIntoView?.({block:"start"});break;
  }
 }
 document.addEventListener("click",event=>{
+ if(!event.target.closest?.("#s5-indicator-wrap"))setStatusDetails(false);
  const target=event.target.closest("[data-s5]");if(!target)return;
  event.preventDefault();handleAction(target.dataset.s5).catch(err=>status("error",err));
 });
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"&&$("s5-status-details")?.hidden===false){event.preventDefault();setStatusDetails(false,true);}
+});
+window.addEventListener("hashchange",()=>setStatusDetails(false));
 document.addEventListener("submit",event=>{if(event.target?.id!=="s5-merge-form")return;event.preventDefault();resolveRecords(new FormData(event.target)).catch(err=>{status("conflict",err);notify(textError(err));});});
 document.addEventListener("change",event=>{
  if(event.target?.id!=="s5-import-file")return;
@@ -748,7 +762,7 @@ window.addEventListener("online",()=>{syncIndicator();if(user&&mode!=="conflict"
 window.addEventListener("offline",()=>{if(user&&mode!=="conflict")status("offline");else syncIndicator();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRemoteUpdates(true).catch(err=>status("error",err));});
 window.addEventListener("focus",()=>{checkRemoteUpdates(true).catch(err=>status("error",err));});
-window.OrbitaStage5={decorate,afterRender(){syncIndicator();refreshMergeUi();},inspect:{conflictView,selectMerge,applyMergeSide,mergeDocuments,sharedHash,preserveDevice,reconcilePlan,syncPresentation,oauthCallback,clearOAuthCallback,explainOAuthError,checksum,isConfigured,meaningful,checkFrozenCompatibility,get mode(){return mode},get version(){return cloudVersion},get user(){return user},get client(){return client},mergeClosures,checkRemoteUpdates}};
+window.OrbitaStage5={decorate,afterRender(){syncIndicator();refreshMergeUi();},inspect:{setStatusDetails,conflictView,selectMerge,applyMergeSide,mergeDocuments,sharedHash,preserveDevice,reconcilePlan,syncPresentation,oauthCallback,clearOAuthCallback,explainOAuthError,checksum,isConfigured,meaningful,checkFrozenCompatibility,get mode(){return mode},get version(){return cloudVersion},get user(){return user},get client(){return client},mergeClosures,checkRemoteUpdates}};
 C.render();
 create();
 })();

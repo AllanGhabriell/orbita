@@ -28,3 +28,5 @@ O ponto discreto da barra superior indica a sincronização: verde confirmado, a
 Na 5.44, Offline ou Deslogado permanece identificado ao lado do ponto; hover/foco revela o estado e a explicação, sem aviso permanente quando conectado. Clique/toque abre Dados e sincronização. Divergências são apresentadas individualmente, sem escolha global de uma cópia inteira.
 
 Na 5.45, conflitos apresentam somente diferenças legíveis, sem IDs ou caminhos internos. Nuvem é a escolha inicial; escolha em massa aplica-se a todos os conflitos ou ao conjunto selecionado por Ctrl/Shift. A lista tem rolagem própria e controles de aplicação externos, sem linhas divisórias. Seleções não gravam dados até a confirmação.
+
+Na 5.46, o indicador de sincronização revela somente o texto ao lado do ponto por hover ou foco visível; Offline e Deslogado ficam permanentes. Sem tooltip nativo ou painel automático. Clique/toque abre e fecha os detalhes com acesso às preferências; clique externo e Esc fecham. Respeita redução de movimento.
