@@ -1,7 +1,7 @@
 /* Órbita: bootstrap offline-first, sem dependência de servidor no primeiro uso. */
 (async function(){
 "use strict";
-window.ORBITA_VERSION="5.48";
+window.ORBITA_VERSION="5.49";
 let bootReady;window.OrbitaBootReady=new Promise(resolve=>{bootReady=resolve;});
 const KEY="orbita:stage1:v1",DB="orbita-offline-v1",STORE="documents";
 let database=null;
@@ -86,7 +86,7 @@ function load(src){
  });
 }
 for(const file of ["config.js","smart-date.js","app.js","stage2.js","stage3.js","stage4.js","stage5.js","stage6.js","stage7.js","stage8.js","stage9.js"]){
- try{await load("./"+file+(file==="smart-date.js"?"?v=20261128-v5-48-keyboard-mural":file==="stage2.js"?"?v=20261128-v5-48-keyboard-mural":file==="stage3.js"?"?v=20261128-v5-48-keyboard-mural":file==="stage4.js"?"?v=20261128-v5-48-keyboard-mural":file==="stage7.js"?"?v=20261128-v5-48-keyboard-mural":file==="stage8.js"?"?v=20261128-v5-48-keyboard-mural":file==="app.js"?"?v=20261128-v5-48-keyboard-mural":file==="stage5.js"?"?v=20261128-v5-48-keyboard-mural":file==="stage9.js"?"?v=20261121-daily-review-v5-14b":""));}catch(err){
+ try{await load("./"+file+(file==="smart-date.js"?"?v=20261128-v5-49-mural-corners":file==="stage2.js"?"?v=20261128-v5-49-mural-corners":file==="stage3.js"?"?v=20261128-v5-49-mural-corners":file==="stage4.js"?"?v=20261128-v5-49-mural-corners":file==="stage7.js"?"?v=20261128-v5-49-mural-corners":file==="stage8.js"?"?v=20261128-v5-49-mural-corners":file==="app.js"?"?v=20261128-v5-49-mural-corners":file==="stage5.js"?"?v=20261128-v5-49-mural-corners":file==="stage9.js"?"?v=20261121-daily-review-v5-14b":""));}catch(err){
   console.error(err);
   const view=document.getElementById("view");if(view)view.textContent="Não foi possível carregar o aplicativo. Verifique a conexão e atualize a página.";
   return;

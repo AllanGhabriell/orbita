@@ -116,7 +116,7 @@ assert.equal(R.targetRows("today").filter(x=>x.label.includes("Matemática")).le
 assert.match(read("stage8.css"),/position:fixed/,"botão permanece fixo na tela");
 assert.match(read("stage8.css"),/safe-area-inset-bottom/,"respeita navegação mobile");
 assert.ok(read("boot.js").includes('"stage8.js"'),"módulo carregado no bootstrap");
-assert.ok(read("sw.js").includes('"./stage8.js?v=20261128-v5-48-keyboard-mural"'),"PWA inclui arquivo versionado");
+assert.ok(read("sw.js").includes('"./stage8.js?v=20261128-v5-49-mural-corners"'),"PWA inclui arquivo versionado");
 console.log("Lembretes: criação, prioridade, conversão segura, botão fixo e cache.");
 
 R.saveNote(form({title:"Baixa fixada",priority:"low",color:"#123456",pinned:"on"}));
@@ -303,7 +303,7 @@ sessions.find(x=>x.id==="rotation-math").status="done";R.prune();
 assert.equal(mathNote.link,null);
 assert.ok(R.notes.includes(mathNote));
 
-// 5.48: opening from each corner ignores stale panel coordinates, while manual moves remain independent.
+// 5.49: opening from each corner ignores stale panel coordinates, while manual moves remain independent.
 R.closePanel();window.innerWidth=1200;window.innerHeight=800;
 for(const [x,y] of [[20,20],[1100,20],[20,700],[1100,700],[450,300]]){
  Object.assign(R.layout,{x,y,width:340,height:430,panelX:700,panelY:200,locked:false});
@@ -321,4 +321,11 @@ Object.assign(R.layout,{x:340,y:600,width:900,height:900,locked:true});
 R.openPanel();const small=R.panelRect();assert.ok(small.left>=8&&small.left+small.width<=382);assert.ok(small.top>=8&&small.top+small.height<=630);
 R.closePanel();assert.equal(R.layout.x,340);assert.equal(R.layout.y,600);
 
-R.closePanel();window.innerWidth=1200;window.innerHeight=800;Object.assign(R.layout,{x:20,y:100,width:340,height:430});R.openPanel();assert.match(markup,/data-controls-side="left"><div class="s8-head-tools">/);R.layout.panelX=700;R.openPanel();assert.match(markup,/data-controls-side="left"/);R.closePanel();R.layout.x=1100;R.openPanel();assert.match(markup,/data-controls-side="right"><div data-s8="movePanel"/);R.closePanel();
+R.closePanel();window.innerWidth=1200;window.innerHeight=800;Object.assign(R.layout,{x:20,y:100,width:340,height:430});R.openPanel();assert.match(markup,/data-controls-side="left" data-controls-vertical="top"><div class="s8-head-tools">/);R.layout.panelX=700;R.openPanel();assert.match(markup,/data-controls-side="left"/);R.closePanel();R.layout.x=1100;R.openPanel();assert.match(markup,/data-controls-side="right" data-controls-vertical="top"><div data-s8="movePanel"/);R.closePanel();
+
+// 5.49: each corner has the close control at the matching outer edge.
+window.innerWidth=1200;window.innerHeight=800;
+for(const [x,y,side,vertical] of [[20,20,"left","top"],[1100,20,"right","top"],[20,700,"left","bottom"],[1100,700,"right","bottom"]]){
+ R.closePanel();Object.assign(R.layout,{x,y,width:340,height:430});R.openPanel();assert.ok(markup.includes('data-controls-side="'+side+'" data-controls-vertical="'+vertical+'"'));const h=markup.slice(markup.indexOf('<header class="s8-panel-head"'),markup.indexOf('</header>'));assert.equal(h.indexOf('data-s8="close"')<h.indexOf('data-s8="new"'),side==="left");assert.equal(markup.indexOf('<header class="s8-panel-head"')<markup.indexOf('class="s8-note-list"'),vertical==="top");
+}
+R.settingsMenu();assert.match(lastModal,/id="s8-appearance-preview"/);assert.match(lastModal,/data-s8="prefChoice"/);assert.match(lastModal,/id="s8-custom-bg"/);assert.doesNotMatch(lastModal,/<select/);assert.doesNotMatch(lastModal,/type="color"/);R.setAppearance("background","solid");assert.equal(R.appearanceVars()["--s8-opacity"],"100%");R.setAppearance("background","glass");R.setAppearance("opacity",42);assert.equal(R.appearanceVars()["--s8-opacity"],"42%");R.setAppearance("backgroundColor","#34433b");assert.equal(R.appearanceVars()["--s8-base"],"#34433b");R.closePanel();

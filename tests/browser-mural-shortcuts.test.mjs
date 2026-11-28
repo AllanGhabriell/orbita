@@ -32,8 +32,8 @@ try{
  await page.evaluate(()=>{const R=window.OrbitaStage8.inspect;R.closePanel();Object.assign(R.layout,{x:20,y:100,width:340,height:430,locked:false});window.OrbitaCore.render();});
  await page.keyboard.press("l");await page.waitForSelector("#s8-panel");
  assert.equal(await page.$eval(".s8-panel-head",e=>e.dataset.controlsSide),"left");
- await page.click('[data-s8="settings"]');await page.waitForSelector("#s8-context");
- await page.keyboard.press("Escape");assert.equal(await page.$("#s8-context"),null);assert.ok(await page.$("#s8-panel"));
+ await page.click('[data-s8="settings"]');await page.waitForSelector(".s8-settings");
+ await page.keyboard.press("Escape");assert.equal(await page.$(".s8-settings"),null);assert.ok(await page.$("#s8-panel"));
  await page.keyboard.press("Escape");assert.equal(await page.$("#s8-panel"),null);
  await page.keyboard.press("l");await page.waitForSelector("#s8-panel");
  await page.click('[data-s8="new"]');await page.waitForSelector("#s8-note-form");
@@ -44,4 +44,20 @@ try{
  await page.evaluate(()=>{const R=window.OrbitaStage8.inspect;R.layout.x=1080;window.OrbitaCore.render();});
  await page.keyboard.press("l");await page.waitForSelector("#s8-panel");assert.equal(await page.$eval(".s8-panel-head",e=>e.dataset.controlsSide),"right");
  await page.keyboard.press("Escape");assert.equal(await page.$("#s8-panel"),null);
+ for(const [x,y,side,vertical] of [[20,20,"left","top"],[1080,20,"right","top"],[20,760,"left","bottom"],[1080,760,"right","bottom"]]){
+  await page.evaluate(({x,y})=>{const R=window.OrbitaStage8.inspect;R.closePanel();Object.assign(R.layout,{x,y,width:340,height:430});window.OrbitaCore.render();},{x,y});
+  await page.keyboard.press("l");await page.waitForSelector("#s8-panel");
+  const result=await page.$eval("#s8-panel",panel=>{const head=panel.querySelector(".s8-panel-head"),buttons=[...head.querySelectorAll(".s8-head-tools button")];return {side:head.dataset.controlsSide,vertical:head.dataset.controlsVertical,edge:(head.dataset.controlsSide==="left"?buttons[0]:buttons.at(-1)).dataset.s8,headTop:head.getBoundingClientRect().top,listTop:panel.querySelector(".s8-note-list").getBoundingClientRect().top};});
+  assert.equal(result.side,side);assert.equal(result.vertical,vertical);assert.equal(result.edge,"close");assert.equal(result.headTop<result.listTop,vertical==="top");
+  await page.keyboard.press("Escape");assert.equal(await page.$("#s8-panel"),null);
+ }
+ await page.keyboard.press("l");await page.waitForSelector("#s8-panel");await page.click('[data-s8="settings"]');await page.waitForSelector("#s8-appearance-preview");
+ await page.click('[data-s8="prefChoice"][data-key="background"][data-value="solid"]');
+ assert.equal(await page.$eval("#s8-appearance-preview",e=>e.style.getPropertyValue("--s8-opacity")),"100%");
+ assert.equal(await page.$eval("#s8-panel",e=>e.style.getPropertyValue("--s8-opacity")),"100%");
+ await page.click('[data-s8="prefColor"][data-color="#34433b"]');
+ assert.equal(await page.$eval("#s8-appearance-preview",e=>e.style.getPropertyValue("--s8-base")),"#34433b");
+ await page.click('[data-s8="resetAppearance"]');
+ assert.equal(await page.$eval("#s8-appearance-preview",e=>e.style.getPropertyValue("--s8-opacity")),"28%");
+ await page.keyboard.press("Escape");assert.equal(await page.$(".s8-settings"),null);
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
