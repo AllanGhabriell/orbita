@@ -23,3 +23,5 @@ Aplicação depende de permissões do navegador para som, notificações e insta
 ESCOPO.md, CHECKLIST.md e PROGRESSO.md são registros de etapas anteriores. Comportamento vigente deve ser verificado nestes documentos, código, testes e solicitações autorizadas. A versão 5.33 reorganizou avaliação, citações e documentação de agentes. Sem migração SQL.
 
 A versão 5.34 separa o término automático da data da revisão definitiva, preserva a avaliação no snapshot e permite recolher indicadores de estudos. A preferência visual é local ao navegador. Não altera o banco nem reprocessa registros definitivos antigos.
+
+A versão 5.35 melhora a apresentação do balanço diário e armazena suas seções junto à avaliação definitiva. Snapshots antigos conservam texto e pontuação; a apresentação separa frases e elimina repetições literais sem reavaliar o registro.
