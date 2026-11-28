@@ -237,6 +237,12 @@ window.addEventListener("hashchange",()=>{const next=location.hash.slice(1);if(P
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshCalendarDay();});
 window.addEventListener("focus",refreshCalendarDay);
 window.addEventListener("pageshow",refreshCalendarDay);
+// Atualiza também enquanto a página permanece aberta durante a meia-noite.
+function scheduleCalendarRefresh(){
+ const current=new Date(),next=new Date(current.getFullYear(),current.getMonth(),current.getDate()+1,0,0,0,100);
+ setTimeout(()=>{refreshCalendarDay();scheduleCalendarRefresh();},Math.max(100, next.getTime()-current.getTime()));
+}
+scheduleCalendarRefresh();
 function glowLoop(){const el=$("cursor-glow");if(!el)return;glowAt.x+=(glowTarget.x-glowAt.x)*.13;glowAt.y+=(glowTarget.y-glowAt.y)*.13;el.style.transform="translate3d("+glowAt.x+"px,"+glowAt.y+"px,0)";glowFrame=requestAnimationFrame(glowLoop);}
 if(window.matchMedia&&window.matchMedia("(hover:hover) and (pointer:fine)").matches&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
 document.addEventListener("pointermove",(e)=>{if(state.settings.motion===false)return;glowTarget.x=e.clientX-135;glowTarget.y=e.clientY-135;if(!glowIsActive){glowIsActive=true;$("cursor-glow").classList.add("active");if(!glowFrame)glowFrame=requestAnimationFrame(glowLoop);}},{passive:true});
