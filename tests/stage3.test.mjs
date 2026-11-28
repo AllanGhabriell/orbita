@@ -360,3 +360,17 @@ assert.match(element("view").innerHTML,/study-control-timer/);
 assert.match(element("view").innerHTML,/data-home-movable="true"/);
 assert.match(element("view").innerHTML,/data-home-movable="false"/);
 assert.match(read("stage3.css"),/grid-template-columns:32px 116px 90px 94px 34px/);
+
+// Indicadores recolhíveis sem alterar os registros ou remover a fila.
+assert.match(element("view").innerHTML,/class="study-daily-summary"/);
+const beforeSummaryToggle=JSON.stringify(T.model);
+T.actions.toggleStudySummary();
+assert.doesNotMatch(element("view").innerHTML,/class="study-daily-summary"/);
+assert.match(element("view").innerHTML,/data-home-queue/);
+assert.equal(store.get("orbita.studySummaryHidden"),"1");
+C.render();
+assert.doesNotMatch(element("view").innerHTML,/class="study-daily-summary"/);
+assert.equal(JSON.stringify(T.model),beforeSummaryToggle);
+T.actions.toggleStudySummary();
+assert.match(element("view").innerHTML,/class="study-daily-summary"/);
+assert.equal(store.get("orbita.studySummaryHidden"),"0");
