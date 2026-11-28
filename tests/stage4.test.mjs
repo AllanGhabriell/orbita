@@ -43,6 +43,7 @@ assert.throws(()=>V.finalize(date),/Só é possível/,"não fecha hoje antes da 
 assert.equal(V.dayState(date),"inProgress");
 assert.equal(V.dayState(previous),"awaitingReview");
 assert.match(el("view").innerHTML,/Revisar dia/);
+assert.doesNotMatch(el("view").innerHTML,/<div class="evo-footer">/,"atalho redundante de evolução removido");
 const snap=V.finalize(previous);
 assert.equal(V.dayState(previous),"reviewed");
 assert.ok(snap.reviewRating,"nota original registrada");
