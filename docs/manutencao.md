@@ -53,3 +53,5 @@ A versão 5.47 corrige a ancoragem do mural na abertura, sem modificar registros
 A versão 5.48 adapta o cabeçalho, acrescenta L, coordena fechamento por Esc e amplia a aceleração das setas físicas até intervalo nominal de 25 ms. Confirmação antes de descartar edição por Esc. Sem alterações de regras de integração, registros ou banco.
 
 A versão 5.49 estende a ancoragem para os quatro cantos e reorganiza as configurações do mural, preservando todas as chaves de preferência e o mecanismo de persistência anterior. Prévia limitada a dois cartões fictícios; não representa a totalidade do mural. Testes de geometria, preferências e DOM. Sem migração ou alteração de registros.
+
+A versão 5.50 permite recolher a prévia do mural, mantendo o estado apenas em memória e removendo sua posição fixa durante a rolagem. Nenhuma alteração nas preferências armazenadas, dados ou sincronização.

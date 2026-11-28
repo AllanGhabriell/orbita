@@ -293,8 +293,12 @@ body:has(.s8-image-viewer){overflow:hidden}
 
 /* 5.49 — four-corner header and cohesive appearance controls. */
 .s8-settings{gap:12px;min-width:0}
-.s8-settings-preview{position:sticky;top:0;z-index:2;background:var(--bg2);padding:3px 0 9px}
-.s8-preview-caption{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.s8-settings-preview{position:static;min-width:0;display:grid;gap:6px;padding:0}
+.s8-preview-caption{display:flex;align-items:center;gap:8px;justify-content:flex-start;width:100%;padding:7px 8px;border:0;border-radius:7px;background:var(--surface3);font:inherit;font-size:12px;font-weight:650;color:var(--text);cursor:pointer;text-align:left}
+.s8-preview-action{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted)}
+.s8-preview-chevron{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);margin-right:2px;flex:none}
+.s8-preview-caption[aria-expanded=true] .s8-preview-chevron{transform:rotate(45deg)}
+.s8-preview-scene[hidden]{display:none!important}
 .s8-preview-scene{position:relative;isolation:isolate;overflow:hidden;border-radius:10px;border:1px solid var(--border);padding:12px;background:var(--surface3)}
 .s8-preview-back{position:absolute;inset:0;display:grid;align-content:center;gap:12px;padding:14px;z-index:-1}
 .s8-preview-back i{height:18px;border-radius:5px;background:var(--accent);opacity:.25}.s8-preview-back i:nth-child(2){width:70%;background:var(--muted)}

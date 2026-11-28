@@ -57,6 +57,10 @@ try{
  assert.equal(await page.$eval("#s8-panel",e=>e.style.getPropertyValue("--s8-opacity")),"100%");
  await page.click('[data-s8="prefColor"][data-color="#34433b"]');
  assert.equal(await page.$eval("#s8-appearance-preview",e=>e.style.getPropertyValue("--s8-base")),"#34433b");
+ await page.click("#s8-preview-toggle");assert.equal(await page.$eval("#s8-preview-toggle",e=>e.getAttribute("aria-expanded")),"false");assert.equal(await page.$eval("#s8-preview-scene",e=>getComputedStyle(e).display),"none");
+ await page.click('[data-s8="prefColor"][data-color="#45344a"]');
+ assert.equal(await page.$eval("#s8-panel",e=>e.style.getPropertyValue("--s8-base")),"#45344a");
+ await page.click("#s8-preview-toggle");assert.equal(await page.$eval("#s8-preview-toggle",e=>e.getAttribute("aria-expanded")),"true");assert.equal(await page.$eval("#s8-appearance-preview",e=>e.style.getPropertyValue("--s8-base")),"#45344a");
  await page.click('[data-s8="resetAppearance"]');
  assert.equal(await page.$eval("#s8-appearance-preview",e=>e.style.getPropertyValue("--s8-opacity")),"28%");
  await page.keyboard.press("Escape");assert.equal(await page.$(".s8-settings"),null);
