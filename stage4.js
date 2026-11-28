@@ -1320,10 +1320,9 @@ function homeDecor(base){
  }
  if(date>today())return base;
  if(dayState(date)==="awaitingReview")upper+='<div class="evo-alert evo-warning"><strong>Dia encerrado · aguardando revisão</strong><span>Confira os registros antes de torná-los definitivos.</span><button class="btn small primary" data-s4="reviewDate" data-date="'+A(date)+'">Revisar dia</button></div>';
- const closeLink='<div class="evo-footer">'+""+'<button class="btn small ghost" data-s4="viewStats">Evolução</button></div>';
  const miniWeek=ev.settings.mentorEnabled===false&&lastStudyDayOfWeek(date)?'<div class="evo-alert"><span>Último dia de estudos previsto na semana. O balanço semanal já pode ser consultado como prévia; será definitivo após fechar os dias restantes.</span><button class="btn small" data-s4="viewStats">Ver semana</button></div>':"";
  const remind=ev.settings.mentorEnabled===false&&reminderEligible()?'<div class="evo-alert evo-reminder"><span>Seu desempenho merece uma revisão. Há novos registros para analisar.</span><button class="btn small" data-s4="viewStats">Ver estatísticas</button><button class="btn small ghost" data-s4="dismissReminder">Depois</button><button class="btn small ghost" data-s4="disableReminder">Desativar</button></div>':"";
- return upper+base+mentorNotice()+remind+miniWeek+closeLink;
+ return upper+base+mentorNotice()+remind+miniWeek;
 }
 function profileDecor(base){
  return base+'<section class="card"><div class="card-head"><h2>Evolução e orientador</h2><button class="btn primary small" data-s4="viewStats">Abrir estatísticas</button></div><p class="note">Análises diárias, semanais, mensais e anuais, descanso, consistência, carga e recomendações contextualizadas.</p>'+overviewMini()+'</section>';
