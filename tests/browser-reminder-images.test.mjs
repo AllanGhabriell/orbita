@@ -130,6 +130,30 @@ for(const mode of ["masonry","uniform","list"]){
   assert.equal(await checkOverlap(),true,"observações não sobrepõem cartões ou dobra em "+mode);
   await page.evaluate(()=>{const R=window.OrbitaStage8.inspect;R.toggleObservation(R.notes.find(n=>n.title==="Observação 0").id);});
  }
+
+ await page.evaluate(()=>{
+  const R=window.OrbitaStage8.inspect;R.setAppearance("layoutMode","uniform");R.layout.filter="all";R.openPanel();
+  R.saveNote({get:k=>({title:"Links https://example.com/a?x=1&y=2",description:"Observe www.example.org"})[k]??null});
+  R.openPanel();
+ });
+ const linkCard=await page.evaluate(()=>window.OrbitaStage8.inspect.notes.at(-1).id);
+ const cardSelector="#s8-note-"+linkCard;
+ await page.waitForSelector(cardSelector+" .s8-note-link");
+ assert.equal(await page.$eval(cardSelector+" .s8-note-link",el=>el.target),"_blank");
+ assert.equal(await page.$eval(cardSelector+" .s8-note-link",el=>el.getAttribute("href")),"https://example.com/a?x=1&y=2");
+ await page.focus(cardSelector);await page.keyboard.press("Space");
+ assert.equal(await page.$eval(cardSelector,el=>el.getAttribute("aria-checked")),"true");
+ await page.keyboard.down("Control");await page.keyboard.press("KeyA");await page.keyboard.up("Control");
+ assert.equal(await page.evaluate(()=>window.OrbitaStage8.inspect.selectedIds.length),await page.$eval(".s8-note",els=>els.length));
+ await page.keyboard.press("Escape");
+ assert.equal(await page.evaluate(()=>window.OrbitaStage8.inspect.selectedIds.length),0);
+ const positions=await page.evaluate(()=>{
+  const R=window.OrbitaStage8.inspect;R.layout.x=40;R.layout.y=100;R.layout.panelX=150;R.layout.panelY=110;
+  R.closePanel();R.openPanel();R.closePanel();
+  return {x:R.layout.x,y:R.layout.y,panelX:R.layout.panelX,panelY:R.layout.panelY};
+ });
+ assert.deepEqual(positions,{x:40,y:100,panelX:150,panelY:110});
+ assert.equal(await page.$eval("#s8-floating-root",el=>Math.round(el.getBoundingClientRect().left)),40);
  assert.equal(errors.length,0,errors.join("; "));
  console.log("Chromium: anexos, carrossel sem variação de tamanho, zoom, fechamento e persistência.");
 }finally{
