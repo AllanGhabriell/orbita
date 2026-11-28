@@ -132,7 +132,10 @@ runDelay(250);assert.equal(core.state.date,core.addDays(initialDay,2));
 clockOffset=1100;runDelay(250);assert.ok([...timers.values()].some(v=>v.delay===150));
 clockOffset=2100;runDelay(150);assert.ok([...timers.values()].some(v=>v.delay===100));
 clockOffset=3100;runDelay(100);assert.ok([...timers.values()].some(v=>v.delay===67));
-handlers.keyup({key:"ArrowRight"});assert.ok(![...timers.values()].some(v=>v.delay===67));clockOffset=0;
+clockOffset=4100;runDelay(67);assert.ok([...timers.values()].some(v=>v.delay===45));
+clockOffset=5100;runDelay(45);assert.ok([...timers.values()].some(v=>v.delay===33));
+clockOffset=6100;runDelay(33);assert.ok([...timers.values()].some(v=>v.delay===25));
+handlers.keyup({key:"ArrowRight"});assert.ok(![...timers.values()].some(v=>v.delay===25));clockOffset=0;
 pressArrow("h");
 navigate("configuracoes");handlers.keydown({key:"i",target:{closest:sel=>sel.includes("button")?{}:null},preventDefault(){}});assert.equal(makeElement("view").dataset.route,"inicio","botão comum em foco não bloqueia I");
 handlers.pointerdown(arrowEvent("nextDay"));handlers.pointermove({pointerId:7,pointerType:"mouse",buttons:0});assert.ok(!pendingRepeat(),"mouse solto fora do controle interrompe repetição");
@@ -152,3 +155,5 @@ midnightCallback();
 assert.equal(window.OrbitaCore.state.date,window.OrbitaCore.addDays(beforeMidnight,1),"data muda sem interação na virada");
 assert.match(core.dateNavigator(),/is-today/);
 console.log("Etapa 1: 10 verificações de inicialização, armazenamento, disponibilidade, objetivos, calendário e navegação passaram.");
+
+let mural=false,closeCalls=0;window.OrbitaStage8={togglePanel(){mural=!mural},dismissPanel(){if(!mural)return false;mural=false;closeCalls++;return true;}};core.go("inicio");pressArrow("l");assert.equal(mural,true);pressArrow("l");assert.equal(mural,false);pressArrow("l",true);assert.equal(mural,false);pressArrow("l");pressArrow("Escape");assert.equal(mural,false);assert.equal(closeCalls,1);

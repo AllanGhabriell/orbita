@@ -28,7 +28,7 @@ if(!state.firstAccess)state.firstAccess=today();
 // A data escolhida anteriormente serve para consulta, não para definir o dia inicial da próxima abertura.
 state.date=today()>=state.firstAccess?today():state.firstAccess;
 let route=PAGES[location.hash.slice(1)]?location.hash.slice(1):"inicio";
-let modalReturnFocus=null;
+let modalReturnFocus=null,modalEdited=false;
 let glowTarget={x:-400,y:-400},glowAt={x:-400,y:-400},glowFrame=0,glowIsActive=false;
 let toastTimer;
 let displayedCalendarDay=today();
@@ -169,8 +169,8 @@ out+='<section class="card"><div class="card-head"><h2>Datas excepcionais</h2>'+
 out+='<p class="note">Os horários são informados por você. Esta etapa não cria automaticamente tarefas, rotinas ou metas.</p>';
 return out;}
 function renderSettings(){return '<div><div class="overline">PERSONALIZAÇÃO</div><h1 style="margin:6px 0;font-size:28px">Preferências</h1><p class="kicker">Somente o necessário. As demais funções serão adicionadas nas próximas etapas.</p></div><section class="card"><div class="setting-row"><div><strong>Tema</strong><small>Escolha entre aparência escura e clara.</small></div><select id="setting-theme" aria-label="Tema"><option value="dark" '+(state.settings.theme==="dark"?"selected":"")+'>Escuro</option><option value="light" '+(state.settings.theme==="light"?"selected":"")+'>Claro</option></select></div><div class="setting-row"><div><strong>Efeitos de movimento</strong><small>Fundo animado e luz que acompanha o cursor.</small></div><select id="setting-motion" aria-label="Movimento"><option value="yes" '+(state.settings.motion!==false?"selected":"")+'>Ativado</option><option value="no" '+(state.settings.motion===false?"selected":"")+'>Desativado</option></select></div><div class="setting-row"><div><strong>Controles de visibilidade</strong><small>Olhos e seta de indicadores na tela inicial.</small></div><select id="setting-visibility-controls" aria-label="Controles de visibilidade"><option value="hover" '+(state.settings.visibilityControls!=="always"?"selected":"")+'>Ao passar o mouse</option><option value="always" '+(state.settings.visibilityControls==="always"?"selected":"")+'>Sempre visíveis</option></select></div><div class="setting-row"><div><strong>Primeiro dia da semana</strong><small>Personalize a visualização do calendário.</small></div><select id="setting-weekstart" aria-label="Início da semana"><option value="0" '+(Number(state.settings.weekStart)===0?"selected":"")+'>Domingo</option><option value="1" '+(Number(state.settings.weekStart)===1?"selected":"")+'>Segunda</option><option value="2" '+(Number(state.settings.weekStart)===2?"selected":"")+'>Terça</option><option value="3" '+(Number(state.settings.weekStart)===3?"selected":"")+'>Quarta</option><option value="4" '+(Number(state.settings.weekStart)===4?"selected":"")+'>Quinta</option><option value="5" '+(Number(state.settings.weekStart)===5?"selected":"")+'>Sexta</option><option value="6" '+(Number(state.settings.weekStart)===6?"selected":"")+'>Sábado</option></select></div></section><section class="card"><h2 class="section-title">Armazenamento</h2><p class="note">Seus registros ficam disponíveis neste dispositivo mesmo sem internet. Com o Google conectado, eles também podem ser sincronizados com sua conta. Faça backups para proteger alterações ainda não enviadas.</p><div class="row">'+btn("Ver disponibilidade","openAvailability","small")+btn("Ver objetivos","openProfile","small ghost")+'</div></section><section class="card orbita-version-card"><div class="card-head"><h2>Versão do Órbita</h2><span class="status">v'+esc(window.ORBITA_VERSION||"5.07")+'</span></div><p class="note">Atualização 1: proteção da cronometragem por inatividade. Atualização 2: lembretes vinculados a atividades e à próxima sessão de uma matéria. Atualização 3: situação rápida das tarefas e Orientador.</p><small>As atualizações do aplicativo são instaladas automaticamente quando uma nova versão é publicada e recarregada.</small></section>';}
-function openModal(title,body,footer){stopDatePress();stopKeyDatePress();modalReturnFocus=document.activeElement;const host=$("modal-host");host.innerHTML='<div class="modal-layer"><div role="dialog" aria-modal="true" aria-labelledby="modal-title" class="modal-card"><div class="modal-head"><h2 id="modal-title">'+esc(title)+'</h2><button class="icon-button" type="button" data-action="closeModal" aria-label="Fechar">×</button></div><div class="modal-body">'+body+'</div>'+(footer?'<div class="modal-footer">'+footer+'</div>':"")+'</div></div>';host.querySelector(".modal-layer").addEventListener("click",(e)=>{if(e.target===e.currentTarget)closeModal();});const first=host.querySelector("input,select,textarea,button");if(first)first.focus();}
-function closeModal(){$("modal-host").innerHTML="";if(modalReturnFocus&&modalReturnFocus.isConnected)modalReturnFocus.focus();}
+function openModal(title,body,footer){modalEdited=false;stopDatePress();stopKeyDatePress();modalReturnFocus=document.activeElement;const host=$("modal-host");host.innerHTML='<div class="modal-layer"><div role="dialog" aria-modal="true" aria-labelledby="modal-title" class="modal-card"><div class="modal-head"><h2 id="modal-title">'+esc(title)+'</h2><button class="icon-button" type="button" data-action="closeModal" aria-label="Fechar">×</button></div><div class="modal-body">'+body+'</div>'+(footer?'<div class="modal-footer">'+footer+'</div>':"")+'</div></div>';host.querySelector(".modal-layer").addEventListener("click",(e)=>{if(e.target===e.currentTarget)closeModal();});const first=host.querySelector("input,select,textarea,button");if(first)first.focus();}
+function closeModal(){modalEdited=false;$("modal-host").innerHTML="";if(modalReturnFocus&&modalReturnFocus.isConnected)modalReturnFocus.focus();}
 function goalModal(id){const g=state.goals.find(x=>x.id===id)||{};const body='<form id="goal-form" class="section-stack"><input type="hidden" name="id" value="'+attr(g.id||"")+'"><div class="field"><label for="goal-title">Objetivo</label><input required maxlength="130" id="goal-title" name="title" placeholder="Qual é seu objetivo?" value="'+attr(g.title||"")+'"></div><div class="field"><label for="goal-area">Área (opcional)</label><input id="goal-area" name="area" maxlength="60" placeholder="Estudos, pessoal, profissional..." value="'+attr(g.area||"")+'"></div><div class="field"><label for="goal-description">Descrição (opcional)</label><textarea maxlength="900" id="goal-description" name="description" placeholder="O que você pretende alcançar?">'+esc(g.description||"")+'</textarea></div><div class="field"><label for="goal-deadline">Prazo (opcional)</label><input id="goal-deadline" type="date" name="deadline" value="'+attr(g.deadline||"")+'"></div><label class="checkline"><input type="checkbox" name="primary" '+(state.primaryGoalId===g.id?"checked":"")+'> Destacar como objetivo principal</label><label class="checkline"><input type="checkbox" name="completed" '+(g.completedAt?'checked':'')+'> Objetivo concluído</label><div class="modal-footer"><button type="button" data-action="closeModal" class="btn ghost">Cancelar</button><button class="btn primary" type="submit">Salvar objetivo</button></div></form>';
 openModal(g.id?"Editar objetivo":"Novo objetivo",body,"");}
 function dateModal(){openModal("Escolher data",'<form id="date-form" class="section-stack"><div class="field"><label for="jump-date">Data</label><input id="jump-date" type="date" name="date" min="'+state.firstAccess+'" value="'+state.date+'" required></div><p class="note">Você pode consultar datas desde o seu primeiro acesso.</p><div class="modal-footer"><button class="btn ghost" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Ir para a data</button></div></form>',"");}
@@ -276,11 +276,11 @@ if(t.id==="setting-weekstart"){state.settings.weekStart=Number(t.value);save();r
 });
 $("theme-switch").addEventListener("click",()=>{state.settings.theme=state.settings.theme==="dark"?"light":"dark";save();render();});
 // Only active overlays and controls that consume typing/navigation block shortcuts.
-function shortcutBlocked(target){
+function shortcutBlocked(target,allowMural=false){
  if($("modal-host").innerHTML)return true;
- const overlays=document.querySelectorAll?.("#s8-image-viewer, #s8-context, #s2-status-menu, .s7-flyout:not([hidden]), [role='dialog']")||[];
+ const overlays=document.querySelectorAll?.("#s8-image-viewer, #s8-context, #s2-status-menu, .s7-flyout:not([hidden]), #s5-status-details:not([hidden]), [role='dialog']")||[];
  if(Array.from(overlays).some(el=>!el.hidden&&el.getClientRects?.().length>0))return true;
- return !!(target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="textbox"], [role="dialog"], #s8-floating-root')||window.getSelection?.()?.toString());
+ return !!(target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="textbox"], [role="dialog"]')||(!allowMural&&target?.closest?.("#s8-floating-root"))||window.getSelection?.()?.toString());
 }
 function stopKeyDatePress(key){
  const p=keyDatePress;if(!p||(key&&p.key!==key))return;
@@ -294,12 +294,33 @@ function keyDateStep(p){
  if(keyDatePress!==p)return;
  if(p.direction<0&&state.date<=state.firstAccess){stopKeyDatePress();return;}
  const elapsed=Date.now()-p.started;
- p.timer=setTimeout(()=>keyDateStep(p),elapsed<1000?250:elapsed<2000?150:elapsed<3000?100:67);
+ p.timer=setTimeout(()=>keyDateStep(p),elapsed<1000?250:elapsed<2000?150:elapsed<3000?100:elapsed<4000?67:elapsed<5000?45:elapsed<6000?33:25);
 }
+function dismissTopLayer(){
+ if($("modal-host").innerHTML){
+  if(window.OrbitaStage8?.draftBusy?.())return true;
+  if((modalEdited||window.OrbitaStage8?.draftChanged?.())&&!window.confirm("Fechar sem salvar as alterações?"))return true;
+  closeModal();return true;
+ }
+ if(window.OrbitaStage8?.dismissContext?.())return true;
+ if(window.OrbitaStage2?.dismissOverlay?.())return true;
+ if(window.OrbitaStage7?.dismissOverlay?.())return true;
+ if(window.OrbitaStage5?.dismissOverlay?.())return true;
+ if(window.OrbitaStage8?.dismissPanel?.())return true;
+ return false;
+}
+for(const type of ["input","change"])$("modal-host").addEventListener(type,e=>{if(e.target?.closest?.("form"))modalEdited=true;},true);
 document.addEventListener("keydown",(e)=>{
- if(e.key==="Escape"&&$("modal-host").innerHTML){closeModal();return;}
+ if(e.key==="Escape"){
+  if(e.defaultPrevented||e.isComposing)return;
+  stopDatePress();stopKeyDatePress();
+  if(e.repeat){e.preventDefault();e.stopImmediatePropagation?.();return;}
+  if(dismissTopLayer()){e.preventDefault();e.stopImmediatePropagation?.();}
+  return;
+ }
  if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey){stopKeyDatePress();return;}
  const key=String(e.key).toLowerCase(),arrow=["ArrowLeft","ArrowRight"].includes(e.key);
+ if(route==="inicio"&&key==="l"&&!e.repeat&&!shortcutBlocked(e.target,true)&&window.OrbitaStage8?.togglePanel){e.preventDefault();stopDatePress();stopKeyDatePress();window.OrbitaStage8.togglePanel();return;}
  if(!(route==="inicio"&&(key==="h"||arrow))&&!(route!=="inicio"&&key==="i"))return;
  if(shortcutBlocked(e.target))return;
  e.preventDefault();stopDatePress();

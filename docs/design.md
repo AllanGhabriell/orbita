@@ -32,3 +32,5 @@ Na 5.45, conflitos apresentam somente diferenças legíveis, sem IDs ou caminhos
 Na 5.46, o indicador de sincronização revela somente o texto ao lado do ponto por hover ou foco visível; Offline e Deslogado ficam permanentes. Sem tooltip nativo ou painel automático. Clique/toque abre e fecha os detalhes com acesso às preferências; clique externo e Esc fecham. Respeita redução de movimento.
 
 Na 5.47, abrir o mural a partir do estado fechado ancora o painel no ícone, expandindo para o lado com espaço e respeitando as bordas da tela. Arraste, redimensionamento e redesenhos enquanto aberto mantêm a posição do painel; fechar restaura o ícone à sua posição independente.
+
+Na 5.48, controles do cabeçalho do mural ficam no lado mais próximo do ícone ao abrir, permanecendo estáveis enquanto o mural estiver aberto. L alterna o mural no Início fora de campos editáveis e menus; Esc fecha a camada mais interna, respeitando edição, visualizador e seleção. Setas físicas ganham três níveis de aceleração adicionais.

@@ -557,7 +557,7 @@ document.addEventListener("pointermove",ev=>{
 });
 for(const type of ["pointerup","pointercancel"]){document.addEventListener(type,()=>{if(holdTimer!==null)clearTimeout(holdTimer);holdTimer=null;holdPointer=null;});}
 document.addEventListener("keydown",ev=>{
- if(ev.key==="Escape")closeStatusMenu();
+ if(ev.key==="Escape"&&!ev.defaultPrevented)closeStatusMenu();
  if((ev.key==="F10"&&ev.shiftKey||ev.key==="ContextMenu")&&ev.target.closest?.(".s2-quick-status")){
   ev.preventDefault();const b=ev.target.closest(".s2-quick-status");quickStatusMenu(b.dataset.id,b.dataset.date,0,0,b);
  }
@@ -579,7 +579,7 @@ document.addEventListener("change",(ev)=>{
 });
 document.addEventListener("change",ev=>{if(ev.target?.name!=="repeatTermination")return;const field=$("s2-repeat-end");if(!field)return;field.hidden=ev.target.value!=="date";const input=field.querySelector('input[name="repeatEnd"]');if(input)input.required=ev.target.value==="date";});
 const originalRender=window.OrbitaStage2?.decorate;
-window.OrbitaStage2={decorate(route,base){
+window.OrbitaStage2={dismissOverlay(){if(!$('s2-status-menu'))return false;closeStatusMenu();return true;},decorate(route,base){
  if(route==="inicio")return decorateHome()||base;
  if(route==="planejamento")return decoratePlan();
  if(route==="organizar")return decorateOrganize();

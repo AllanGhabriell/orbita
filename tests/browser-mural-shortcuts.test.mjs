@@ -1,0 +1,47 @@
+// Fluxo real de DOM/HTML5 no Chromium. Os testes de VM não executam validação nativa de formulários.
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {readFile,stat} from "node:fs/promises";
+import {spawnSync} from "node:child_process";
+import {resolve,extname,sep} from "node:path";
+import puppeteer from "puppeteer-core";
+
+const chrome=["google-chrome","google-chrome-stable","chromium","chromium-browser"].map(name=>spawnSync("which",[name],{encoding:"utf8"})).find(r=>r.status===0)?.stdout.trim();
+if(!chrome)throw Error("É necessário Chrome/Chromium para validar o clique real de salvamento.");
+const root=resolve(new URL("../",import.meta.url).pathname);
+const types={".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".html":"text/html; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json"};
+const server=createServer(async(req,res)=>{
+ try{
+  const path=decodeURIComponent(new URL(req.url,"http://localhost").pathname);
+  // A conexão real com o Supabase não é necessária para verificar o formulário.
+  if(path==="/stage5.js"){res.writeHead(200,{"Content-Type":"text/javascript"});return res.end("");}
+  const dest=resolve(root,"."+path.replace(/\/$/,"/index.html"));
+  if(!dest.startsWith(root+sep))throw Error("path invalid");
+  const body=await readFile(dest);
+  res.writeHead(200,{"Content-Type":types[extname(dest)]||"application/octet-stream"});
+  res.end(body);
+ }catch(err){res.writeHead(404);res.end(String(err));}
+});
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+const address=server.address();let browser;
+try{
+ browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
+ const page=await browser.newPage();await page.setViewport({width:1180,height:850});
+ await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
+ await page.waitForFunction(()=>!!window.OrbitaStage8,{timeout:20000});
+ await page.evaluate(()=>{const R=window.OrbitaStage8.inspect;R.closePanel();Object.assign(R.layout,{x:20,y:100,width:340,height:430,locked:false});window.OrbitaCore.render();});
+ await page.keyboard.press("l");await page.waitForSelector("#s8-panel");
+ assert.equal(await page.$eval(".s8-panel-head",e=>e.dataset.controlsSide),"left");
+ await page.click('[data-s8="settings"]');await page.waitForSelector("#s8-context");
+ await page.keyboard.press("Escape");assert.equal(await page.$("#s8-context"),null);assert.ok(await page.$("#s8-panel"));
+ await page.keyboard.press("Escape");assert.equal(await page.$("#s8-panel"),null);
+ await page.keyboard.press("l");await page.waitForSelector("#s8-panel");
+ await page.click('[data-s8="new"]');await page.waitForSelector("#s8-note-form");
+ await page.focus('#s8-note-form input[name="title"]');await page.keyboard.type("l");assert.ok(await page.$("#s8-note-form"));
+ page.once("dialog",d=>d.dismiss());await page.keyboard.press("Escape");assert.ok(await page.$("#s8-note-form"));
+ page.once("dialog",d=>d.accept());await page.keyboard.press("Escape");assert.equal(await page.$("#s8-note-form"),null);assert.ok(await page.$("#s8-panel"));
+ await page.keyboard.press("l");assert.equal(await page.$("#s8-panel"),null);
+ await page.evaluate(()=>{const R=window.OrbitaStage8.inspect;R.layout.x=1080;window.OrbitaCore.render();});
+ await page.keyboard.press("l");await page.waitForSelector("#s8-panel");assert.equal(await page.$eval(".s8-panel-head",e=>e.dataset.controlsSide),"right");
+ await page.keyboard.press("Escape");assert.equal(await page.$("#s8-panel"),null);
+}finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

@@ -12,7 +12,7 @@ const labels={high:"Alta",medium:"Média",low:"Baixa"};
 const important=n=>n?.priority==="high";
 const notePriority=v=>v==="high"||v==="yes"?"high":"low";
 const normalizeFilter=v=>v==="high"?"high":v==="medium"||v==="low"?"low":v==="pinned"?"pinned":"all";
-let opened=false,drag=null,skipClickUntil=0,highlightIds=[],selecting=false,selectedNotes=new Set(),selectionAnchor=null;
+let opened=false,controlsSide="right",drag=null,skipClickUntil=0,highlightIds=[],selecting=false,selectedNotes=new Set(),selectionAnchor=null;
 const defaults={x:null,y:null,width:340,height:430,locked:false,zoom:100,keepOpen:false,filter:"all",panelX:null,panelY:null,opacity:28,appearanceVersion:2,blur:4,background:"glass",backgroundColor:"",paperOpacity:100,spacing:6,radius:8,cardWidth:212,columns:0,layoutMode:"masonry",fontSize:14,fontWeight:620,textAlign:"left",shadow:false,showPriority:true,showAge:false,showDate:false,showLinks:true,showObservations:true,orderMode:"auto",manualOrder:[]};
 if(!root.reminderUi||typeof root.reminderUi!=="object")root.reminderUi={...defaults};
 const ui=root.reminderUi;
@@ -48,6 +48,7 @@ function panelRect(anchor=false){
  const top=clamp(!anchor&&Number.isFinite(ui.panelY)?ui.panelY:anchorY,m,maxTop);
  return {width:w,height:h,left,top};
 }
+function headerSide(rect=panelRect()){const b=position();return b.x+b.size/2<rect.left+rect.width/2?"left":"right";}
 function place(){
  const floater=$("s8-floating-root");if(!floater)return;
  const b=position(),rect=opened?panelRect():{left:b.x,top:b.y,width:b.size,height:b.size};
@@ -58,7 +59,7 @@ function resetLayout(){const b=bounds();ui.x=b.width-(b.width<=760?46:49)-18;ui.
 function openPanel(){
  // Re-anchor only on a closed-to-open transition; redraws and linked jumps
  // while open must not undo a manual move or resize.
- if(!opened){const r=panelRect(true);ui.panelX=r.left;ui.panelY=r.top;}
+ if(!opened){const r=panelRect(true);ui.panelX=r.left;ui.panelY=r.top;controlsSide=headerSide(r);}
  opened=true;
  C.save();redraw();
 }
@@ -67,6 +68,9 @@ function closePanel(){
  opened=false;ui.keepOpen=false;highlightIds=[];selecting=false;selectedNotes.clear();selectionAnchor=null;
  C.save();redraw();
 }
+function togglePanel(){if(opened){closePanel();$("s8-floating-root")?.querySelector?.(".s8-trigger")?.focus?.({preventScroll:true});}else openPanel();}
+function dismissContext(){if(!contextAnchor)return false;const anchor=contextAnchor;closeContext();anchor?.focus?.({preventScroll:true});return true;}
+function dismissPanel(){if(!opened||!$("s8-floating-root"))return false;if(selecting){selectionAction("exitSelection");return true;}togglePanel();return true;}
 function pointerStart(ev){
  if(contextAnchor&&!ev.target.closest?.("#s8-context"))closeContext();
  const target=ev.target.closest?.('[data-s8="toggle"],[data-s8="resize"],[data-s8="movePanel"]');
@@ -628,7 +632,7 @@ function linkify(value){
 }
 
 function markup(){
- if(!opened)return '<div id="s8-floating-root" class="s8-float" aria-label="Lembretes"><button type="button" class="s8-trigger" data-s8="toggle" aria-expanded="false" title="Abrir lembretes" aria-label="Abrir lembretes">'+"<svg width=\"27\" height=\"27\" viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><path d=\"M5 7h18v17H5z\" fill=\"#f4e5ad\" stroke=\"#aa9860\" stroke-width=\"1.5\"/><path d=\"M7 11h14M7 15h14M7 19h10\" stroke=\"#b4a675\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><path d=\"m15 4 4 5\" stroke=\"#a44950\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><circle cx=\"14\" cy=\"5\" r=\"4\" fill=\"#d96874\" stroke=\"#a44950\" stroke-width=\"1\"/><circle cx=\"13\" cy=\"4\" r=\"1.1\" fill=\"#ffe2e5\"/></svg>"+(notes.length?'<span class="s8-count">'+notes.length+'</span>':"")+'</button></div>';
+ if(!opened)return '<div id="s8-floating-root" class="s8-float" aria-label="Lembretes"><button type="button" class="s8-trigger" data-s8="toggle" aria-expanded="false" title="Abrir lembretes (L)" aria-label="Abrir lembretes" aria-keyshortcuts="L">'+"<svg width=\"27\" height=\"27\" viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><path d=\"M5 7h18v17H5z\" fill=\"#f4e5ad\" stroke=\"#aa9860\" stroke-width=\"1.5\"/><path d=\"M7 11h14M7 15h14M7 19h10\" stroke=\"#b4a675\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><path d=\"m15 4 4 5\" stroke=\"#a44950\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><circle cx=\"14\" cy=\"5\" r=\"4\" fill=\"#d96874\" stroke=\"#a44950\" stroke-width=\"1\"/><circle cx=\"13\" cy=\"4\" r=\"1.1\" fill=\"#ffe2e5\"/></svg>"+(notes.length?'<span class="s8-count">'+notes.length+'</span>':"")+'</button></div>';
  const renderNote=n=>{
   const p=important(n)?"high":"low",link=n.link?linkLabel(n.link):n.lastLinkLabel?"Vínculo encerrado · "+n.lastLinkLabel:"";
   return '<article id="s8-note-'+A(n.id)+'" data-s8-card="'+A(n.id)+'" class="s8-note s8-priority-'+p+(highlightIds.includes(n.id)?' s8-highlight':'')+(selecting&&selectedNotes.has(n.id)?' s8-selected':'')+(n.pinned?' s8-pinned':'')+(hasObservation(n)?' s8-has-observation':'')+(expandedNotes.has(n.id)?' s8-expanded':'')+'" tabindex="0" '+(selecting?'role="checkbox" aria-checked="'+selectedNotes.has(n.id)+'"': 'role="group"')+' aria-label="'+A(n.title)+'" style="--s8-note-bg:'+noteColor(n)+';--s8-note-fg:'+contrastColor(noteColor(n))+'">'+
@@ -645,8 +649,9 @@ function markup(){
  // Keep the saved priority/manual order, but avoid isolated half-empty grids per priority.
  const list=visible.length?'<div class="s8-note-group">'+visible.map(renderNote).join("")+'</div>':"";
  const z=clamp((Number(ui.zoom)||100)/100,.5,2);
- return '<div id="s8-floating-root" class="s8-float s8-open" aria-label="Lembretes"><section id="s8-panel" class="s8-panel" style="--s8-opacity:'+clamp(Number(ui.opacity),0,100)+'%" aria-label="Mural de lembretes"><header class="s8-panel-head"><div data-s8="movePanel" title="'+(ui.locked?"Mural travado":"Arraste para mover o mural")+'"><strong>Lembretes <small>'+visibleNotes().length+(visibleNotes().length!==notes.length?"/"+notes.length:"")+'</small></strong>'+'</div><div class="s8-head-tools">'+
- smallButton("new","plus","Novo lembrete")+smallButton("lock",ui.locked?"lock":"unlock",ui.locked?"Destravar mural":"Travar posição e tamanho",'aria-pressed="'+!!ui.locked+'"')+smallButton("settings","more","Aparência do mural")+smallButton("close","close","Fechar mural")+'</div></header>'+
+ const headTitle='<div data-s8="movePanel" title="'+(ui.locked?"Mural travado":"Arraste para mover o mural")+'"><strong>Lembretes <small>'+visibleNotes().length+(visibleNotes().length!==notes.length?"/"+notes.length:"")+'</small></strong></div>';
+ const headTools='<div class="s8-head-tools">'+smallButton("new","plus","Novo lembrete")+smallButton("lock",ui.locked?"lock":"unlock",ui.locked?"Destravar mural":"Travar posição e tamanho",'aria-pressed="'+!!ui.locked+'"')+smallButton("settings","more","Aparência do mural")+smallButton("close","close","Fechar mural (Esc ou L)")+'</div>';
+ return '<div id="s8-floating-root" class="s8-float s8-open" aria-label="Lembretes"><section id="s8-panel" class="s8-panel" style="--s8-opacity:'+clamp(Number(ui.opacity),0,100)+'%" aria-label="Mural de lembretes"><header class="s8-panel-head" data-controls-side="'+controlsSide+'">'+(controlsSide==="left"?headTools+headTitle:headTitle+headTools)+'</header>'+
  '<div class="s8-toolbar"><div class="s8-toolbar-group">'+smallButton("selectMode","select","Selecionar · botão direito para opções",'aria-pressed="'+selecting+'"')+smallButton("resetOrder","sort","Organizar por importância",'aria-pressed="'+(ui.orderMode==="auto")+'"')+'</div><select id="s8-filter" aria-label="Filtrar lembretes">'+[["all","Todos"],["pinned","Fixados"],["high","Importantes"],["low","Comuns"]].map(([k,l])=>'<option value="'+k+'" '+(ui.filter===k?"selected":"")+'>'+l+'</option>').join("")+'</select></div>'+
  (selecting?'<div class="s8-bulk-tools"><span id="s8-selection-count">'+selectedNotes.size+' selecionado'+(selectedNotes.size===1?"":"s")+'</span><button type="button" class="s8-bulk-edit" data-s8="bulkEdit" '+(!selectedNotes.size?"disabled":"")+'>'+glyph("edit")+' Editar</button>'+smallButton("selectMode","close","Sair da seleção")+'</div>':"")+
  '<div class="s8-note-list" style="--s8-z:'+z+';--s8-card-width:'+Math.round(ui.cardWidth*z)+'px">'+(list||'<p class="s8-empty">'+(notes.length?"Sem lembretes neste filtro.":"Nenhum lembrete.")+'</p>')+'</div>'+
@@ -919,12 +924,12 @@ document.addEventListener("keydown",ev=>{
 document.addEventListener("keydown",ev=>{
  if(ev.defaultPrevented||ev.isComposing||imageViewer||!opened||$("modal-host")?.innerHTML)return;
  const target=ev.target,card=target.closest?.("[data-s8-card]"),inside=target.closest?.("#s8-panel, #s8-context");
- if(ev.key==="Escape"&&contextAnchor){ev.preventDefault();ev.stopImmediatePropagation?.();const anchor=contextAnchor;closeContext();anchor?.focus?.({preventScroll:true});return;}
+ if(ev.key==="Escape")return; // central close hierarchy
  if(!inside||target.closest?.('input, textarea, select, [contenteditable], [role="textbox"]'))return;
  const key=String(ev.key).toLowerCase(),ctrl=ev.ctrlKey||ev.metaKey,focusId=card?.dataset.s8Card;
  const handled=()=>{ev.preventDefault();ev.stopImmediatePropagation?.();};
  if(!ev.altKey&&ctrl&&key==="a"){handled();selectionAction(ev.shiftKey?"invertSelection":"selectAll",focusId||visibleNotes()[0]?.id);return;}
- if(ev.key==="Escape"){handled();if(selecting){selectionAction("exitSelection",focusId);return;}closePanel();$("s8-floating-root")?.querySelector?.(".s8-trigger")?.focus?.();return;}
+
  if(target.closest?.('[data-s8="selectMode"]')&&["ArrowDown","ContextMenu"].includes(ev.key)){handled();selectionMenu(target.closest('[data-s8="selectMode"]'));return;}
  if(!ctrl&&!ev.altKey&&ev.key==="Delete"&&selecting){handled();deleteSelected();return;}
  if(card&&target===card&&!ctrl&&!ev.altKey&&key===" "){handled();if(ev.shiftKey)selectRange(focusId);else toggleSelection(focusId);return;}
@@ -934,7 +939,8 @@ document.addEventListener("keydown",ev=>{
   if(next){handled();focusNote(next);return;}
  }
 },true);
-window.OrbitaStage8={decorate(route,base){if(route==="inicio"){prune();return base+markup();}return base},indicatorFor:indicators,afterRender(route){
+if(opened)controlsSide=headerSide();
+window.OrbitaStage8={togglePanel,dismissContext,dismissPanel,draftBusy:()=>!!(imageDraft?.form?.isConnected&&imageDraft.busy),draftChanged:()=>{if(!imageDraft?.form?.isConnected)return false;const n=note(imageDraft.id);return JSON.stringify(imageDraft.items)!==JSON.stringify(noteImages(n,"observation"))||JSON.stringify(imageDraft.titleItems)!==JSON.stringify(noteImages(n,"title"));},decorate(route,base){if(route==="inicio"){prune();return base+markup();}return base},indicatorFor:indicators,afterRender(route){
  if(contextAnchor&&!contextAnchor.isConnected)closeContext();
  const incoming=document.querySelector?.('#view #s8-floating-root');
  const detached=document.querySelectorAll?.('body > #s8-floating-root')||[];
@@ -945,6 +951,6 @@ window.OrbitaStage8={decorate(route,base){if(route==="inicio"){prune();return ba
  }
  if(contextAnchor&&!contextAnchor.isConnected)closeContext();
  place();observeLayout();
-},inspect:{get notes(){return notes},get layout(){return ui},saveNote,noteImages,allNoteImages,linkify,selectRange,deleteSelected,get selectedIds(){return [...selectedNotes]},imageBudget,validImage,layoutColumns,compactPlacement,galleryMarkup,imageIndex,moveImage,remove,convertSubmit,age,sorted,togglePin,zoomBy,setZoom,setOpacity,selectAll,bulkEdit,moveNote,resetOrder,selectionAction,toggleSelection,toggleObservation,setAppearance,selectColor,panelRect,position,openPanel,closePanel,applyLayout,toggleLock,resetLayout,indicators,prune,jump,parseTarget,nextCandidate,bindNextNotes,targetRows,updateTargetSelect,linkLabel,selectedDateForLink,edit}};
+},inspect:{get notes(){return notes},get layout(){return ui},saveNote,noteImages,allNoteImages,linkify,selectRange,deleteSelected,get selectedIds(){return [...selectedNotes]},imageBudget,validImage,layoutColumns,compactPlacement,galleryMarkup,imageIndex,moveImage,remove,convertSubmit,age,sorted,togglePin,zoomBy,setZoom,setOpacity,selectAll,bulkEdit,moveNote,resetOrder,selectionAction,toggleSelection,toggleObservation,setAppearance,selectColor,panelRect,position,headerSide,openPanel,closePanel,applyLayout,toggleLock,resetLayout,indicators,prune,jump,parseTarget,nextCandidate,bindNextNotes,targetRows,updateTargetSelect,linkLabel,selectedDateForLink,edit}};
 C.render();
 })();

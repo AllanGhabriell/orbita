@@ -750,7 +750,7 @@ document.addEventListener("click",event=>{
  event.preventDefault();handleAction(target.dataset.s5).catch(err=>status("error",err));
 });
 document.addEventListener("keydown",event=>{
- if(event.key==="Escape"&&$("s5-status-details")?.hidden===false){event.preventDefault();setStatusDetails(false,true);}
+ if(!event.defaultPrevented&&event.key==="Escape"&&$("s5-status-details")?.hidden===false){event.preventDefault();setStatusDetails(false,true);}
 });
 window.addEventListener("hashchange",()=>setStatusDetails(false));
 document.addEventListener("submit",event=>{if(event.target?.id!=="s5-merge-form")return;event.preventDefault();resolveRecords(new FormData(event.target)).catch(err=>{status("conflict",err);notify(textError(err));});});
@@ -762,7 +762,7 @@ window.addEventListener("online",()=>{syncIndicator();if(user&&mode!=="conflict"
 window.addEventListener("offline",()=>{if(user&&mode!=="conflict")status("offline");else syncIndicator();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRemoteUpdates(true).catch(err=>status("error",err));});
 window.addEventListener("focus",()=>{checkRemoteUpdates(true).catch(err=>status("error",err));});
-window.OrbitaStage5={decorate,afterRender(){syncIndicator();refreshMergeUi();},inspect:{setStatusDetails,conflictView,selectMerge,applyMergeSide,mergeDocuments,sharedHash,preserveDevice,reconcilePlan,syncPresentation,oauthCallback,clearOAuthCallback,explainOAuthError,checksum,isConfigured,meaningful,checkFrozenCompatibility,get mode(){return mode},get version(){return cloudVersion},get user(){return user},get client(){return client},mergeClosures,checkRemoteUpdates}};
+window.OrbitaStage5={dismissOverlay(){if($("s5-status-details")?.hidden===false){setStatusDetails(false,true);return true;}if($("s5-merge-form")&&mergeUi?.selected.size){mergeUi.selected.clear();mergeUi.anchor=null;refreshMergeUi();return true;}return false;},decorate,afterRender(){syncIndicator();refreshMergeUi();},inspect:{setStatusDetails,conflictView,selectMerge,applyMergeSide,mergeDocuments,sharedHash,preserveDevice,reconcilePlan,syncPresentation,oauthCallback,clearOAuthCallback,explainOAuthError,checksum,isConfigured,meaningful,checkFrozenCompatibility,get mode(){return mode},get version(){return cloudVersion},get user(){return user},get client(){return client},mergeClosures,checkRemoteUpdates}};
 C.render();
 create();
 })();
