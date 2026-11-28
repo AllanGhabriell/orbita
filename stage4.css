@@ -321,3 +321,7 @@
 .evo-analysis-items{display:grid;gap:5px}
 .evo-analysis-items p{font-size:12px;line-height:1.6;margin:0;overflow-wrap:anywhere}
 @media(max-width:480px){.evo-finish-hero{padding:16px}.evo-analysis-title{font-size:21px}.evo-analysis-header .evo-finish-rating{font-size:13px;gap:8px}.evo-analysis-header .evo-finish-rating strong{font-size:24px;flex:none}}
+
+.evo-analysis-items .evo-analysis-fact{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:5px 0;color:var(--text)}
+.evo-analysis-fact strong{font-size:12px;font-weight:650;min-width:0;overflow-wrap:anywhere}
+.evo-analysis-fact span{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;flex:none}
