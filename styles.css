@@ -563,3 +563,14 @@ body[data-theme="light"] .mobile-nav{
 .date-nav .date-button .date-label.is-today{color:#cbb17b}
 body[data-theme="light"] .date-nav .date-button .date-label.is-today{color:#866b35}
 .view[data-route="inicio"] .date-nav [data-action="prevDay"],.view[data-route="inicio"] .date-nav [data-action="nextDay"]{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+
+/* 5.40 — reserve the control's space, reveal only inside its own section. */
+.home-visibility-eye,.study-daily-panel .study-summary-chevron{transition:opacity .18s ease}
+.home-visibility-eye svg{transition:transform .18s ease;transform-origin:center}
+@media(hover:hover) and (pointer:fine){
+ body:not([data-visibility-controls="always"]) .view[data-route="inicio"] .home-visibility-board:not(:hover):not(:has(:focus-visible)) .home-visibility-eye{opacity:0;pointer-events:none}
+ body:not([data-visibility-controls="always"]) .view[data-route="inicio"] .home-visibility-board:not(:hover):not(:has(:focus-visible)) .home-visibility-eye svg{transform:scaleY(.12)}
+ body:not([data-visibility-controls="always"]) .view[data-route="inicio"] .study-daily-panel:not(:hover):not(:has(:focus-visible)) .study-summary-chevron{opacity:0}
+}
+@media(prefers-reduced-motion:reduce){.home-visibility-eye,.home-visibility-eye svg,.study-daily-panel .study-summary-chevron{transition:none!important}}
+body.motion-off .home-visibility-eye,body.motion-off .home-visibility-eye svg,body.motion-off .study-daily-panel .study-summary-chevron{transition:none!important}

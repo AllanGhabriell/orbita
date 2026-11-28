@@ -18,3 +18,5 @@ No mural, Ctrl/clique alterna seleção individual, Shift/clique seleciona inter
 O título Estudos de hoje é o próprio controle de recolher/exibir os indicadores, com chevron discreto e foco por teclado. O cronômetro ativo e a fila são independentes da visibilidade dos indicadores; Configurar permanece separado.
 
 No navegador de datas do Início, clique simples avança um dia; manter a seta pressionada percorre dias continuamente até soltar, cancelar ou atingir a primeira data disponível. Apenas o texto da data atual usa dourado suave, com contraste adequado nos dois temas; demais datas, fundo, borda e seta mantêm a aparência original.
+
+No Início, H retorna a hoje; I retorna de outra tela ao Início sem alterar a data consultada. As dicas aparecem no hover dos controles correspondentes. Olhos dos focos/tarefas e chevron dos estudos são revelados pelo hover de sua seção ou foco visível de teclado, sem deslocamento. Em toque ficam acessíveis sempre. Preferências permite exibi-los sempre; respeitar redução de movimento.

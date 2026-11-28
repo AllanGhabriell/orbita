@@ -33,3 +33,5 @@ A versão 5.37 adiciona reconhecimento de links, seleção por atalhos restrita 
 A versão 5.38 incorpora o controle de visibilidade dos indicadores ao título Estudos de hoje e usa um ponto independente de inserção do cronômetro para preservar sua exibição com indicadores recolhidos. Conserva a chave local de preferência e não modifica registros. O teste de navegador também passa a esperar o modo manual de apito introduzido na 5.37.
 
 A versão 5.39 acrescenta navegação contínua por pressão nas setas do Início e destaque textual da data corrente. O controle de pressão é independente dos elementos recriados na renderização, termina em soltura, cancelamento, mudança de rota, perda de foco ou limite inicial. A atualização da virada do dia também redesenha o destaque caso a data selecionada já coincida com o novo dia. Sem mudança de dados ou banco.
+
+A versão 5.40 acrescenta atalhos H/I com proteção de edição, modais e menus, dicas de hover e apresentação discreta dos controles de visibilidade. A preferência de exibição permanece em settings.visibilityControls (hover por padrão, always opcional), sem alteração dos filtros ou registros existentes. Sem migração SQL.

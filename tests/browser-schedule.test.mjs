@@ -54,7 +54,24 @@ try{
  await page.evaluate(()=>{const c=window.OrbitaCore;c.state.date=c.addDays(c.state.firstAccess,1);c.render();});
  await holdArrow("prev",-10);
  assert.equal(await dateValue(),await dateDelta(-10));
- await page.evaluate(()=>{const c=window.OrbitaCore;c.state.date=c.today();c.go("disponibilidade");});
+ await page.evaluate(()=>document.activeElement?.blur());
+ await page.keyboard.press("h");assert.equal(await dateValue(),current);
+ await page.evaluate(()=>{const c=window.OrbitaCore;c.state.availability.weekly[new Date().getDay()]={mode:"hours",hours:4};c.go("configuracoes");});
+ await page.keyboard.press("i");await page.waitForSelector('.view[data-route="inicio"] .home-visibility-board');
+ const focusEye='[data-s2="toggleDoneVisibility"][data-type="focus"]',taskEye='[data-s2="toggleDoneVisibility"][data-type="task"]';
+ const opacity=selector=>page.$eval(selector,el=>Number(getComputedStyle(el).opacity));
+ await page.mouse.move(1,1);await page.waitForFunction(sel=>Number(getComputedStyle(document.querySelector(sel)).opacity)===0,{},focusEye);
+ await page.hover('.home-visibility-board:has([data-type="focus"]) h2');
+ await page.waitForFunction(sel=>Number(getComputedStyle(document.querySelector(sel)).opacity)===1,{},focusEye);
+ assert.equal(await opacity(taskEye),0);
+ await page.mouse.move(1,1);await page.waitForFunction(sel=>Number(getComputedStyle(document.querySelector(sel)).opacity)===0,{},focusEye);
+ await page.evaluate(()=>window.OrbitaCore.go("configuracoes"));
+ await page.select("#setting-visibility-controls","always");
+ await page.evaluate(()=>window.OrbitaCore.go("inicio"));
+ await page.mouse.move(1,1);await page.waitForFunction(sel=>Number(getComputedStyle(document.querySelector(sel)).opacity)===1,{},focusEye);
+ assert.equal(await opacity(taskEye),1);
+ await page.evaluate(()=>{const c=window.OrbitaCore;c.state.settings.visibilityControls="hover";c.save();c.go("disponibilidade");});
+
  await page.waitForSelector('[data-s6="newBusy"]');
  await page.click('[data-s6="newBusy"]');
  await page.waitForSelector("#s6-busy-form");

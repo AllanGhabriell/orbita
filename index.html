@@ -7,16 +7,16 @@
   <meta name="description" content="Órbita — planejamento pessoal, estudos e evolução.">
   <title>Órbita · Meu planejamento</title>
   <link rel="icon" href="./assets/orbita.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=20261128-v5-39-date-navigation">
-  <link rel="stylesheet" href="./stage2.css?v=20261128-v5-39-date-navigation">
-  <link rel="stylesheet" href="./stage3.css?v=20261128-v5-39-date-navigation">
-  <link rel="stylesheet" href="./stage4.css?v=20261128-v5-39-date-navigation">
+  <link rel="stylesheet" href="./styles.css?v=20261128-v5-40-quiet-controls">
+  <link rel="stylesheet" href="./stage2.css?v=20261128-v5-40-quiet-controls">
+  <link rel="stylesheet" href="./stage3.css?v=20261128-v5-40-quiet-controls">
+  <link rel="stylesheet" href="./stage4.css?v=20261128-v5-40-quiet-controls">
   <link rel="stylesheet" href="./stage5.css">
   <link rel="stylesheet" href="./stage6.css">
-  <link rel="stylesheet" href="./stage7.css?v=20261128-v5-39-date-navigation">
-  <link rel="stylesheet" href="./stage8.css?v=20261128-v5-39-date-navigation">
+  <link rel="stylesheet" href="./stage7.css?v=20261128-v5-40-quiet-controls">
+  <link rel="stylesheet" href="./stage8.css?v=20261128-v5-40-quiet-controls">
   <link rel="manifest" href="./manifest.webmanifest">
-  <script src="./boot.js?v=20261128-v5-39-date-navigation" defer></script>
+  <script src="./boot.js?v=20261128-v5-40-quiet-controls" defer></script>
 </head>
 <body data-theme="dark">
   <div class="ambient" aria-hidden="true"><div class="ambient-blob blob-a"></div><div class="ambient-blob blob-b"></div><div id="cursor-glow"></div></div>
@@ -28,7 +28,7 @@
       </a>
       <div class="side-divider"></div>
       <nav class="side-nav" aria-label="Áreas principais">
-        <button type="button" class="nav-button active" data-nav="inicio"><span class="nav-icon">◈</span><span>Início</span></button>
+        <button type="button" class="nav-button active" data-nav="inicio" title="Início (I)" aria-keyshortcuts="I"><span class="nav-icon">◈</span><span>Início</span></button>
         <button type="button" class="nav-button" data-nav="planejamento"><span class="nav-icon">▦</span><span>Planejamento</span></button>
         <button type="button" class="nav-button" data-nav="organizar"><span class="nav-icon">◫</span><span>Organizar</span></button>
         <button type="button" class="nav-button" data-nav="perfil"><span class="nav-icon">◉</span><span>Perfil e evolução</span></button>
@@ -39,7 +39,7 @@
         <button type="button" class="nav-button" data-nav="disponibilidade"><span class="nav-icon">◷</span><span>Disponibilidade</span></button>
         <button type="button" class="nav-button" data-nav="configuracoes"><span class="nav-icon">⚙</span><span>Preferências</span></button>
       </nav>
-      <small class="sidebar-note" aria-label="Versão do Órbita">v5.39</small>
+      <small class="sidebar-note" aria-label="Versão do Órbita">v5.40</small>
     </aside>
 
     <div class="main-shell">
@@ -53,13 +53,13 @@
       </header>
       <main id="view" class="view" tabindex="-1" aria-live="polite"></main>
       <footer class="mobile-nav" aria-label="Navegação inferior">
-        <button type="button" data-nav="inicio" class="mobile-link active"><span>◈</span><small>Início</small></button>
+        <button type="button" data-nav="inicio" title="Início (I)" aria-keyshortcuts="I" class="mobile-link active"><span>◈</span><small>Início</small></button>
         <button type="button" data-nav="planejamento" class="mobile-link"><span>▦</span><small>Semana</small></button>
         <button type="button" data-nav="organizar" class="mobile-link"><span>◫</span><small>Organizar</small></button>
         <button type="button" data-nav="perfil" class="mobile-link"><span>◉</span><small>Perfil</small></button>
         <button type="button" data-nav="configuracoes" class="mobile-link"><span>⚙</span><small>Mais</small></button>
       </footer>
-      <small class="orbita-version-mobile" aria-label="Versão do Órbita">v5.39</small>
+      <small class="orbita-version-mobile" aria-label="Versão do Órbita">v5.40</small>
     </div>
   </div>
   <div id="modal-host"></div>

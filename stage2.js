@@ -127,7 +127,7 @@ function decorateHome(){
  for(const [type,title] of [["focus","Focos do dia"],["task","Tarefas secundárias"]]){
   const hidden=s.settings?.hideCompletedEntries?.[type]===true;
   const eye='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'+(hidden?'<path d="m3 3 18 18"/>':'')+'</svg>';
-  html+='<section class="card board"><div class="card-head"><h2>'+title+'</h2><div class="row"><button class="btn small ghost" data-s2="toggleDoneVisibility" data-type="'+type+'" aria-label="'+(hidden?'Mostrar':'Ocultar')+' itens concluídos" title="'+(hidden?'Mostrar':'Ocultar')+' itens concluídos" aria-pressed="'+hidden+'">'+eye+'</button><button class="btn small ghost" data-s2="newEntry" data-type="'+type+'">+ Adicionar</button></div></div>'+listFor(s.date,type)+'</section>';
+  html+='<section class="card board home-visibility-board"><div class="card-head"><h2>'+title+'</h2><div class="row"><button type="button" class="btn small ghost home-visibility-eye" data-s2="toggleDoneVisibility" data-type="'+type+'" aria-label="'+(hidden?'Mostrar':'Ocultar')+' itens concluídos" title="'+(hidden?'Mostrar':'Ocultar')+' itens concluídos" aria-pressed="'+hidden+'">'+eye+'</button><button class="btn small ghost" data-s2="newEntry" data-type="'+type+'">+ Adicionar</button></div></div>'+listFor(s.date,type)+'</section>';
  }
  html+='</div><section class="card board"><div class="card-head"><h2>Rotinas e hábitos</h2><button class="btn small ghost" data-s2="newEntry" data-type="habit">+ Adicionar</button></div>'+listFor(s.date,"habit")+'</section>';
 
