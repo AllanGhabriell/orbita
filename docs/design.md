@@ -8,3 +8,5 @@ Mural independente e ajustável; texto não sobrepõe observações nem imagens.
 
 ## Comunicação do Orientador
 Tom de acordo com personalidade. Diagnósticos específicos, objetivos e proporcionais; não atacar a pessoa. Não revelar fórmulas, pesos, limiares, tolerâncias, lógica de penalização ou seleção de frases, nem em explicações motivacionais. Citações autênticas com fonte, distintas da análise de dados. Configurações apresentam escolhas e ações, não explicações do motor.
+
+Na avaliação diária, o cabeçalho inteiro (título, estado, classificação, nota e barra) expande ou recolhe a análise, por clique ou teclado. Usar chevron discreto, citação sempre visível e diagnósticos agrupados por assunto; recomendações iguais devem aparecer uma única vez.
