@@ -5,14 +5,21 @@ import vm from "node:vm";
 
 const source=fs.readFileSync(new URL("../stage7.js",import.meta.url),"utf8");
 const baseTime=Date.parse("2026-11-04T12:00:00.000Z");
-function harness(){
+function harness(withAudio=false){
  let time=baseTime;
  const item={id:"math-1",date:"2026-11-04",plannedMin:90,status:"pending",actualMin:null,kind:"cycle",discipline:"Matemática",archived:false};
  const target={id:"physics-2",date:"2026-11-04",plannedMin:90,status:"pending",actualMin:null,kind:"supplement",discipline:"Física",archived:false};
  const items=[item,target];
  const state={settings:{motion:false},date:"2026-11-04",studies:{sessions:items,events:[]},evolution:{closed:{}}};
  let saved=0,notifications=[],lastModal="";
- const callbacks={};
+ const callbacks={},buffers=[],sources=[],intervals=[];
+ class MockAudioContext{
+  sampleRate=10000;destination={};
+  resume(){return Promise.resolve();}
+  createBuffer(_channels,length,rate){const samples=new Float32Array(length);const b={length,rate,samples,getChannelData:()=>samples};buffers.push(b);return b;}
+  createBufferSource(){const n={connect(){},disconnect(){},start(){},stop(){this.stopped=true;}};sources.push(n);return n;}
+  createGain(){return {gain:{value:0},connect(){},disconnect(){}};}
+ }
  class ClockDate extends Date{constructor(...args){super(...(args.length?args:[time]));}static now(){return time;}}
  const alarmHost={innerHTML:"",hidden:true};
  const fakeDocument={
@@ -42,15 +49,17 @@ function harness(){
    isSecureContext:true,
   },
   document:fakeDocument,
-  setInterval(){},
+  setInterval(fn,delay){intervals.push({fn,delay});return intervals.length;},
+  clearInterval(){},
   setTimeout(){return 1;},
   clearTimeout(){},
   Notification:{permission:"default"},
  };
+ if(withAudio)ctx.window.AudioContext=MockAudioContext;
  vm.runInNewContext(source,ctx,{filename:"stage7.js"});
  const stage=ctx.window.OrbitaStage7.inspect;
  stage.model.settings.autoPauseMinutes=0; // Histórico legado: testes anteriores não simulam ações a cada bloco.
- return {state,item,target,stage,decorate:ctx.window.OrbitaStage7.decorate,callbacks,notifications,alarmHost,setTime:ms=>time=baseTime+ms, get saved(){return saved},get modal(){return lastModal}};
+ return {state,item,target,stage,buffers,sources,intervals,decorate:ctx.window.OrbitaStage7.decorate,callbacks,notifications,alarmHost,setTime:ms=>time=baseTime+ms, get saved(){return saved},get modal(){return lastModal}};
 }
 test("correção principal usa totais da sessão mesmo com pausa atual de dois segundos",()=>{
  const h=harness();
@@ -345,6 +354,23 @@ test("lembrete durante pausa é opcional e não modifica os minutos estudados",(
  assert.equal(h.state.timing.active.phase,"running");
  assert.match(source,/s7-setting-pauseReminderMode/);
  assert.match(source,/continuous.*interval/s);
+});
+test("botão manual produz um apito de cinco em cinco segundos sem mudar os outros modos",()=>{
+ const h=harness(true);
+ h.stage.start("math-1");h.setTime(10*60000);h.stage.pause("rest");
+ h.stage.togglePauseSound();
+ assert.equal(h.stage.model.settings.pauseReminderMode,"manual");
+ const buffer=h.buffers.at(-1);
+ assert.equal(buffer.length/buffer.rate,5);
+ assert.ok(buffer.samples.slice(0,1600).some(x=>x!==0),"primeiro apito audível");
+ assert.ok(buffer.samples.slice(1600).every(x=>x===0),"silêncio entre os apitos");
+ const source=h.sources.at(-1);assert.equal(source.loop,true);
+ h.stage.togglePauseSound();assert.equal(source.stopped,true);assert.equal(h.stage.model.settings.pauseReminderMode,"off");
+ h.stage.model.settings.pauseReminderMode="continuous";h.stage.startPauseReminder();
+ assert.equal(h.buffers.at(-1).length/h.buffers.at(-1).rate,1.5,"modo contínuo anterior preservado");
+ h.stage.model.settings.pauseReminderMode="interval";h.stage.startPauseReminder();
+ assert.equal(h.intervals.at(-1).delay,20000,"modo configurado de 20 segundos preservado");
+ h.stage.resume();assert.equal(h.item.status,"progress");assert.equal(h.state.timing.records["math-1"].studyMs,600000);
 });
 test("interface possui indicadores e alertas configuráveis",()=>{
  const h=harness();
