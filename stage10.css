@@ -1,0 +1,24 @@
+#view[data-route="planejamento"] .week-grid .day-tile{position:relative;min-height:74px;padding:8px 5px;gap:3px}
+#view[data-route="planejamento"] .week-grid .day-number{font-size:1.25rem}
+#view[data-route="planejamento"] .agenda-note-dot{position:absolute;bottom:0;right:5px;font-size:12px;opacity:.75}
+.agenda-journal,.agenda-load,.agenda-history,.agenda-compare{padding:14px}
+.agenda-journal .card-head,.agenda-load .card-head{margin-bottom:8px}
+.agenda-journal h2,.agenda-load h2,.agenda-compare h2{font-size:1rem;margin:0}
+.agenda-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.88rem;margin:8px 0 0}
+.agenda-inline{display:flex;gap:24px;flex-wrap:wrap;margin-top:8px}
+.agenda-inline strong{margin-left:7px;font-variant-numeric:tabular-nums}
+.agenda-load-grid{display:grid;gap:6px}
+.agenda-load-row{display:grid;grid-template-columns:42px minmax(0,1fr) minmax(90px,auto);align-items:center;gap:9px;font-size:.78rem;font-variant-numeric:tabular-nums}
+.agenda-track{display:flex;position:relative;height:8px;border-radius:4px;background:rgba(127,127,127,.15)}
+.agenda-track i,.agenda-track b{display:block;height:100%;background:#8e86d6}
+.agenda-track b{background:#b48d5f}
+.agenda-track em{position:absolute;height:12px;top:-2px;width:1px;background:currentColor;opacity:.8}
+.agenda-history summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none}
+.agenda-history summary::after{content:"›";opacity:.6}
+.agenda-history[open]>summary::after,.agenda-record[open]>summary::after{content:"⌄"}
+.agenda-history-list{margin-top:8px;display:grid;gap:6px}
+.agenda-record{padding:6px 0;border-top:1px solid rgba(127,127,127,.17)}
+.agenda-record summary span{flex:1;overflow-wrap:anywhere}
+.agenda-history-date{display:flex;justify-content:space-between;font-size:.8rem;margin-top:4px}
+#view[data-area="planejamento"] .study-plan-day{scroll-margin-top:12px}
+@media(max-width:520px){.agenda-journal,.agenda-load,.agenda-history,.agenda-compare{padding:10px}.agenda-load-row{grid-template-columns:34px minmax(0,1fr) minmax(85px,auto);gap:5px}.agenda-load .card-head{flex-wrap:wrap}.agenda-load .card-head small{font-size:.7rem}}

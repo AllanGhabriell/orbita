@@ -23,3 +23,9 @@
 - A data termina automaticamente na virada do calendário local, sem exigir confirmação antecipada. Dias anteriores com compromissos aguardam revisão; confirmação explícita e cronológica torna os dados definitivos e somente leitura. Cronômetro ativo impede confirmação da data correspondente; nenhum tempo é truncado automaticamente.
 - Revisão provisória não equivale a conclusão definitiva. Novas confirmações preservam a avaliação original junto ao snapshot; registros antigos sem avaliação armazenada exibem análise retrospectiva identificada, sem reescrever o histórico. A confirmação individual e em lote mantém os registros ausentes como ausentes. Relatórios usam dados reais e distinguem registros faltantes. Relatório para o Conselho factual, sem alterar registros.
 - Consulte orientador.md para filosofia analítica. Fórmulas, tolerâncias e pesos permanecem na implementação e testes, sem reprodução na interface ou documentação de apresentação.
+
+
+## Agenda e registro pessoal
+- Não concluir/desconcluir atividades na Agenda. O Início permanece o local de execução, preservando os fluxos existentes de revisão definitiva.
+- Notas e avaliação pessoal são opcionais, por data, em planner.dayJournal, independentes dos snapshots definitivos e do motor do Orientador. A nota pessoal não é entrada de cálculo, diagnóstico ou feedback. Ausência não significa zero; nota zero é válida. Não avaliar datas futuras. Anotações podem ser editadas sem alterar fatos do fechamento. Consulta no Início apenas para datas anteriores, sem controles de edição.
+- Histórico não inventa datas de criação nem converte ausência de registro em falha. A carga usa o cálculo existente, evitando duplicação de focos vinculados a estudos.

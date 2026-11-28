@@ -57,3 +57,6 @@ A versão 5.49 estende a ancoragem para os quatro cantos e reorganiza as configu
 A versão 5.50 permite recolher a prévia do mural, mantendo o estado apenas em memória e removendo sua posição fixa durante a rolagem. Nenhuma alteração nas preferências armazenadas, dados ou sincronização.
 
 A versão 5.51 inicia a reorganização das telas externas ao Início: planejamento de estudos passa a ser seção direta de Planejamento, catálogo de ciclos e matérias fica em Organizar, modalidades têm seção própria, estatísticas gerais/de estudo/cronômetro e Orientador ficam em Perfil e evolução; preferências de Orientador, cronômetro e dados ficam em Preferências. As duas visualizações de calendário ainda têm controles próprios; a fusão do calendário e o acabamento visual são etapas seguintes. Sem mudança no motor de avaliação, dados ou sincronização.
+
+
+A 5.52 inicia uma Agenda compacta: setas de teclado alternam seções, Estudos abre em hoje, calendário mostra resumo curto, Agenda não oferece conclusão de atividades; carga semanal, notas, autoavaliação e histórico semanal de rotinas/secundárias. Comparação histórica no Início é a única exceção autorizada à proteção visual. Testes de lógica e sintaxe não substituem Chromium nem sincronização real; validar antes de integrar à main.

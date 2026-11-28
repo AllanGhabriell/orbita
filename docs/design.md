@@ -40,3 +40,6 @@ Na 5.49, o cabeçalho do mural ocupa um dos quatro cantos mais próximos do íco
 Na 5.50, a prévia de aparência tem cabeçalho clicável para mostrar/ocultar, sem sobreposição fixa sobre as configurações. A escolha de visibilidade permanece durante a sessão de uso; a prévia recolhida continua acompanhando as preferências. A visibilidade não altera o mural real.
 
 Na 5.51, a tela Início e seus atalhos ficam protegidos de alterações nesta etapa, assim como a quantidade e disposição dos seis acessos principais. Seções diretas dentro de Planejamento, Organizar, Perfil e evolução e Preferências mantêm o menu lateral na área correspondente; rotas legadas permanecem para compatibilidade. Preferir divulgação progressiva: um local principal por funcionalidade e atalhos sem páginas intermediárias. O gráfico temporal de estudo usa horas informadas e não liga lacunas sem registro. Modo claro e revisão mobile ficam para etapa posterior.
+
+
+Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalhes em até um clique quando possível. Agenda é organização e consulta; avaliação pessoal e notas por data ficam no Planejamento. No Início, somente em datas anteriores avaliadas, acrescentar comparação discreta no fim. O restante do Início permanece protegido.

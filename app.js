@@ -83,6 +83,7 @@ if(window.OrbitaStage6&&typeof window.OrbitaStage6.decorate==="function")content
  if(window.OrbitaStage7&&typeof window.OrbitaStage7.decorate==="function")content=window.OrbitaStage7.decorate(route,content);
  if(window.OrbitaStage8&&typeof window.OrbitaStage8.decorate==="function")content=window.OrbitaStage8.decorate(route,content);
 if(window.OrbitaCouncilExport?.decorate)content=window.OrbitaCouncilExport.decorate(route,content);
+ if(window.OrbitaAgenda?.decorate)content=window.OrbitaAgenda.decorate(route,content);
 $("view").dataset.route=route;$("view").dataset.area=area;$("view").innerHTML=page((route==="inicio"?"":sectionNavigation(area))+content);if(route==="inicio")for(const control of document.querySelectorAll('#view [data-action="goToday"]')){control.title="Hoje (H)";control.setAttribute("aria-keyshortcuts","H");}window.OrbitaStage8?.afterRender?.(route);window.OrbitaStage4?.afterRender?.(route);window.OrbitaStage5?.afterRender?.(route);}
 function dateNavigator(){const current=state.date===today();return '<div class="date-nav"><button type="button" class="btn square" data-action="prevDay" '+(addDays(state.date,-1)<state.firstAccess?"disabled":"")+' aria-label="Dia anterior" title="Dia anterior (←)" aria-keyshortcuts="ArrowLeft">‹</button><button type="button" class="btn date-button" data-action="jumpDate" title="Escolher data · H: hoje"'+(current?' aria-current="date"':'')+'><span class="'+(current?'date-label is-today':'date-label')+'">'+esc(shortDate(state.date))+'</span> ▾</button><button type="button" class="btn square" data-action="nextDay" aria-label="Próximo dia" title="Próximo dia (→)" aria-keyshortcuts="ArrowRight">›</button></div>';}
 /* Keep capture on the stable view, never on a button removed by render(). */
@@ -332,6 +333,7 @@ document.addEventListener("keydown",(e)=>{
  }
  if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey){stopKeyDatePress();return;}
  const key=String(e.key).toLowerCase(),arrow=["ArrowLeft","ArrowRight"].includes(e.key);
+ if(activeArea()==="planejamento"&&arrow&&!e.repeat&&!shortcutBlocked(e.target)){const selector=e.key==="ArrowLeft"?'[data-section-route="planejamento"]':'[data-s3="openPlanner"]';const tab=$("view").querySelector(".orb-area-tabs "+selector);if(tab&&!tab.classList.contains("is-active")){e.preventDefault();tab.click();}return;}
  if(route==="inicio"&&key==="l"&&!e.repeat&&!shortcutBlocked(e.target,true)&&window.OrbitaStage8?.togglePanel){e.preventDefault();stopDatePress();stopKeyDatePress();window.OrbitaStage8.togglePanel();return;}
  if(!(route==="inicio"&&(key==="h"||arrow))&&!(route!=="inicio"&&key==="i"))return;
  if(shortcutBlocked(e.target))return;

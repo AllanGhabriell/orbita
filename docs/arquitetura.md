@@ -32,3 +32,6 @@ A 5.44 guarda uma base confirmada por conta e um par de recuperação local/nuve
 A 5.45 reconcilia datas de visualização e metadados de notificações/revisões do Orientador por recência, preservando compromissos explícitos. A apresentação usa campos traduzidos e referências por nome, não serialização dos objetos. A seleção permanece local à revisão até o envio validado.
 
 Na 5.51, app.js identifica a área de navegação de rotas internas por OrbitaStage3.area/section e OrbitaStage4.section; as rotas técnicas estudos, evolucao e fechamento continuam válidas para preservar ações existentes. O seletor de seções não modifica o documento. Preferências seleciona painel por estado de interface; a data e os registros não são alterados por essa seleção. A tela Início não recebe a navegação de seções.
+
+
+A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJournal (chave por data). O registro pessoal é independente de evolution.closed. O merge de stage5 trata a data como unidade de conflito; o banco permanece inalterado.

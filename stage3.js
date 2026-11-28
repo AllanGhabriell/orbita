@@ -688,7 +688,7 @@ function plannerPreview(date){
  const entries=planDayEntries(date),load=loadFor(date);
  return '<section class="card study-plan-preview"><div class="card-head"><h2>Prévia do Início · '+E(fmt(date,false))+'</h2>'+tag(entries.length+" sessões")+'</div>'+
  (entries.length?'<div class="study-plan-preview-items">'+entries.map(x=>'<div class="study-plan-preview-item"><strong>Sessão '+sessionOrdinal(x)+'</strong><span class="study-plan-preview-subject">'+E(plannerLabel(x))+'</span><span>'+E(cycle(x.cycleId)?.title||x.area||"Estudo independente")+' · '+E(minuteLabel(x.plannedMin))+(x.rotationSlot?" · previsão sujeita ao progresso":"")+'</span></div>').join("")+'</div>':'<p class="note">Esse dia ainda não tem estudos programados.</p>')+
- '<p class="note">Carga prevista: '+E(minuteLabel(load.studyPlanned))+'. As matérias de sessões que seguem o ciclo são projeções condicionadas à conclusão das anteriores; o Início atualiza o conteúdo real ao estudar. Aqui não há ações de conclusão.</p></section>';
+ '<p class="note">Carga: '+E(minuteLabel(load.studyPlanned))+'</p></section>';
 }
 function plannerView(){
  const start=planWeekStart(plannerWeek),dates=planWeekDates(plannerWeek);
@@ -710,14 +710,14 @@ function plannerView(){
   (finished||past?'<small>'+(finished?'Dia finalizado: histórico preservado.':'Dia passado: somente consulta e cópia.')+'</small>':'<div class="study-plan-day-footer"><button class="btn small primary" data-s3="planAdd" data-date="'+A(date)+'">+ Estudo</button><button class="btn small ghost" data-s3="planCopyDay" data-date="'+A(date)+'">Copiar dia</button></div>')+'</div>';
  }).join("");
  const hasSelection=plannerSelection.size;
- return '<div class="hero-row"><div><div class="overline">EDIÇÃO DA SUA ROTINA</div><h1>Planejamento de estudos</h1><p class="kicker">Escolha ciclos e matérias já cadastrados. Configure o que aparecerá no Início; conclua os estudos somente lá.</p></div><div class="row"><button class="btn primary" data-s3="planAdd" data-date="'+A(s.date)+'">+ Estudo</button><button class="btn ghost" data-s3="openLibrary">Biblioteca</button><button class="btn ghost" data-s3="backStudies">Ciclos</button></div></div>'+
- '<section class="card study-plan-toolbar"><div><h2>Semana de '+E(spanDate(start))+' a '+E(spanDate(dates[6]))+'</h2><p class="note">'+count+' sessão(ões) · '+E(minuteLabel(minutes))+' de estudos previstos</p></div>'+plannerNavigation()+
+ return '<div class="hero-row"><div><h1>Estudos</h1></div><div class="row"><button class="btn primary" data-s3="planAdd" data-date="'+A(s.date)+'">+ Estudo</button><button class="btn ghost" data-s3="openLibrary">Biblioteca</button><button class="btn ghost" data-s3="backStudies">Ciclos</button></div></div>'+
+ '<section class="card study-plan-toolbar"><div><h2>Semana de '+E(spanDate(start))+' → '+E(spanDate(dates[6]))+'</h2><p class="note">'+count+' sessão(ões) · '+E(minuteLabel(minutes))+' de estudos previstos</p></div>'+plannerNavigation()+
  '<div class="study-plan-tools"><button class="btn small primary" data-s3="planCopyWeek">Copiar semana</button><button class="btn small ghost" data-s3="planBatch">Distribuir sessões</button><details class="study-plan-toolbar-more"><summary>Modelos de semana</summary><div class="study-plan-toolbar-more-content"><button class="btn small ghost" data-s3="planSaveTemplate">Salvar modelo</button><button class="btn small ghost" data-s3="planUseTemplate">Aplicar modelo</button></div></details>'+
  (hasSelection?'<button class="btn small primary" data-s3="planBulk">Editar '+hasSelection+' selecionada(s)</button><button class="btn small danger" data-s3="planRemoveSelected">Excluir selecionadas</button><button class="btn small ghost" data-s3="planUnselect">Cancelar seleção</button>':"")+
  (plannerUndo?'<button class="btn small ghost" data-s3="planUndo">↶ Desfazer última edição</button>':"")+'</div></section>'+
  '<div class="study-plan-week">'+weekdayCards+'</div>'+
  plannerPreview(plannerSelectedDate)+
- '<p class="note">Cada cartão corresponde a uma sessão. Hoje aparece dourado e dias anteriores ficam cinza. Arraste uma sessão antiga para copiar; para sessões atuais e futuras, escolha Copiar ou Mover ao soltar. No celular, use as ações da sessão. Matérias futuras que seguem o ciclo são previsões, não compromissos fixos: podem mudar conforme as conclusões reais.</p>';
+ "";
 }
 const expandedCatalog=new Set();
 document.addEventListener("toggle",e=>{const id=e.target?.dataset?.orbCycle;if(id){if(e.target.open)expandedCatalog.add(id);else expandedCatalog.delete(id);}},true);
@@ -750,7 +750,7 @@ function decorate(route,base){
   return base+homePanel()+loadPanel(s.date);
  }
  if(route==="organizar")return base;
- if(route==="planejamento")return base+'<section class="card"><div class="card-head"><h2>Sessões planejadas · '+E(spanDate(s.date))+'</h2><button class="btn small" data-s3="openPlanner">Organizar estudos</button></div>'+tinySessions(s.date)+'</section>'+loadPanel(s.date);
+ if(route==="planejamento")return base+'<section class="card"><div class="card-head"><h2>Sessões planejadas · '+E(spanDate(s.date))+'</h2><button class="btn small" data-s3="openPlanner">Organizar estudos</button></div>'+tinySessions(s.date)+'</section>';
  if(route==="estudos"){
   if(screen==="cycle"&&detailCycle)return cycleDetail(cycle(detailCycle));
   if(screen==="planner")return plannerView();
@@ -999,7 +999,7 @@ let studySummaryHidden=false; try{studySummaryHidden=localStorage.getItem("orbit
 const actions={
  toggleStudySummary(el){studySummaryHidden=!studySummaryHidden;try{localStorage.setItem("orbita.studySummaryHidden",studySummaryHidden?"1":"0")}catch{} C.render();if(el)document.querySelector?.('[data-s3="toggleStudySummary"]')?.focus?.({preventScroll:true})},
  loadInfo(){C.openModal("Analisador de carga",'<p class="note">As horas vêm das sessões cadastradas. Atividades vinculadas a um foco são contadas uma única vez.</p>');},
- openPlanner(){screen="planner";plannerWeek=s.date;plannerSelectedDate=s.date;plannerSelection.clear();C.go("estudos");},
+ openPlanner(){screen="planner";plannerWeek=day();plannerSelectedDate=day();plannerSelection.clear();C.go("estudos");if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>{if(document.getElementById("view")?.dataset.area==="planejamento"&&screen==="planner")document.querySelector('.study-plan-day[data-plan-date="'+day()+'"]')?.scrollIntoView({block:"start",behavior:"instant"});});},
  openLibrary(){screen="library";C.go("estudos");},
  planPreviewDay(el){plannerSelectedDate=el.dataset.date;render();},
  planPrevWeek(){plannerWeek=add(planWeekStart(plannerWeek),-7);plannerSelectedDate=planWeekStart(plannerWeek);render();},

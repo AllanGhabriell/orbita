@@ -107,7 +107,7 @@ function itemRow(o,date,compact=false){
  const priority=o.type==="task"?(["high","medium","low"].includes(o.priority)?o.priority:"medium"):null;
  const priorityText={high:"Alta",medium:"Média",low:"Baixa"};
  const priorityBadge=priority?'<span class="task-priority task-priority-'+priority+'" title="Prioridade '+priorityText[priority]+'" aria-label="Prioridade '+priorityText[priority]+'"><span class="task-priority-dot" aria-hidden="true"></span>'+priorityText[priority]+'</span>':"";
- const controls=(locked(date)?"":'<button class="btn small ghost s2-quick-status" data-s2="status" data-id="'+a(o.id)+'" data-date="'+date+'" data-value="'+(st==="done"?"pending":"done")+'" title="'+(st==="done"?"Desmarcar":"Concluir")+'">'+(st==="done"?"↶":"✓")+'</button><button class="btn small ghost" data-s2="status" data-id="'+a(o.id)+'" data-date="'+date+'" data-value="progress" title="Em andamento">◷</button>');
+ const controls=(compact||locked(date)?"":'<button class="btn small ghost s2-quick-status" data-s2="status" data-id="'+a(o.id)+'" data-date="'+date+'" data-value="'+(st==="done"?"pending":"done")+'" title="'+(st==="done"?"Desmarcar":"Concluir")+'">'+(st==="done"?"↶":"✓")+'</button><button class="btn small ghost" data-s2="status" data-id="'+a(o.id)+'" data-date="'+date+'" data-value="progress" title="Em andamento">◷</button>');
  return '<div class="task-row '+(st==="done"?"task-done":"")+'" style="--task-color:'+a(color)+'"><div class="task-mark" data-status="'+a(st)+'" title="'+a(statusText(st))+'" aria-label="'+a(statusText(st))+'">'+(st==="done"?"✓":st==="progress"?"◷":st==="notdone"?"×":st==="moved"?"↷":"·")+'</div><div class="task-main"><div class="task-title">'+e(entryTitle(o))+' '+goalIcon+(o.reminderDescription?'<span class="s2-goal-icon" title="'+a(o.reminderDescription)+'" aria-label="Observação: '+a(o.reminderDescription)+'">ⓘ</span>':"")+taskAge+'</div><div class="task-meta">'+priorityBadge+blockLabel(o.blockId)+(desc?'<span>'+e(desc)+'</span>':"")+'<span class="orb-task-status">'+e(statusText(st))+'</span></div></div><div class="task-actions">'+controls+(window.OrbitaStage8?.indicatorFor?.({kind:"entry",id:o.id,date,status:st})||"")+'<button class="btn small ghost" data-s2="editEntry" data-id="'+a(o.id)+'" data-date="'+a(o.occurrenceDate||date)+'" title="Editar">✎</button><button class="btn small ghost" data-s2="moreEntry" data-id="'+a(o.id)+'" data-date="'+a(o.occurrenceDate||date)+'" title="Mais ações">⋯</button></div></div>';
 }
 function emptyList(message){return '<p class="note empty-inline">'+e(message)+'</p>';}
@@ -150,7 +150,7 @@ function monthCalendar(){
 }
 function decoratePlan(){
  const start=startWeek(s.date),end=D(start,6),av=C.resolveAvailability(s.date);
- let out='<section class="hero-row"><div><div class="overline">SEU CALENDÁRIO</div><h1>'+e(calendarView==="month"?monthName(monthAnchor):C.dateLabel(start,false)+" — "+C.dateLabel(end,false))+'</h1></div><div class="row"><button class="btn small" data-s2="switchCalendar" data-mode="week" aria-pressed="'+(calendarView==="week")+'">Semana</button><button class="btn small" data-s2="switchCalendar" data-mode="month" aria-pressed="'+(calendarView==="month")+'">Mês</button><button class="btn small ghost" data-s2="copyPlan">Copiar ▾</button></div></section>';
+ let out='<section class="hero-row"><div><div class="overline">SEU CALENDÁRIO</div><h1>'+e(calendarView==="month"?monthName(monthAnchor):C.dateLabel(start,false)+" → "+C.dateLabel(end,false))+'</h1></div><div class="row"><button class="btn small" data-s2="switchCalendar" data-mode="week" aria-pressed="'+(calendarView==="week")+'">Semana</button><button class="btn small" data-s2="switchCalendar" data-mode="month" aria-pressed="'+(calendarView==="month")+'">Mês</button><button class="btn small ghost" data-s2="copyPlan">Copiar ▾</button></div></section>';
  out+='<div class="row-between"><div class="row"><button class="btn square" data-s2="prevPeriod">‹</button><button class="btn small ghost" data-s2="now">Hoje</button><button class="btn square" data-s2="nextPeriod">›</button></div><button class="btn small" data-s2="pause" data-date="'+s.date+'">Descanso / pausa</button></div>';
  if(calendarView==="week"){
   out+='<div class="week-grid">';
@@ -159,14 +159,14 @@ function decoratePlan(){
    const fullStatus=[restInfo(d)?"☾ Descanso":count?count+" atividade(s)":availabilityStatus(d),studyCount?studyCount+" sessão(ões) de estudo":""].filter(Boolean).join(" · ");
    const available=C.resolveAvailability(d),freeMin=available?C.availabilityMinutes(available):null;
    const compactStatus=studyCount?(count?count+" at. · "+studyCount+" ses.":studyCount+" ses."):(restInfo(d)?"☾":count?count+" ativ.":freeMin===null?"—":freeMin===0?"0h":freeMin%60===0?(freeMin/60)+"h":"✓");
-   out+='<button class="day-tile '+(s.date===d?"selected ":"")+(d===day()?"today ":"")+'" data-s2="chooseDate" data-date="'+d+'" aria-label="'+a(fmt(d,true)+" — "+fullStatus)+'" '+(d<firstUse()?"disabled":"")+'><span class="dow">'+SHORT[C.parse(d).getDay()]+'</span><span class="day-number">'+C.parse(d).getDate()+'</span><span class="day-meta">'+e(fullStatus)+'</span><span class="day-meta-compact" aria-hidden="true">'+e(compactStatus)+'</span></button>';
+   out+='<button class="day-tile '+(s.date===d?"selected ":"")+(d===day()?"today ":"")+'" data-s2="chooseDate" data-date="'+d+'" aria-label="'+a(fmt(d,true)+" — "+fullStatus)+'" '+(d<firstUse()?"disabled":"")+'><span class="dow">'+SHORT[C.parse(d).getDay()]+'</span><span class="day-number">'+C.parse(d).getDate()+'</span><span class="day-meta" title="'+a(fullStatus)+'">'+e(compactStatus)+'</span><span class="day-meta-compact" aria-hidden="true">'+e(compactStatus)+'</span>'+(s.planner?.dayJournal?.[d]?.note||s.planner?.dayJournal?.[d]?.score!=null?'<span class="agenda-note-dot" title="Registro do dia">⌄</span>':"")+'</button>';
   }
   out+='</div>';
  } else out+=monthCalendar();
  const all=allOn(s.date);
  if(overlapsFor(s.date).length)out+='<div class="action-strip warning-strip"><span class="icon">◷</span><p>'+overlapsFor(s.date).length+' conflito(s) de horários previstos. Nenhuma atividade foi bloqueada.</p></div>';
  out+='<section class="card board"><div class="card-head"><div><h2>'+e(fmt(s.date,true))+'</h2><small>'+e(availabilityStatus(s.date))+' · '+C.hoursLabel(hoursFor(s.date)/60)+' em outras atividades'+(studyCountOn(s.date)?' · '+studyCountOn(s.date)+' sessão(ões) de estudo':'')+'</small></div><div class="row"><button class="btn small" data-s2="newEntry" data-type="focus">+ Foco</button><button class="btn small" data-s2="newEntry" data-type="task">+ Tarefa</button><button class="btn small" data-s2="newEntry" data-type="habit">+ Rotina</button></div></div>';
- out+=all.length?'<div class="task-list">'+[...kindOn(s.date,"focus"),...kindOn(s.date,"habit"),...kindOn(s.date,"task")].map(x=>itemRow(x,s.date)).join("")+'</div>':emptyList("Nenhuma atividade planejada para esta data.");
+ out+=all.length?'<div class="task-list">'+[...kindOn(s.date,"focus"),...kindOn(s.date,"habit"),...kindOn(s.date,"task")].map(x=>itemRow(x,s.date,true)).join("")+'</div>':emptyList("Nenhuma atividade planejada para esta data.");
  out+='</section>';
  return out;
 }
@@ -277,7 +277,7 @@ function updateEntry(data,original,editDate,scope){
  Object.assign(original,data);
 }
 function blockModal(id){const b=block(id)||{};C.openModal(id?"Editar bloco":"Novo bloco",'<form id="s2-block" class="section-stack"><input type="hidden" name="id" value="'+a(id||"")+'">'+formField("Nome do bloco","title",b.title||"","text",'required maxlength="80"')+'<div class="field"><label>Cor</label><input type="color" name="color" value="'+a(b.color||COLORS[0])+'" style="width:80px;height:43px"></div><div class="modal-footer"><button type="button" data-action="closeModal" class="btn ghost">Cancelar</button><button class="btn primary">Salvar</button></div></form>',"");}
-function statusModal(id,date){if(locked(date))return notify("Dia finalizado: registro em modo de consulta.");const x=find(id),r=p.records[uidKey(id,date)]||{};
+function statusModal(id,date){if(planningRoute())return;if(locked(date))return notify("Dia finalizado: registro em modo de consulta.");const x=find(id),r=p.records[uidKey(id,date)]||{};
  if(!x)return;
  C.openModal("Registrar execução",'<form id="s2-record" class="section-stack"><input type="hidden" name="id" value="'+a(id)+'"><input type="hidden" name="date" value="'+a(date)+'"><div class="field"><label>Situação</label><select name="status">'+[["pending","Pendente"],["progress","Em andamento"],["done","Concluída"],["notdone","Não realizada"]].map(([key,label])=>'<option value="'+key+'" '+(r.status===key?"selected":"")+'>'+label+'</option>').join("")+'</select></div>'+formField("Duração real (minutos, opcional)","actualMin",r.actualMin||"","number",'min="1" max="1440"')+(x.type==="habit"?formField("Horário real (opcional)","actualTime",r.actualTime||"","time"):"")+'<p class="note">A duração real não será preenchida automaticamente com a previsão.</p><div class="modal-footer"><button type="button" data-action="closeModal" class="btn ghost">Cancelar</button><button type="submit" class="btn primary">Salvar registro</button></div></form>',"");}
 function conversionSource(id,date){
@@ -318,7 +318,7 @@ function moreModal(id,date){
  const item=(act,icon,label,hint="",tone="")=>'<button type="button" class="orb-manage-item '+tone+'" data-s2="'+act+'" data-id="'+a(id)+'" data-date="'+a(date)+'"><span class="orb-manage-icon" aria-hidden="true">'+manageGlyph(icon)+'</span><span><strong>'+e(label)+'</strong>'+(hint?'<small>'+e(hint)+'</small>':"")+'</span><span aria-hidden="true">›</span></button>';
  const group=(label,items)=>items?'<section class="orb-manage-group"><h3>'+e(label)+'</h3>'+items+'</section>':"";
  C.openModal("Gerenciar atividade",'<div class="section-stack orb-manage"><div class="orb-manage-context"><strong>'+e(o.title)+'</strong><small>'+e(({focus:"Foco do dia",task:"Tarefa secundária",habit:"Rotina"})[x.type]||"Atividade")+' · '+e(fmt(date,false))+'</small></div>'+
- group("Gerenciamento",item("recordDetail","clock","Registro de execução")+item("editEntry","edit","Editar")+(!closed&&["focus","task"].includes(x.type)?item("linkGoal","target","Vincular objetivo"):""))+
+ group("Gerenciamento",(planningRoute()?"":item("recordDetail","clock","Registro de execução"))+item("editEntry","edit","Editar")+(!closed&&["focus","task"].includes(x.type)?item("linkGoal","target","Vincular objetivo"):""))+
  group("Organização",(!closed&&["focus","task"].includes(x.type)?item("convertEntry","swap",x.type==="focus"?"Transformar em tarefa secundária":"Transformar em foco do dia"):"")+(x.type==="focus"?item("moveFocus","arrow","Remanejar foco"):"")+item("duplicateEntry","copy","Copiar")+item("archiveEntry","archive",x.archivedAt?"Reativar":"Arquivar"))+
  group("Ações de risco",item("deleteEntry","trash","Excluir atividade","","orb-risk"))+'</div>',"");
 }
@@ -408,7 +408,9 @@ function deleteEntry(id,date,scope){
  Object.keys(p.records).filter(k=>k.startsWith(id+"@")).forEach(k=>delete p.records[k]);
  Object.keys(p.overrides).filter(k=>k.startsWith(id+"@")).forEach(k=>delete p.overrides[k]);
 }
+function planningRoute(){return $("view")?.dataset?.area==="planejamento";}
 function quickRecord(id,date,status){
+ if(planningRoute())return;
  if(!canChange(date))return;
  const x=find(id);if(!x)return;
  const rec=p.records[uidKey(id,date)]||{};
@@ -426,6 +428,7 @@ function closeStatusMenu(){
  statusReturnFocus=null;
 }
 function quickStatusMenu(id,date,x=0,y=0,trigger=null){
+ if(planningRoute())return;
  if(locked(date))return notify("Dia finalizado: não é possível alterar.");
  const entry=find(id);if(!entry)return;
  closeStatusMenu();
@@ -503,6 +506,7 @@ function submission(id,data){
   save();C.closeModal();render();notify("Bloco salvo.");return;
  }
  if(id==="s2-record"){
+  if(planningRoute())return;
   const item=String(data.get("id")),date=String(data.get("date"));if(!canChange(date))return;
   const status=String(data.get("status")),min=String(data.get("actualMin")||""),actualMin=min?Number(min):null;
   if(actualMin!==null&&(!Number.isInteger(actualMin)||actualMin<1||actualMin>1440))throw Error("Duração real inválida.");
