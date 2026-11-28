@@ -10,11 +10,13 @@
 - Ciclos independentes podem ter objetivo, matérias e repetições. Vagas rotativas seguem a previsão, resolvida na execução. Reforços e registros parciais não adiantam etapas indevidamente.
 - Fila diária única; cartões pendentes arrastáveis com mouse, sem botões adicionais. Ao iniciar fora de ordem, a sessão ocupa a primeira posição pendente. Sessões executadas não são arrastáveis. Preservar IDs, horários e registros.
 - Cronometrar, Concluir e Registrar conservam posições. Indicador de lembrete à esquerda dos controles. Tempo efetivo, pausas e correções são registros distintos. Sem duplicar minutos nem contabilizar pausas como estudo sem confirmação.
+- O botão manual de aviso sonoro durante pausa utiliza um apito curto por ciclo de cinco segundos; os modos de aviso configurados anteriormente e alarmes automáticos permanecem distintos.
 - Vincular sessão a foco não duplica carga de tempo. Não inventar duração, acertos ou qualidade ausentes.
 
 ## Lembretes
 - Importância binária e fixação independente. Mural móvel, redimensionável e com zoom; seleção e ações discretas. Cartões e observações não se sobrepõem.
 - Imagens raster compactadas, miniaturas sem recorte, carrossel, visualizador opaco. Título e observação têm anexos independentes, com os mesmos controles e limite por área e orçamento total compartilhado. O campo legado images permanece como anexos da observação; titleImages armazena os novos anexos do título. Preservar texto e anexos, confirmar conversões que eliminam anexos de qualquer área.
+- URLs HTTP(S) e www. no título e na observação são links seguros em nova aba, sem alterar o texto armazenado. Seleção e exclusão em lote respeitam filtros; exclusão exige confirmação. Coordenadas do ícone fechado e do painel são independentes.
 - Próxima sessão segue a fila elegível, incluindo previsão de ciclo; não selecionar sessão já iniciada ou concluída para novo vínculo. Reserva válida permanece ao iniciar. Manter vínculos específicos.
 
 ## Evolução e integridade
