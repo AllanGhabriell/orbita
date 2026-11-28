@@ -39,3 +39,5 @@ A versão 5.40 acrescenta atalhos H/I com proteção de edição, modais e menus
 A versão 5.41 substitui o dourado por texto normal na data corrente e tom discretamente atenuado nas demais datas, em ambos os temas. Alteração exclusivamente visual; a revisão de sincronização e do mobile permanece separada.
 
 A versão 5.42 corrige a navegação contínua: captura o ponteiro no contêiner estável antes de recriar os controles, avança imediatamente no pressionamento, mantém a repetição até soltar e evita o clique duplicado. Acrescenta teste isolado com mouse e toque no navegador. Sem alterações na sincronização ou nos registros.
+
+A versão 5.43 consolida aceleração do teclado, correção de foco, estado real de sincronização e rolagem mobile. Preferências visuais e data são ignoradas na comparação de conteúdo compartilhado e preservadas ao baixar uma revisão. Documentos antigos conservam a estrutura; metadados antigos são atualizados após confirmação segura. Divergências reais permanecem em conflito, sem sobrescrita automática. Recuperação periódica e manual mantêm o controle de versão do RPC. Nenhuma migração SQL.

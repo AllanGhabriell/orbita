@@ -50,7 +50,7 @@ window.OrbitaCore.go("configuracoes");
 assert.ok(!node("view").innerHTML.includes("Conectar Supabase"),"formulário retirado");
 assert.ok(!node("view").innerHTML.includes("Publishable key"),"chave não exibida em campo");
 const boot=read("boot.js"),worker=read("sw.js");
-assert.match(boot,/"config\.js","app\.js"/,"configuração carrega antes do aplicativo");
+assert.match(boot,/"config\.js","smart-date\.js","app\.js"/,"configuração carrega antes do aplicativo");
 assert.match(worker,/"\.\/config\.js"/,"configuração disponível offline");
 assert.ok(window.OrbitaCore.state.goals.length===0,"não gera usuário falso");
 
@@ -77,7 +77,7 @@ assert.match(cloudCode,/2500/,"verificação periódica aproxima dispositivos em
 assert.match(cloudCode,/visibilitychange/,"reentrada no aplicativo verifica atualizações");
 assert.match(cloudCode,/p_expected_version:cloudVersion/,"gravação mantém controle de concorrência");
 assert.match(cloudCode,/status\("conflict"\)/,"versões concorrentes não são sobrescritas silenciosamente");
-assert.doesNotMatch(cloudCode,/data-s5="sync"/,"botão manual de sincronização removido da interface");
+assert.match(cloudCode,/data-s5="sync"/,"recuperação manual disponível nas Preferências");
 const manifest=JSON.parse(read("manifest.webmanifest"));
 assert.equal(manifest.display,"standalone");
 assert.equal(manifest.scope,"./");

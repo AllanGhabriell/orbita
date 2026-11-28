@@ -8,7 +8,7 @@ const VERSION=1;
 const E=C.esc,A=C.attr;
 const $=id=>document.getElementById(id);
 let client=null,user=null,cloudVersion=0,mode="unconfigured",busy=false,initialized=false,saveTimer=null,networkTimer=null,lastError="",conflict=null,remoteCheckBusy=false,remoteTimer=null;
-let cfg=null;
+let cfg=null,retryAfter=0;
 let authInitializing=true,oauthReturnError=null,authSnapshot=null;
 function readConfig(){
  // Configuração publica do próprio Órbita; não depende de formulário/localStorage.
@@ -35,16 +35,61 @@ function checksum(doc){
  for(let i=0;i<str.length;i++){hash^=str.charCodeAt(i);hash=Math.imul(hash,16777619);}
  return str.length.toString(36)+"-"+(hash>>>0).toString(36);
 }
+// Presentation preferences remain local; retain the legacy document schema for backups and old clients.
+const deviceSettings=["theme","motion","weekStart","visibilityControls","hideCompletedEntries","hideCompletedGoals"];
+function sharedHash(doc){
+ const copy={...doc,settings:{...(doc.settings||{})}};
+ delete copy.date;delete copy.reminderUi;
+ for(const key of deviceSettings)delete copy.settings[key];
+ return checksum(copy);
+}
+function preserveDevice(doc,local){
+ const copy=JSON.parse(JSON.stringify(doc));copy.settings||={};
+ for(const key of deviceSettings){
+  if(Object.hasOwn(local.settings||{},key))copy.settings[key]=JSON.parse(JSON.stringify(local.settings[key]));
+  else delete copy.settings[key];
+ }
+ if(local.reminderUi)copy.reminderUi=JSON.parse(JSON.stringify(local.reminderUi));
+ copy.date=local.date>=copy.firstAccess?local.date:C.today()>=copy.firstAccess?C.today():copy.firstAccess;
+ return copy;
+}
+function matchesBase(doc,meta){return !!meta&&(meta.sharedHash?sharedHash(doc)===meta.sharedHash:checksum(doc)===meta.hash);}
+function reconcilePlan(local,remote,meta){
+ if(!remote.document)return meta?.version>0?"conflict":"push";
+ if(sharedHash(local)===sharedHash(remote.document))return "same";
+ if(matchesBase(remote.document,meta))return "push";
+ if(matchesBase(local,meta))return "pull";
+ if(!meaningful(local)&&!meta)return "pull";
+ return "conflict";
+}
 function cloudMeta(){
  try{return JSON.parse(localStorage.getItem(META)||"null")||{};}catch{return {};}
 }
 function setCloudMeta(value){localStorage.setItem(META,JSON.stringify(value));}
 function boundMeta(){const meta=cloudMeta();return user&&meta.userId===user.id?meta:null;}
-function setLastSync(doc,version){cloudVersion=version;setCloudMeta({userId:user.id,version,hash:checksum(doc),at:new Date().toISOString()});if(checksum(currentDoc())===checksum(doc))Storage.markSynced?.();}
+function setLastSync(doc,version){cloudVersion=version;setCloudMeta({userId:user.id,version,hash:checksum(doc),sharedHash:sharedHash(doc),at:new Date().toISOString()});if(sharedHash(currentDoc())===sharedHash(doc))Storage.markSynced?.();}
+function dirty(){return !!user&&!matchesBase(currentDoc(),boundMeta());}
+function syncPresentation(mode,hasUser,hasChanges,online,storageError=false){
+ if(storageError)return ["storage-error","Não foi possível salvar neste dispositivo"];
+ if(!online&&mode!=="conflict")return ["offline",hasUser?"Offline · dados locais":"Deslogado · offline · dados locais"];
+ if(mode==="conflict")return ["conflict","Conflito de versões · confira Preferências"];
+ if(mode==="error")return ["error","Falha de sincronização · confira Preferências"];
+ if(mode==="loading"||mode==="syncing")return [mode,mode==="loading"?"Conectando à nuvem":"Enviando alterações à nuvem"];
+ if(!hasUser)return ["signedout","Deslogado · dados salvos apenas neste dispositivo"];
+ if(mode==="ready"&&!hasChanges)return ["synced","Dados sincronizados com a nuvem"];
+ return ["pending","Alterações locais · aguardando sincronização"];
+}
+function syncIndicator(){
+ const dot=$("storage-indicator");if(!dot)return;
+ const [state,label]=syncPresentation(mode,!!user,dirty(),navigator.onLine!==false,dot.dataset.storageError==="true");
+ dot.dataset.sync=state;dot.title=label;dot.setAttribute?.("aria-label",label+" · abrir Dados e sincronização");
+ const node=$("s5-status");if(node&&mode==="ready")node.textContent=state==="synced"?"Sincronizado":state==="offline"?"Offline":"Aguardando sincronização";
+ const last=$("s5-last-sync");if(last){const at=boundMeta()?.at;last.textContent=at?"Última sincronização confirmada: "+new Date(at).toLocaleString("pt-BR"):"Nenhuma sincronização confirmada neste dispositivo.";}
+}
 function meaningful(doc){
  return !!(doc?.goals?.length||doc?.reminders?.length||doc?.planner?.entries?.length||doc?.planner?.blocks?.length||
  doc?.extension?.busyWeekly?.some?.(arr=>arr?.length)||Object.values(doc?.extension?.busyDates||{}).some(arr=>arr?.length)||
- doc?.studies?.cycles?.length||doc?.studies?.sessions?.length||Object.keys(doc?.evolution?.closed||{}).length);
+ doc?.studies?.cycles?.length||doc?.studies?.sessions?.length||Object.keys(doc?.evolution?.closed||{}).length||Object.keys(doc?.planner?.records||{}).length||Object.keys(doc?.timing?.records||{}).length||doc?.availability?.weekly?.some?.(Boolean)||Object.keys(doc?.availability?.overrides||{}).length);
 }
 function textError(error){
  if(!navigator.onLine)return "Você está offline. Os dados continuam neste dispositivo.";
@@ -55,11 +100,11 @@ function textError(error){
  return msg.length>210?msg.slice(0,210)+"…":msg;
 }
 function status(newMode,error=""){
- mode=newMode;lastError=error?textError(error):"";
- const text={unconfigured:"Não configurado",loading:"Conectando",guest:"Uso local",offline:"Offline · dados locais",ready:"Sincronização ativa",syncing:"Enviando alterações",conflict:"Conflito de versões",error:"Atenção à sincronização",signedout:"Conecte sua conta"}[mode]||mode;
+ mode=newMode;lastError=error?textError(error):"";retryAfter=["error","offline"].includes(mode)?Date.now()+12000:0;
+ const text={unconfigured:"Não configurado",loading:"Conectando",guest:"Uso local",pending:"Aguardando sincronização",offline:"Offline · dados locais",ready:"Sincronização ativa",syncing:"Enviando alterações",conflict:"Conflito de versões",error:"Atenção à sincronização",signedout:"Conecte sua conta"}[mode]||mode;
  const node=$("s5-status");if(node)node.textContent=text;
  const p=$("s5-error");if(p){p.textContent=lastError;p.hidden=!lastError;}
- const controls=$("s5-conflict-actions");if(controls)controls.hidden=mode!=="conflict";
+ const controls=$("s5-conflict-actions");if(controls)controls.hidden=mode!=="conflict";syncIndicator();
 }
 function notify(message){C.notify(message);}
 function isConfigured(config){
@@ -126,7 +171,7 @@ async function create(){
    status(oauthReturnError?"error":"signedout",oauthReturnError||"");
   }
   initialized=true;
-  if(typeof setInterval==="function")remoteTimer=setInterval(()=>{checkRemoteUpdates().catch(err=>status("error",err));},2500);
+  startRemoteTimer();
  }catch(err){
   authInitializing=false;
   oauthReturnError=explainOAuthError(err);
@@ -134,10 +179,11 @@ async function create(){
  }
  C.render();
 }
+function startRemoteTimer(){if(remoteTimer===null&&typeof setInterval==="function")remoteTimer=setInterval(()=>{checkRemoteUpdates().catch(err=>status("error",err));},2500);}
 async function onSession(session,event){
  const next=session?.user||null;
  if(!next){
-  user=null;cloudVersion=0;
+  user=null;cloudVersion=0;clearTimeout(saveTimer);
   if(remoteTimer!==null&&typeof clearInterval==="function")clearInterval(remoteTimer);remoteTimer=null;
   status(oauthReturnError?"error":isConfigured(readConfig())?"signedout":"guest",oauthReturnError||"");
   C.render();return;
@@ -145,7 +191,7 @@ async function onSession(session,event){
  if(user?.id===next.id)return;
  oauthReturnError=null;
  user=next;
- status("loading");
+ startRemoteTimer();status("loading");
  await initialReconcile();
  C.render();
 }
@@ -210,102 +256,74 @@ function hydrateInPlace(target,source){
   }
  }
 }
-async function importState(doc,version=0){
+async function importState(doc,version=0,keepDevice=true){
  if(!isValidDoc(doc))throw Error("Documento de nuvem inválido. Nenhum dado foi substituído.");
- const normalized=normalizeImportedDoc(doc);
- // Importações da nuvem e de backups não devem reabrir uma data histórica antiga.
- normalized.date=C.today()>=normalized.firstAccess?C.today():normalized.firstAccess;
- // Importar na memória e no disco SEM recarregar a aba.
- // Um reload antigo podia iniciar a mesma importação indefinidamente.
- await Storage.replaceDocument(normalized);
+ const local=currentDoc(),normalized=normalizeImportedDoc(keepDevice?preserveDevice(doc,local):doc);
+ if(!keepDevice)normalized.date=C.today()>=normalized.firstAccess?C.today():normalized.firstAccess;
+ // Storage writes localStorage synchronously; preserve module references and do not rehydrate after awaiting IndexedDB.
+ const writing=Storage.replaceDocument(normalized);
  hydrateInPlace(C.state,normalized);
+ await writing;
+ if($("storage-indicator"))$("storage-indicator").dataset.storageError="false";
  if(user)setLastSync(doc,version);
- conflict=null;
- status("ready");
- C.render();
- // Se um documento legado precisou receber campos novos, enviá-los depois.
- if(checksum(currentDoc())!==checksum(doc))scheduleSync();
+ conflict=null;status(user?"ready":"signedout");C.render();
+ if(user&&dirty())scheduleSync();
+}
+async function reconcileRemote(remote){
+ if(remote.document&&!isValidDoc(remote.document)){status("error","O documento na nuvem tem estrutura inválida.");return;}
+ const local=currentDoc(),meta=boundMeta(),stored=cloudMeta();
+ // A different account's previously linked local document is never uploaded implicitly.
+ const plan=stored.userId&&stored.userId!==user.id?"conflict":reconcilePlan(local,remote,meta);
+ if(plan==="same"){if(mode!=="ready"||meta?.version!==remote.version||meta?.sharedHash!==sharedHash(remote.document))setLastSync(remote.document,remote.version);conflict=null;status("ready");return;}
+ if(plan==="pull"){
+  if(!checkFrozenCompatibility(remote.document,local)){conflict={remote,local};status("conflict");return;}
+  await importState(remote.document,remote.version);return;
+ }
+ if(plan==="push"){cloudVersion=remote.version;status("ready");await push(local);return;}
+ conflict={remote,local};status("conflict");
 }
 async function initialReconcile(){
- let remote;
- try{remote=await fetchRemote();}catch(err){status(navigator.onLine?"error":"offline",err);return;}
- const local=currentDoc(),meta=boundMeta(),localHash=checksum(local);
- cloudVersion=remote.version;
- if(!remote.document){
-  // Não há dados na nuvem; nunca importar dados de outra conta sem confirmação.
-  if(meta&&meta.version>0){conflict={remote,local};status("conflict");return;}
-  mode="ready";await push(local);return;
- }
- if(!isValidDoc(remote.document)){status("error","O documento na nuvem tem estrutura inválida.");return;}
- const remoteHash=checksum(remote.document);
- if(localHash===remoteHash){setLastSync(local,remote.version);status("ready");return;}
- if(!meaningful(local)){
-  await importState(remote.document,remote.version);return;
- }
- if(meta&&meta.version===remote.version&&meta.hash===remoteHash){
-  // Servidor está na mesma revisão confirmada; só o dispositivo mudou.
-  cloudVersion=remote.version;status("ready");await push(local);return;
- }
- if(meta&&meta.hash===localHash){
-  // Nenhuma alteração local depois do último sync: baixar revisão mais recente.
-  await importState(remote.document,remote.version);return;
- }
- conflict={remote,local};
- status("conflict");
+ if(remoteCheckBusy||busy||!user||!client)return;
+ remoteCheckBusy=true;const account=user.id;
+ try{const remote=await fetchRemote();if(user?.id===account)await reconcileRemote(remote);}
+ catch(err){if(user?.id===account)status(navigator.onLine?"error":"offline",err);}
+ finally{remoteCheckBusy=false;}
 }
 function scheduleSync(){
- if(mode!=="ready"||!client||!user)return;
+ syncIndicator();
+ if(mode!=="ready"||!client||!user||!dirty())return;
  clearTimeout(saveTimer);
- saveTimer=setTimeout(()=>push(currentDoc()).catch(err=>status(navigator.onLine?"error":"offline",err)),250);
+ saveTimer=setTimeout(()=>checkRemoteUpdates(true).catch(err=>status(navigator.onLine?"error":"offline",err)),250);
 }
 Storage.onUserSave=()=>scheduleSync();
 async function push(doc){
  if(busy||!user||!client||mode==="conflict")return;
- busy=true;status("syncing");
+ busy=true;const account=user.id;status("syncing");
  try{
   const {data,error}=await client.rpc("orbita_commit",{p_expected_version:cloudVersion,p_document:doc});
+  if(user?.id!==account)return;
   if(error)throw error;
   if(data?.status==="conflict"){
-   const remote=await fetchRemote();
-   const meta=boundMeta(),unchanged=meta&&checksum(currentDoc())===meta.hash;
-   if(unchanged&&isValidDoc(remote.document)){await importState(remote.document,remote.version);return;}
-   // Duas alterações simultâneas não devem ser sobrescritas silenciosamente.
-   conflict={remote,local:currentDoc()};
-   status("conflict");return;
+   // A later reconciliation reads the latest revision; never overwrite blindly.
+   status("pending");return;
   }
   if(data?.status!=="ok")throw Error("Resposta desconhecida de sincronização.");
-  setLastSync(doc,Number(data.version));
-  status("ready");
-  if(checksum(currentDoc())!==checksum(doc))scheduleSync();
- }catch(err){status(navigator.onLine?"error":"offline",err);}
- finally{busy=false;}
+  setLastSync(doc,Number(data.version));status("ready");
+ }catch(err){if(user?.id===account)status(navigator.onLine?"error":"offline",err);}
+ finally{busy=false;if(user?.id===account&&mode==="ready"&&dirty())scheduleSync();}
 }
-// Verifica novas versões entre aparelhos. Não importa dados sobre edições
-// locais ainda não enviadas; a gravação usa controle de versão no banco.
-async function checkRemoteUpdates(){
- if(remoteCheckBusy||busy||!user||!client||mode!=="ready"||!navigator.onLine||document.hidden)return;
- remoteCheckBusy=true;
- try{
-  const remote=await fetchRemote();
-  if(remote.version===cloudVersion)return;
-  if(!isValidDoc(remote.document))throw Error("A versão recebida da nuvem é inválida.");
-  const meta=boundMeta(),local=currentDoc(),localClean=!!meta&&checksum(local)===meta.hash;
-  if(localClean)await importState(remote.document,remote.version);
-  else if(checksum(local)===checksum(remote.document)){setLastSync(local,remote.version);status("ready");}
-  else await push(local);
- }catch(err){status(navigator.onLine?"error":"offline",err);}
- finally{remoteCheckBusy=false;}
+async function checkRemoteUpdates(force=false){
+ if(remoteCheckBusy||busy||!user||!client||mode==="conflict"||mode==="loading"||document.hidden)return;
+ if(!navigator.onLine){if(mode!=="offline")status("offline");return;}
+ if(!force&&Date.now()<retryAfter)return;
+ await initialReconcile();
 }
 async function syncNow(){
  if(!user)return notify("Entre com Google antes de sincronizar.");
  if(mode==="conflict")return notify("Resolva o conflito antes de sincronizar.");
- if(mode==="syncing")return;
- if(mode==="error"||mode==="offline"){
-  await initialReconcile();
-  if(mode!=="ready")return;
- }
- await push(currentDoc());
- notify(mode==="ready"?"Sincronização concluída.":"Verifique o status da conexão.");
+ if(busy||remoteCheckBusy)return;
+ await checkRemoteUpdates(true);
+ notify(mode==="ready"&&!dirty()?"Sincronização concluída.":"Verifique o status da conexão.");
 }
 async function signIn(){
  if(!client)return notify("A conexão com o Supabase ainda está carregando. Aguarde um instante.");
@@ -318,15 +336,15 @@ async function signIn(){
 }
 async function signOut(){
  if(!client)return;
- if(mode==="syncing")return notify("Aguarde o término da sincronização.");
- if(["conflict","error","offline"].includes(mode)){
+ if(busy||remoteCheckBusy||mode==="syncing"||mode==="loading")return notify("Aguarde o término da sincronização.");
+ if(["conflict","error","offline","pending"].includes(mode)){
   if(!window.confirm("A sincronização não está confirmada. Exporte um backup antes de continuar. Sair mesmo assim apagará os dados locais deste dispositivo."))return;
   exportBackup();
  }
  if(user&&mode==="ready"){
   clearTimeout(saveTimer);
-  if(checksum(currentDoc())!==boundMeta()?.hash)await push(currentDoc());
-  if(mode!=="ready")return notify("Não foi possível confirmar a sincronização. Exporte um backup antes de sair.");
+  if(dirty())await syncNow();
+  if(mode!=="ready"||dirty())return notify("Não foi possível confirmar a sincronização. Exporte um backup antes de sair.");
  }
  if(!window.confirm("Sair da conta e limpar os dados deste navegador? Os dados sincronizados continuarão na nuvem."))return;
  // Evita que dados de uma conta apareçam para o próximo visitante do dispositivo.
@@ -354,7 +372,7 @@ async function receiveBackup(file){
  // Nenhum backup antigo pode apagar ou modificar dias já encerrados no dispositivo.
  if(!checkFrozenCompatibility(incoming,local))throw Error("O backup removeria ou alteraria dias finalizados. Importe uma cópia que preserve esse histórico.");
  if(!window.confirm("Substituir seus dados locais por este backup? Exporte uma cópia atual antes de continuar."))return;
- if(user&&mode==="ready"){
+ if(user&&mode==="ready"&&!remoteCheckBusy&&!busy){
   // A gravação remota é verificada pelo CAS e pela proteção do banco.
   const existing=await fetchRemote();
   if(existing.version!==cloudVersion){conflict={remote:existing,local:incoming};status("conflict");throw Error("A nuvem mudou. Resolva o conflito antes de importar.");}
@@ -365,7 +383,7 @@ async function receiveBackup(file){
  }else if(user){
   throw Error("Para importar conectado, restabeleça a sincronização ou saia após exportar um backup.");
  }
- await importState(incoming,user?cloudVersion:0);
+ await importState(incoming,user?cloudVersion:0,false);
 }
 async function chooseRemote(){
  if(!conflict?.remote?.document)return notify("Nenhum documento disponível na nuvem.");
@@ -390,15 +408,16 @@ async function chooseLocal(){
  if(error){status("conflict",error);return;}
  if(data?.status!=="ok"){conflict.remote=await fetchRemote();status("conflict");return;}
  setLastSync(doc,Number(data.version));conflict=null;status("ready");
- if(checksum(currentDoc())!==checksum(doc))await importState(doc,Number(data.version));
+ if(sharedHash(currentDoc())!==sharedHash(doc))await importState(doc,Number(data.version));
  else C.render();
  notify("Dados locais sincronizados.");
 }
 function settingsPanel(){
  const label=user?.user_metadata?.name||user?.email||"";
- return '<section class="card s5-panel"><div class="card-head"><h2>Dados e sincronização</h2><span class="status" id="s5-status">'+E({ready:"Sincronização ativa",syncing:"Enviando alterações",conflict:"Conflito de versões",loading:"Conectando",offline:"Offline",error:"Atenção",signedout:"Não conectado",unconfigured:"Não configurado"}[mode]||mode)+'</span></div>'+
+ return '<section class="card s5-panel"><div class="card-head"><h2>Dados e sincronização</h2><span class="status" id="s5-status">'+E({ready:dirty()?"Aguardando sincronização":"Sincronizado",syncing:"Enviando alterações",conflict:"Conflito de versões",loading:"Conectando",offline:"Offline",error:"Atenção",signedout:"Não conectado",unconfigured:"Não configurado"}[mode]||mode)+'</span></div>'+
  '<p class="note s5-auth-error" id="s5-error" role="alert" '+(!lastError?'hidden':'')+'>'+E(lastError)+'</p>'+
- (user?'<div class="s5-user"><div><strong>'+E(label)+'</strong><small>Dados sincronizados automaticamente entre dispositivos conectados à mesma conta.</small></div></div><div class="row"><button class="btn small" data-s5="logout">Sair da conta</button></div>':
+ '<p class="note" id="s5-last-sync"></p>'+
+ (user?'<div class="s5-user"><div><strong>'+E(label)+'</strong><small>Dados sincronizados automaticamente entre dispositivos conectados à mesma conta.</small></div></div><div class="row"><button class="btn small" data-s5="sync">Sincronizar agora</button><button class="btn small" data-s5="logout">Sair da conta</button></div>':
  (client?'<div class="row"><button class="btn primary" data-s5="login">Continuar com Google</button><span class="note">Sem login, seus dados permanecem neste aparelho.</span></div>':'<p class="note">A conexão com o banco já está configurada no Órbita. Se o login não aparecer, confira sua conexão com a internet e atualize a página.</p>'))+
  '<div class="s5-conflict" id="s5-conflict-actions" '+(mode!=="conflict"?"hidden":"")+'><strong>Há duas versões dos seus dados.</strong><p class="note">Nada será sobrescrito automaticamente. Primeiro exporte um backup, depois escolha qual cópia utilizar. A proteção de dias finalizados é aplicada pelo banco.</p><div class="row"><button class="btn" data-s5="chooseRemote">Usar nuvem</button><button class="btn" data-s5="chooseLocal">Usar dispositivo</button></div></div>'+
  '<div class="row" style="margin-top:12px"><button class="btn" data-s5="export">Exportar backup JSON</button><button class="btn" data-s5="import">Importar backup JSON</button><input id="s5-import-file" type="file" accept=".json,application/json" hidden></div>'+
@@ -418,7 +437,7 @@ async function handleAction(type){
  case "import":$("s5-import-file")?.click();break;
  case "chooseRemote":await chooseRemote();break;
  case "chooseLocal":await chooseLocal();break;
- case "openSettings":C.go("configuracoes");break;
+ case "openSettings":C.go("configuracoes");$("s5-status")?.closest?.(".s5-panel")?.scrollIntoView?.({block:"start"});break;
  }
 }
 document.addEventListener("click",event=>{
@@ -429,10 +448,11 @@ document.addEventListener("change",event=>{
  if(event.target?.id!=="s5-import-file")return;
  receiveBackup(event.target.files?.[0]).catch(err=>{status(mode==="conflict"?"conflict":"error",err);notify(textError(err));});
 });
-window.addEventListener("online",()=>{if(user&&mode!=="conflict"){clearTimeout(networkTimer);networkTimer=setTimeout(()=>initialReconcile().catch(err=>status("error",err)),600);}});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRemoteUpdates().catch(err=>status("error",err));});
-window.addEventListener("focus",()=>{checkRemoteUpdates().catch(err=>status("error",err));});
-window.OrbitaStage5={decorate,inspect:{oauthCallback,clearOAuthCallback,explainOAuthError,checksum,isConfigured,meaningful,checkFrozenCompatibility,get mode(){return mode},get version(){return cloudVersion},get user(){return user},get client(){return client},mergeClosures,checkRemoteUpdates}};
+window.addEventListener("online",()=>{syncIndicator();if(user&&mode!=="conflict"){clearTimeout(networkTimer);networkTimer=setTimeout(()=>checkRemoteUpdates(true).catch(err=>status("error",err)),600);}});
+window.addEventListener("offline",()=>{if(user&&mode!=="conflict")status("offline");else syncIndicator();});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRemoteUpdates(true).catch(err=>status("error",err));});
+window.addEventListener("focus",()=>{checkRemoteUpdates(true).catch(err=>status("error",err));});
+window.OrbitaStage5={decorate,afterRender:syncIndicator,inspect:{sharedHash,preserveDevice,reconcilePlan,syncPresentation,oauthCallback,clearOAuthCallback,explainOAuthError,checksum,isConfigured,meaningful,checkFrozenCompatibility,get mode(){return mode},get version(){return cloudVersion},get user(){return user},get client(){return client},mergeClosures,checkRemoteUpdates}};
 C.render();
 create();
 })();

@@ -57,7 +57,7 @@ try{
  await page.evaluate(()=>document.activeElement?.blur());
  await page.keyboard.press("h");assert.equal(await dateValue(),current);
  await page.evaluate(()=>{const c=window.OrbitaCore;c.state.availability.weekly[new Date().getDay()]={mode:"hours",hours:4};c.go("configuracoes");});
- await page.keyboard.press("i");await page.waitForSelector('.view[data-route="inicio"] .home-visibility-board');
+ await page.focus('[data-nav="configuracoes"]');await page.keyboard.press("i");await page.waitForSelector('.view[data-route="inicio"] .home-visibility-board');
  const focusEye='[data-s2="toggleDoneVisibility"][data-type="focus"]',taskEye='[data-s2="toggleDoneVisibility"][data-type="task"]';
  const opacity=selector=>page.$eval(selector,el=>Number(getComputedStyle(el).opacity));
  await page.mouse.move(1,1);await page.waitForFunction(sel=>Number(getComputedStyle(document.querySelector(sel)).opacity)===0,{},focusEye);

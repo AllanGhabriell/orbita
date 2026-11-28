@@ -21,4 +21,6 @@ No navegador de datas do Início, clique simples avança um dia; manter a seta p
 
 No Início, H retorna a hoje; I retorna de outra tela ao Início sem alterar a data consultada. As dicas aparecem no hover dos controles correspondentes. Olhos dos focos/tarefas e chevron dos estudos são revelados pelo hover de sua seção ou foco visível de teclado, sem deslocamento. Em toque ficam acessíveis sempre. Preferências permite exibi-los sempre; respeitar redução de movimento.
 
-A pressão das setas muda a data imediatamente, inicia a repetição após 300 ms e continua a cada 150 ms enquanto pressionada. A soltura, cancelamento, perda de foco ou primeira data disponível encerram a repetição sem um passo extra. As setas físicas do teclado também aceitam a repetição nativa fora de campos de edição.
+A pressão das setas muda a data imediatamente, inicia a repetição após 300 ms e continua a cada 150 ms enquanto pressionada. A soltura, cancelamento, perda de foco ou primeira data disponível encerram a repetição sem um passo extra. As setas físicas do teclado têm repetição própria acelerada, interrompida na soltura, perda de foco, abertura de edição ou mudança de rota. Botões comuns em foco não bloqueiam H/I e setas; campos de edição e sobreposições visíveis continuam protegidos.
+
+O ponto discreto da barra superior indica a sincronização: verde confirmado, amarelo pendente/conectando, cinza deslogado/offline, vermelho falha/conflito. Dica ao passar o mouse, acesso direto às Preferências por clique ou toque. Listas de tarefas no celular usam a rolagem da página.

@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import vm from "node:vm";
+const source=readFileSync(new URL("../stage5.js",import.meta.url),"utf8");
+const clone=x=>JSON.parse(JSON.stringify(x));
+const base={schema:1,date:"2026-11-05",firstAccess:"2026-11-01",goals:[],settings:{theme:"dark",visibilityControls:"hover",weekStart:0},reminderUi:{x:800,width:450},planner:{version:2,blocks:[],entries:[{id:"a",title:"Tarefa A",type:"task"}],records:{},overrides:{},dayPauses:{},closedDays:[],events:[]},evolution:{closed:{},visitedDays:{},settings:{},milestones:[]},availability:{weekly:[null,null,null,null,null,null,null],overrides:{}},reminders:[],studies:{version:3,cycles:[],subjects:[],methods:[],sessions:[],events:[]},extension:{version:6,busyWeekly:[[],[],[],[],[],[],[]],busyDates:{}},timing:{records:{},active:null,settings:{}}};
+let cloud=null,version=0,fail=false,compete=false;
+const client={from(){return {select(){return this},eq(){return this},async maybeSingle(){if(fail)return {error:{message:"Network error"}};return {data:cloud?{version,content:clone(cloud)}:null};}}},async rpc(name,args){assert.equal(name,"orbita_commit");if(compete){compete=false;version++;cloud.planner.entries.push({id:"remote",title:"Concorrente",type:"task"});}
+ if(args.p_expected_version!==version)return {data:{status:"conflict"}};
+ cloud=clone(args.p_document);version++;return {data:{status:"ok",version}};}};
+function device(initial){
+ const state=clone(initial),cache=new Map(),nodes=new Map(),nav={onLine:true};
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{dataset:{},setAttribute(){},textContent:"",title:""});return nodes.get(id);};
+ const storage={supportsIndexedDB:true,async replaceDocument(){},markSynced(){}};
+ const w={OrbitaCore:{state,esc:String,attr:String,today:()=>"2026-11-28",render(){},notify(){}},OrbitaStorage:storage,addEventListener(){}};
+ const context={window:w,document:{getElementById:node,addEventListener(){},hidden:false},navigator:nav,localStorage:{getItem:k=>cache.get(k)||null,setItem:(k,v)=>cache.set(k,v)},setTimeout(){return 1},clearTimeout(){},console,Date,JSON,Object,Array,Math};
+ const instrumented=source.replace("create();\n})();","window.__test={connect(){client=window.__fake;user={id:'account'};mode='ready';},initialReconcile,checkRemoteUpdates,scheduleSync};\n})();");
+ assert.notEqual(instrumented,source);
+ w.__fake=client;vm.runInNewContext(instrumented,context);
+ return {state,node,nav,storage,t:w.__test,inspect:w.OrbitaStage5.inspect};
+}
+const desktop=device(base),phone=device(base);
+assert.equal(desktop.inspect.syncPresentation("signedout",false,false,true)[0],"signedout");
+desktop.t.connect();await desktop.t.initialReconcile();assert.equal(version,1);
+assert.equal(desktop.node("storage-indicator").dataset.sync,"synced");
+phone.t.connect();await phone.t.initialReconcile();assert.equal(version,1);
+phone.state.settings.theme="light";phone.state.date="2026-11-06";phone.state.reminderUi.x=10;
+phone.t.scheduleSync();assert.equal(phone.node("storage-indicator").dataset.sync,"synced");
+await phone.t.checkRemoteUpdates(true);assert.equal(version,1,"visual changes do not write cloud");
+desktop.state.planner.entries.push({id:"b",title:"Tarefa B",type:"task"});
+desktop.t.scheduleSync();assert.equal(desktop.node("storage-indicator").dataset.sync,"pending");
+await desktop.t.checkRemoteUpdates(true);assert.equal(version,2);
+await phone.t.checkRemoteUpdates(true);assert.equal(phone.state.planner.entries.length,2);
+assert.equal(phone.state.settings.theme,"light");assert.equal(phone.state.reminderUi.x,10);assert.equal(phone.state.date,"2026-11-06");assert.equal(version,2);
+phone.nav.onLine=false;phone.state.planner.entries.push({id:"c",title:"Offline",type:"task"});await phone.t.checkRemoteUpdates(true);
+assert.equal(phone.node("storage-indicator").dataset.sync,"offline");assert.equal(version,2);
+phone.nav.onLine=true;fail=true;await phone.t.checkRemoteUpdates(true);assert.equal(phone.node("storage-indicator").dataset.sync,"error");
+fail=false;await phone.t.checkRemoteUpdates(true);assert.equal(version,3);assert.equal(phone.node("storage-indicator").dataset.sync,"synced");
+await desktop.t.checkRemoteUpdates(true);assert.equal(desktop.state.planner.entries.length,3);
+desktop.state.planner.entries.push({id:"d",title:"Desktop",type:"task"});phone.state.planner.entries.push({id:"e",title:"Phone",type:"task"});
+await desktop.t.checkRemoteUpdates(true);assert.equal(version,4);
+await phone.t.checkRemoteUpdates(true);assert.equal(phone.node("storage-indicator").dataset.sync,"conflict");assert.equal(version,4);assert.ok(phone.state.planner.entries.some(e=>e.id==="e"));assert.ok(!cloud.planner.entries.some(e=>e.id==="e"));
+const fresh=device(cloud);fresh.t.connect();await fresh.t.initialReconcile();fresh.state.planner.entries.push({id:"f",title:"Local",type:"task"});compete=true;await fresh.t.checkRemoteUpdates(true);
+assert.equal(fresh.node("storage-indicator").dataset.sync,"pending");await fresh.t.checkRemoteUpdates(true);assert.equal(fresh.node("storage-indicator").dataset.sync,"conflict");assert.ok(fresh.state.planner.entries.some(e=>e.id==="f"));assert.ok(cloud.planner.entries.some(e=>e.id==="remote"));
+console.log("Two-device sync, visual preferences, offline recovery, CAS conflict and indicator passed.");

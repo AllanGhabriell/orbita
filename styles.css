@@ -59,7 +59,14 @@ a{color:inherit}
 .top-title strong{font-size:22px;font-weight:720;letter-spacing:-.04em}
 .eyebrow{font-size:9px;letter-spacing:.18em;font-weight:740;color:var(--soft)}
 .top-actions{display:flex;align-items:center;gap:8px}
-.state-dot{width:7px;height:7px;border-radius:50%;background:var(--good);opacity:.8;margin-right:7px}
+.state-dot{display:inline-grid;place-items:center;width:25px;height:32px;flex:none;border:0;padding:0;background:transparent;color:var(--soft);cursor:pointer;margin-right:0}
+.state-dot::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.9}
+.state-dot[data-sync="synced"]{color:var(--good)}
+.state-dot[data-sync="pending"],.state-dot[data-sync="syncing"],.state-dot[data-sync="loading"]{color:var(--warning)}
+.state-dot[data-sync="conflict"],.state-dot[data-sync="error"],.state-dot[data-sync="storage-error"]{color:var(--danger)}
+.state-dot:hover::before,.state-dot:focus-visible::before{box-shadow:0 0 0 4px color-mix(in srgb,currentColor 18%,transparent)}
+.state-dot:focus-visible{outline:1px solid currentColor;outline-offset:1px;border-radius:8px}
+@media(pointer:coarse){.state-dot{width:30px;height:38px}}
 .icon-button{border:1px solid var(--border);background:var(--surface2);color:var(--muted);width:37px;height:37px;display:grid;place-items:center;border-radius:11px;font-size:18px;transition:.2s}
 .icon-button:hover{border-color:var(--borderStrong);color:var(--text)}
 .view{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:clamp(15px,2.8vw,38px);flex:1;scrollbar-color:rgba(163,139,255,.32) transparent;scrollbar-width:thin}

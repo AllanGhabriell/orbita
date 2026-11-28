@@ -57,6 +57,14 @@ try{
   await page.evaluate(()=>{const c=window.OrbitaCore;c.state.date=c.addDays(c.state.firstAccess,1);c.render();});
   await hold("prev",await delta(-20));
   assert.equal(await date(),await delta(-20),"respeita limite inicial");
+  if(!mobile){
+   await page.evaluate(()=>{const c=window.OrbitaCore;c.state.date=c.today();c.render();document.activeElement?.blur();});
+   await page.keyboard.down("ArrowRight");
+   await page.waitForFunction(target=>window.OrbitaCore.state.date>=target,{timeout:5000},await delta(5));
+   await page.keyboard.up("ArrowRight");
+   const stopped=await date();await new Promise(r=>setTimeout(r,500));assert.equal(await date(),stopped);
+   await page.click('[data-nav="configuracoes"]');await page.keyboard.press("i");await page.waitForSelector('.view[data-route="inicio"]');
+  }
   assert.deepEqual(errors,[],"sem erros JS de navegação");
   console.log("Pressão contínua validada em "+(mobile?"toque mobile":"mouse desktop"));
   await page.close();

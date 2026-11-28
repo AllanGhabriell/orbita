@@ -24,3 +24,5 @@ Aplicativo estático/PWA, JavaScript nativo, GitHub Pages, documento local e sin
 state.planner, state.studies, state.evolution, state.timing e state.reminders são componentes do documento local. C.save() persiste e aciona sincronização; IndexedDB é espelho e armazenamento local não é backup definitivo. Supabase sincroniza o documento versionado orbita_documents.content por RPC orbita_commit; preservar conflitos e políticas existentes. Proteção do banco depende da configuração real. Não alterar esquema, RLS ou chaves sem autorização.
 
 Interface e código estático não são fronteira de segurança. Não guardar segredos no cliente. Ocultação real de critérios exige execução em backend autorizado, autenticação e controles; não foi feita nesta atualização.
+
+A partir da 5.43, stage5 compara conteúdo compartilhado independentemente da data consultada, aparência e reminderUi; importações de nuvem preservam essas preferências do aparelho. O documento conserva a estrutura legada para compatibilidade com backups, e os metadados locais guardam também o hash compartilhado. Alterações simultâneas de registros continuam exigindo reconciliação explícita.

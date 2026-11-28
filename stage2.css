@@ -150,3 +150,6 @@ body[data-theme="dark"] .task-priority-low{color:#8be1bc;background:rgba(73,184,
 .s2-goal-icon{display:inline-grid;place-items:center;flex:0 0 auto;width:23px;height:23px;padding:0;border:1px solid var(--border);border-radius:7px;background:transparent;color:var(--accent2);font-size:17px;cursor:pointer;line-height:1}
 .s2-goal-icon:hover,.s2-goal-icon:focus-visible{border-color:var(--accent2)}
 .s2-rest-shortcut{white-space:nowrap}.s2-rest-status{font-size:12px;color:var(--muted);display:flex;gap:4px;flex-wrap:wrap}
+
+/* Touch layouts use a single page scroll, so long task lists remain reachable. */
+@media(max-width:720px){.view[data-route="inicio"] .board .task-list{max-height:none;overflow:visible;padding-right:0}}

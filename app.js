@@ -32,15 +32,15 @@ let modalReturnFocus=null;
 let glowTarget={x:-400,y:-400},glowAt={x:-400,y:-400},glowFrame=0,glowIsActive=false;
 let toastTimer;
 let displayedCalendarDay=today();
-let datePress=null,suppressDateClick=false;
+let datePress=null,suppressDateClick=false,keyDatePress=null;
 function refreshCalendarDay(){
  const current=today();if(current===displayedCalendarDay)return;
- displayedCalendarDay=current;stopDatePress();
+ displayedCalendarDay=current;stopDatePress();stopKeyDatePress();
  const target=current>=state.firstAccess?current:state.firstAccess;
  if(state.date!==target){state.date=target;save();}
  render();
 }
-function save(){try{const json=JSON.stringify(state);localStorage.setItem(STORAGE,json);if(window.OrbitaStorage?.onSave)window.OrbitaStorage.onSave(json);$("storage-indicator").title="Salvo neste navegador";return true;}catch(e){$("storage-indicator").title="Não foi possível salvar";notify("Erro ao salvar. Verifique o armazenamento do navegador.");return false;}}
+function save(){const dot=$("storage-indicator");try{const json=JSON.stringify(state);localStorage.setItem(STORAGE,json);dot.dataset.storageError="false";if(!window.OrbitaStage5){dot.dataset.sync="signedout";dot.title="Salvo somente neste dispositivo";}if(window.OrbitaStorage?.onSave)window.OrbitaStorage.onSave(json);return true;}catch(e){dot.dataset.storageError="true";dot.dataset.sync="storage-error";dot.title="Não foi possível salvar";dot.setAttribute?.("aria-label",dot.title);notify("Erro ao salvar. Verifique o armazenamento do navegador.");return false;}}
 function notify(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3500);}
 function availabilityReady(){return state.availability.weekly.some(Boolean)||Object.keys(state.availability.overrides).length>0;}
 function resolveAvailability(date){return state.availability.overrides[date]||state.availability.weekly[parse(date).getDay()]||null;}
@@ -55,7 +55,7 @@ function empty(icon,title,text,button){return '<section class="card empty-state"
 function page(content){return '<div class="view-inner">'+content+'</div>';}
 function go(name){if(!PAGES[name])return;route=name;history.replaceState(null,"","#"+name);render();$("view").scrollTop=0;}
 function updateDate(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(parse(date).getTime()))return notify("Data inválida.");if(date<state.firstAccess)return notify("Você só pode voltar até o primeiro acesso.");state.date=date;save();render();}
-function render(){if(route!=="inicio")stopDatePress();applyTheme();document.querySelectorAll("[data-nav]").forEach(x=>{x.classList.toggle("active",x.dataset.nav===route);if(x.dataset.nav===route)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");});$("top-eyebrow").textContent=PAGES[route][0];$("top-title").textContent=PAGES[route][1];
+function render(){if(route!=="inicio"){stopDatePress();stopKeyDatePress();}applyTheme();document.querySelectorAll("[data-nav]").forEach(x=>{x.classList.toggle("active",x.dataset.nav===route);if(x.dataset.nav===route)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");});$("top-eyebrow").textContent=PAGES[route][0];$("top-title").textContent=PAGES[route][1];
 let content="";
 if(route==="inicio")content=renderHome();
 else if(route==="planejamento")content=renderWeek();
@@ -71,7 +71,7 @@ if(window.OrbitaStage6&&typeof window.OrbitaStage6.decorate==="function")content
  if(window.OrbitaStage7&&typeof window.OrbitaStage7.decorate==="function")content=window.OrbitaStage7.decorate(route,content);
  if(window.OrbitaStage8&&typeof window.OrbitaStage8.decorate==="function")content=window.OrbitaStage8.decorate(route,content);
 if(window.OrbitaCouncilExport?.decorate)content=window.OrbitaCouncilExport.decorate(route,content);
-$("view").dataset.route=route;$("view").innerHTML=page(content);if(route==="inicio")for(const control of document.querySelectorAll('#view [data-action="goToday"]')){control.title="Hoje (H)";control.setAttribute("aria-keyshortcuts","H");}window.OrbitaStage8?.afterRender?.(route);window.OrbitaStage4?.afterRender?.(route);}
+$("view").dataset.route=route;$("view").innerHTML=page(content);if(route==="inicio")for(const control of document.querySelectorAll('#view [data-action="goToday"]')){control.title="Hoje (H)";control.setAttribute("aria-keyshortcuts","H");}window.OrbitaStage8?.afterRender?.(route);window.OrbitaStage4?.afterRender?.(route);window.OrbitaStage5?.afterRender?.(route);}
 function dateNavigator(){const current=state.date===today();return '<div class="date-nav"><button type="button" class="btn square" data-action="prevDay" '+(addDays(state.date,-1)<state.firstAccess?"disabled":"")+' aria-label="Dia anterior" title="Dia anterior (←)" aria-keyshortcuts="ArrowLeft">‹</button><button type="button" class="btn date-button" data-action="jumpDate" title="Escolher data · H: hoje"'+(current?' aria-current="date"':'')+'><span class="'+(current?'date-label is-today':'date-label')+'">'+esc(shortDate(state.date))+'</span> ▾</button><button type="button" class="btn square" data-action="nextDay" aria-label="Próximo dia" title="Próximo dia (→)" aria-keyshortcuts="ArrowRight">›</button></div>';}
 /* Keep capture on the stable view, never on a button removed by render(). */
 function stopDatePress(pointerId){
@@ -92,7 +92,7 @@ function repeatDatePress(p){
 }
 document.addEventListener("pointerdown",e=>{
  if(e.isPrimary===false||e.button!==0)return;
- stopDatePress();suppressDateClick=false;
+ stopDatePress();stopKeyDatePress();suppressDateClick=false;
  if(route!=="inicio"||$("modal-host").innerHTML)return;
  const button=e.target.closest?.('.date-nav [data-action="prevDay"], .date-nav [data-action="nextDay"]');
  if(!button||button.disabled)return;
@@ -169,7 +169,7 @@ out+='<section class="card"><div class="card-head"><h2>Datas excepcionais</h2>'+
 out+='<p class="note">Os horários são informados por você. Esta etapa não cria automaticamente tarefas, rotinas ou metas.</p>';
 return out;}
 function renderSettings(){return '<div><div class="overline">PERSONALIZAÇÃO</div><h1 style="margin:6px 0;font-size:28px">Preferências</h1><p class="kicker">Somente o necessário. As demais funções serão adicionadas nas próximas etapas.</p></div><section class="card"><div class="setting-row"><div><strong>Tema</strong><small>Escolha entre aparência escura e clara.</small></div><select id="setting-theme" aria-label="Tema"><option value="dark" '+(state.settings.theme==="dark"?"selected":"")+'>Escuro</option><option value="light" '+(state.settings.theme==="light"?"selected":"")+'>Claro</option></select></div><div class="setting-row"><div><strong>Efeitos de movimento</strong><small>Fundo animado e luz que acompanha o cursor.</small></div><select id="setting-motion" aria-label="Movimento"><option value="yes" '+(state.settings.motion!==false?"selected":"")+'>Ativado</option><option value="no" '+(state.settings.motion===false?"selected":"")+'>Desativado</option></select></div><div class="setting-row"><div><strong>Controles de visibilidade</strong><small>Olhos e seta de indicadores na tela inicial.</small></div><select id="setting-visibility-controls" aria-label="Controles de visibilidade"><option value="hover" '+(state.settings.visibilityControls!=="always"?"selected":"")+'>Ao passar o mouse</option><option value="always" '+(state.settings.visibilityControls==="always"?"selected":"")+'>Sempre visíveis</option></select></div><div class="setting-row"><div><strong>Primeiro dia da semana</strong><small>Personalize a visualização do calendário.</small></div><select id="setting-weekstart" aria-label="Início da semana"><option value="0" '+(Number(state.settings.weekStart)===0?"selected":"")+'>Domingo</option><option value="1" '+(Number(state.settings.weekStart)===1?"selected":"")+'>Segunda</option><option value="2" '+(Number(state.settings.weekStart)===2?"selected":"")+'>Terça</option><option value="3" '+(Number(state.settings.weekStart)===3?"selected":"")+'>Quarta</option><option value="4" '+(Number(state.settings.weekStart)===4?"selected":"")+'>Quinta</option><option value="5" '+(Number(state.settings.weekStart)===5?"selected":"")+'>Sexta</option><option value="6" '+(Number(state.settings.weekStart)===6?"selected":"")+'>Sábado</option></select></div></section><section class="card"><h2 class="section-title">Armazenamento</h2><p class="note">Seus registros ficam disponíveis neste dispositivo mesmo sem internet. Com o Google conectado, eles também podem ser sincronizados com sua conta. Faça backups para proteger alterações ainda não enviadas.</p><div class="row">'+btn("Ver disponibilidade","openAvailability","small")+btn("Ver objetivos","openProfile","small ghost")+'</div></section><section class="card orbita-version-card"><div class="card-head"><h2>Versão do Órbita</h2><span class="status">v'+esc(window.ORBITA_VERSION||"5.07")+'</span></div><p class="note">Atualização 1: proteção da cronometragem por inatividade. Atualização 2: lembretes vinculados a atividades e à próxima sessão de uma matéria. Atualização 3: situação rápida das tarefas e Orientador.</p><small>As atualizações do aplicativo são instaladas automaticamente quando uma nova versão é publicada e recarregada.</small></section>';}
-function openModal(title,body,footer){stopDatePress();modalReturnFocus=document.activeElement;const host=$("modal-host");host.innerHTML='<div class="modal-layer"><div role="dialog" aria-modal="true" aria-labelledby="modal-title" class="modal-card"><div class="modal-head"><h2 id="modal-title">'+esc(title)+'</h2><button class="icon-button" type="button" data-action="closeModal" aria-label="Fechar">×</button></div><div class="modal-body">'+body+'</div>'+(footer?'<div class="modal-footer">'+footer+'</div>':"")+'</div></div>';host.querySelector(".modal-layer").addEventListener("click",(e)=>{if(e.target===e.currentTarget)closeModal();});const first=host.querySelector("input,select,textarea,button");if(first)first.focus();}
+function openModal(title,body,footer){stopDatePress();stopKeyDatePress();modalReturnFocus=document.activeElement;const host=$("modal-host");host.innerHTML='<div class="modal-layer"><div role="dialog" aria-modal="true" aria-labelledby="modal-title" class="modal-card"><div class="modal-head"><h2 id="modal-title">'+esc(title)+'</h2><button class="icon-button" type="button" data-action="closeModal" aria-label="Fechar">×</button></div><div class="modal-body">'+body+'</div>'+(footer?'<div class="modal-footer">'+footer+'</div>':"")+'</div></div>';host.querySelector(".modal-layer").addEventListener("click",(e)=>{if(e.target===e.currentTarget)closeModal();});const first=host.querySelector("input,select,textarea,button");if(first)first.focus();}
 function closeModal(){$("modal-host").innerHTML="";if(modalReturnFocus&&modalReturnFocus.isConnected)modalReturnFocus.focus();}
 function goalModal(id){const g=state.goals.find(x=>x.id===id)||{};const body='<form id="goal-form" class="section-stack"><input type="hidden" name="id" value="'+attr(g.id||"")+'"><div class="field"><label for="goal-title">Objetivo</label><input required maxlength="130" id="goal-title" name="title" placeholder="Qual é seu objetivo?" value="'+attr(g.title||"")+'"></div><div class="field"><label for="goal-area">Área (opcional)</label><input id="goal-area" name="area" maxlength="60" placeholder="Estudos, pessoal, profissional..." value="'+attr(g.area||"")+'"></div><div class="field"><label for="goal-description">Descrição (opcional)</label><textarea maxlength="900" id="goal-description" name="description" placeholder="O que você pretende alcançar?">'+esc(g.description||"")+'</textarea></div><div class="field"><label for="goal-deadline">Prazo (opcional)</label><input id="goal-deadline" type="date" name="deadline" value="'+attr(g.deadline||"")+'"></div><label class="checkline"><input type="checkbox" name="primary" '+(state.primaryGoalId===g.id?"checked":"")+'> Destacar como objetivo principal</label><label class="checkline"><input type="checkbox" name="completed" '+(g.completedAt?'checked':'')+'> Objetivo concluído</label><div class="modal-footer"><button type="button" data-action="closeModal" class="btn ghost">Cancelar</button><button class="btn primary" type="submit">Salvar objetivo</button></div></form>';
 openModal(g.id?"Editar objetivo":"Novo objetivo",body,"");}
@@ -275,23 +275,47 @@ if(t.id==="setting-visibility-controls"){if(!["hover","always"].includes(t.value
 if(t.id==="setting-weekstart"){state.settings.weekStart=Number(t.value);save();render();return;}
 });
 $("theme-switch").addEventListener("click",()=>{state.settings.theme=state.settings.theme==="dark"?"light":"dark";save();render();});
+// Only active overlays and controls that consume typing/navigation block shortcuts.
+function shortcutBlocked(target){
+ if($("modal-host").innerHTML)return true;
+ const overlays=document.querySelectorAll?.("#s8-image-viewer, #s8-context, #s2-status-menu, .s7-flyout:not([hidden]), [role='dialog']")||[];
+ if(Array.from(overlays).some(el=>!el.hidden&&el.getClientRects?.().length>0))return true;
+ return !!(target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="textbox"], [role="dialog"], #s8-floating-root')||window.getSelection?.()?.toString());
+}
+function stopKeyDatePress(key){
+ const p=keyDatePress;if(!p||(key&&p.key!==key))return;
+ keyDatePress=null;clearTimeout(p.timer);
+}
+function keyDateStep(p){
+ if(keyDatePress!==p||route!=="inicio"||document.hidden||shortcutBlocked(document.activeElement)){stopKeyDatePress();return;}
+ const next=addDays(state.date,p.direction);
+ if(next<state.firstAccess){stopKeyDatePress();return;}
+ updateDate(next);
+ if(keyDatePress!==p)return;
+ if(p.direction<0&&state.date<=state.firstAccess){stopKeyDatePress();return;}
+ const elapsed=Date.now()-p.started;
+ p.timer=setTimeout(()=>keyDateStep(p),elapsed<1000?250:elapsed<2000?150:elapsed<3000?100:67);
+}
 document.addEventListener("keydown",(e)=>{
  if(e.key==="Escape"&&$("modal-host").innerHTML){closeModal();return;}
- if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+ if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey){stopKeyDatePress();return;}
  const key=String(e.key).toLowerCase(),arrow=["ArrowLeft","ArrowRight"].includes(e.key);
- if(e.repeat&&!arrow)return;
  if(!(route==="inicio"&&(key==="h"||arrow))&&!(route!=="inicio"&&key==="i"))return;
- if($("modal-host").innerHTML||document.querySelector?.("#s8-image-viewer, #s8-context, #s2-status-menu, .s7-flyout:not([hidden]), [role='dialog']"))return;
- if(e.target?.closest?.('input, textarea, select, button, a, [contenteditable], [role="slider"], [role="textbox"], [role="dialog"], #s8-floating-root')||window.getSelection?.()?.toString())return;
+ if(shortcutBlocked(e.target))return;
  e.preventDefault();stopDatePress();
- if(key==="i"){go("inicio");return;}
- if(key==="h"){if(state.date!==today())updateDate(today());return;}
- const next=addDays(state.date,e.key==="ArrowLeft"?-1:1);
- if(next>=state.firstAccess)updateDate(next);
+ if(!arrow){stopKeyDatePress();if(e.repeat)return;if(key==="i"){go("inicio");return;}if(state.date!==today())updateDate(today());return;}
+ if(e.repeat)return; // use our own progressive repeat, not OS repeat
+ stopKeyDatePress();
+ const p={key:e.key,direction:e.key==="ArrowLeft"?-1:1,started:Date.now(),timer:null};
+ keyDatePress=p;keyDateStep(p);
 });
+document.addEventListener("keyup",e=>stopKeyDatePress(e.key),true);
+document.addEventListener("focusin",e=>{if(shortcutBlocked(e.target))stopKeyDatePress();});
+window.addEventListener("blur",()=>stopKeyDatePress());
+window.addEventListener("pagehide",()=>stopKeyDatePress());
 window.addEventListener("hashchange",()=>{const next=location.hash.slice(1);if(PAGES[next]){route=next;render();}});
 // Se o app ficou aberto durante a virada do dia, voltar ao calendário atual ao retornar.
-document.addEventListener("visibilitychange",()=>{if(document.hidden)stopDatePress();else refreshCalendarDay();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){stopDatePress();stopKeyDatePress();}else refreshCalendarDay();});
 window.addEventListener("focus",refreshCalendarDay);
 window.addEventListener("pageshow",refreshCalendarDay);
 // Atualiza também enquanto a página permanece aberta durante a meia-noite.
