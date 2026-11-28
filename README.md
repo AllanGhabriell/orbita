@@ -1,5 +1,11 @@
 # Órbita
 
+## v5.32 — Avaliação proporcional e comunicação contextual
+
+- Balanço diário e Orientador semanal reequilibrados; estudos e focos têm maior relevância, sem apagar rotinas não cumpridas ou prazos. Crédito de estudo considera duração prevista, conclusão e tempo parcial, sem compensar uma sessão omitida com excesso em outra.
+- Revisão diária identifica rotinas e focos não cumpridos, prazos e registros faltantes; diagnóstico e citações contextualizados em vez de mensagens sobre regras internas.
+- Notas históricas calculadas pela nova escala; registros encerrados preservados. Compromissos de pontuação anteriores permanecem identificados como avaliação anterior. Sem alteração de SQL.
+
 ## v5.31 — Fila de estudos e controles alinhados
 
 - Estudos de hoje usa uma fila global ordenada, preservando resumos de ciclos e identificação da origem. Controles com espaços fixos; alfinete à esquerda de Cronometrar.

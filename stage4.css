@@ -292,3 +292,8 @@
 .evo-mentor-highlight p{margin:5px 0}.evo-mentor-highlight small{color:var(--muted)}
 .evo-mentor-days{display:grid;gap:8px}.evo-mentor-day{display:grid;grid-template-columns:minmax(75px,1fr) minmax(30px,1fr) auto;align-items:center;gap:10px;font-size:12px;padding:6px 0;border-bottom:1px solid var(--border)}
 .evo-mentor-day strong,.evo-mentor-day small{display:block}.evo-mentor-day small{font-size:10px;color:var(--muted)}.evo-mentor-day-result{text-align:right;white-space:nowrap}.evo-mentor-day-meter{height:5px;border-radius:999px;background:var(--surface3);overflow:hidden}.evo-mentor-day-meter i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+
+/* v5.32 — contextual daily feedback. */
+.evo-daily-quote{margin:10px 0 0;padding:9px 0 0;border-top:1px solid var(--border);color:var(--text)}
+.evo-daily-quote blockquote{margin:0;font-size:12px;line-height:1.5;font-style:italic}
+.evo-daily-quote figcaption{margin-top:4px;font-size:10px;color:var(--muted);font-style:normal}
