@@ -37,6 +37,10 @@ try{
  assert.equal(await area(),"planejamento");
  await click('.orb-area-tabs [data-s3="openPlanner"]');assert.equal(await area(),"planejamento");assert.ok(await page.$(".study-plan-week"));
  await click('.orb-area-tabs [data-section-route="planejamento"]');assert.ok(await page.$(".week-grid"));
+ assert.ok(await page.$(".agenda-load"));assert.ok(await page.$(".agenda-journal"));assert.equal(await page.$('#view [data-s2="status"]'),null);
+ await click('[data-agenda="score"]');await page.type('#agenda-journal-form [name="score"]',"8");await page.type('#agenda-journal-form [name="text"]',"Avaliação teste");await click('#agenda-journal-form [type="submit"]');
+ assert.equal(await page.evaluate(()=>window.OrbitaAgenda.inspect.record(window.OrbitaCore.today()).score),8);
+ await page.keyboard.press("ArrowRight");assert.ok(await page.$(".study-plan-week"));await page.keyboard.press("ArrowLeft");assert.ok(await page.$(".agenda-journal"));
  await click('.nav-button[data-nav="organizar"]');await click('.orb-area-tabs [data-s3="openStudies"]');assert.equal(await area(),"organizar");assert.ok(await page.$(".study-library-section"));
  await click('.orb-area-tabs [data-s3="openMethods"]');assert.equal(await area(),"organizar");
  await click('.nav-button[data-nav="perfil"]');await click('.orb-area-tabs [data-s4="viewStats"]');assert.equal(await area(),"perfil");assert.ok(await page.$("#evo-boss-statistics"));assert.equal(await page.$("#view .evo-boss"),null);

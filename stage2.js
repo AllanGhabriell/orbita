@@ -144,7 +144,7 @@ function monthCalendar(){
  let out='<div class="month-grid">';
  for(let i=0;i<42;i++){
   const d=D(start,i);const current=d.slice(0,7)===monthAnchor.slice(0,7),count=allOn(d).filter(x=>x.type==="focus"||x.type==="habit").length,studyCount=studyCountOn(d);
-  out+='<button class="month-day '+(!current?"outside ":"")+(s.date===d?"selected ":"")+'" data-s2="chooseDate" data-date="'+d+'" '+(d<firstUse()?"disabled":"")+'><strong>'+Number(d.slice(-2))+'</strong><span>'+ ([restInfo(d)?"☾":"",count?count+" ativ.":"",studyCount?studyCount+" ses.":""].filter(Boolean).join(" · "))+'</span></button>';
+  out+='<button class="month-day '+(!current?"outside ":"")+(s.date===d?"selected ":"")+'" data-s2="chooseDate" data-date="'+d+'" '+(d<firstUse()?"disabled":"")+'><strong>'+Number(d.slice(-2))+'</strong><span>'+ ([restInfo(d)?"☾":"",count?count+" ativ.":"",studyCount?studyCount+" ses.":""].filter(Boolean).join(" · "))+'</span>'+(s.planner?.dayJournal?.[d]?.note||s.planner?.dayJournal?.[d]?.score!=null?'<span class="agenda-note-dot" title="Registro do dia">⌄</span>':"")+'</button>';
  }
  return out+"</div>";
 }

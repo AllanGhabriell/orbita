@@ -3,7 +3,7 @@
 "use strict";
 const C=window.OrbitaCore;if(!C)return;
 const e=C.esc,a=C.attr,day=C.today;
-const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&C.iso(C.parse(d))===d&&d>=C.state.firstAccess;
+const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(C.parse(d).valueOf())&&C.iso(C.parse(d))===d&&d>=C.state.firstAccess;
 const validScore=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0&&x<=10&&Number.isInteger(x*2);
 const journal=()=>C.state.planner?.dayJournal||{};
 const record=d=>journal()[d]||{};
@@ -34,11 +34,11 @@ function weekly(d){
 }
 function history(d,type){
  const dates=days(d).filter(x=>x>=C.state.firstAccess&&x<=day());
- const entries=new Map((C.state.planner?.entries||[]).filter(x=>x.type===type).map(x=>[x.id,{id:x.id,title:x.title,createdAt:x.createdAt,archivedAt:x.archivedAt,dates:[]}]));
+ const entries=new Map((C.state.planner?.entries||[]).filter(x=>x.type===type).map(x=>[x.id,{id:x.id,title:x.title,createdAt:x.createdAt,archivedAt:x.archivedAt,estimatedMin:x.estimatedMin,dates:[]}]));
  for(const date of dates)for(const r of rowsOn(date).filter(x=>x.type===type)){
-  if(!entries.has(r.id))entries.set(r.id,{id:r.id,title:r.displayTitle||r.title,createdAt:r.createdAt,dates:[]});
+  if(!entries.has(r.id))entries.set(r.id,{id:r.id,title:r.displayTitle||r.title,createdAt:r.createdAt,estimatedMin:r.estimatedMin,dates:[]});
   const status=r.status==="done"?"Concluída":r.status==="notdone"?"Não realizada":r.status==="moved"?"Remanejada":r.status==="progress"?"Em andamento":C.state.evolution?.closed?.[date]?"Sem registro":"Pendente";
-  entries.get(r.id).dates.push({date,status});
+  entries.get(r.id).dates.push({date,status,actualMin:r.record?.actualMin??r.actualMin??null});
  }
  return [...entries.values()].sort((x,y)=>String(y.createdAt||"").localeCompare(String(x.createdAt||"")));
 }
@@ -51,7 +51,7 @@ function scoreLabel(x){return validScore(x)?x.toLocaleString("pt-BR",{maximumFra
 function comparison(d){
  const r=record(d);if(d>=day()||r.score==null)return "";
  const m=mentor(d);
- return '<section class="card agenda-compare"><h2>Avaliação do dia</h2><div class="agenda-inline"><span>Pessoal <strong>'+e(scoreLabel(r.score))+'</strong></span><span>Orientador <strong>'+e(m===null?"—":m.toLocaleString("pt-BR",{maximumFractionDigits:1}))+'</strong></span></div>'+(r.comment?'<p class="agenda-text">'+e(r.comment)+'</p>':"")+'</section>';
+ return '<section class="card agenda-compare"><h2>Avaliação do dia</h2><div class="agenda-inline"><span>Pessoal <strong>'+e(scoreLabel(r.score))+'</strong><small> / 10</small></span><span>Orientador <strong>'+e(m===null?"—":m.toLocaleString("pt-BR",{maximumFractionDigits:1}))+'</strong><small> / 10</small></span></div>'+(r.comment?'<p class="agenda-text">'+e(r.comment)+'</p>':"")+'</section>';
 }
 function journalPanel(d){
  const r=record(d);return '<section class="card agenda-journal"><div class="card-head"><h2>Registro</h2><div class="row"><button class="btn small ghost" data-agenda="note">'+(r.note?"Nota":"+ Nota")+'</button>'+(d<=day()?'<button class="btn small ghost" data-agenda="score">'+(r.score==null?"Avaliar":"Nota "+e(scoreLabel(r.score)))+'</button>':"")+'</div></div>'+(r.note?'<p class="agenda-text">'+e(r.note)+'</p>':"")+(r.comment?'<p class="agenda-text">'+e(r.comment)+'</p>':"")+'</section>';
@@ -63,7 +63,7 @@ function loadPanel(d){
 let openSections=new Set();
 function historyPanel(d,type,title){
  const rows=history(d,type);
- return '<details class="card agenda-history" data-agenda-section="'+type+'" '+(openSections.has(type)?"open":"")+'><summary><strong>'+title+'</strong><small>'+rows.length+'</small></summary><div class="agenda-history-list">'+(rows.length?rows.map(x=>'<details class="agenda-record"><summary><span>'+e(x.title||"Sem título")+'</span><small>'+x.dates.filter(z=>z.status==="Concluída").length+' / '+x.dates.length+'</small></summary><small>Criada: '+e(x.createdAt?x.createdAt.slice(0,10).split("-").reverse().join("/"):"—")+'</small>'+x.dates.map(z=>'<div class="agenda-history-date"><span>'+e(short(z.date))+'</span><span>'+e(z.status)+'</span></div>').join("")+'</details>').join(""):'<small>Sem registros</small>')+'</div></details>';
+ return '<details class="card agenda-history" data-agenda-section="'+type+'" '+(openSections.has(type)?"open":"")+'><summary><strong>'+title+'</strong><small>'+rows.length+'</small></summary><div class="agenda-history-list">'+(rows.length?rows.map(x=>'<details class="agenda-record"><summary><span>'+e(x.title||"Sem título")+'</span><small>'+x.dates.filter(z=>z.status==="Concluída").length+' / '+x.dates.length+'</small></summary><small>Criada: '+e(x.createdAt?x.createdAt.slice(0,10).split("-").reverse().join("/"):"—")+(known(x.estimatedMin)?" · "+e(hours(x.estimatedMin))+" previstos":"")+'</small>'+x.dates.map(z=>'<div class="agenda-history-date"><span>'+e(short(z.date))+'</span><span>'+e(z.status)+(known(z.actualMin)?" · "+e(hours(z.actualMin)):"")+'</span></div>').join("")+'</details>').join(""):'<small>Sem registros</small>')+'</div></details>';
 }
 function decorate(route,base){
  const d=C.state.date;

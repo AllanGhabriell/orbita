@@ -22,3 +22,5 @@
 .agenda-history-date{display:flex;justify-content:space-between;font-size:.8rem;margin-top:4px}
 #view[data-area="planejamento"] .study-plan-day{scroll-margin-top:12px}
 @media(max-width:520px){.agenda-journal,.agenda-load,.agenda-history,.agenda-compare{padding:10px}.agenda-load-row{grid-template-columns:34px minmax(0,1fr) minmax(85px,auto);gap:5px}.agenda-load .card-head{flex-wrap:wrap}.agenda-load .card-head small{font-size:.7rem}}
+#view[data-route="planejamento"] .month-day{position:relative}
+#view[data-route="planejamento"] .agenda-journal .agenda-text{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
