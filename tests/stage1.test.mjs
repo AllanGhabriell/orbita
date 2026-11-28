@@ -18,7 +18,7 @@ const doc={
   body:{dataset:{},classList:{toggle(){}}},
   getElementById:makeElement,
   querySelectorAll(){return[]},
-  querySelector(){return {content:""}},
+  querySelector(selector){return selector.startsWith("meta")?{content:""}:null},
   addEventListener(type,handler){handlers[type]=handler}
 };
 const memory={
@@ -76,6 +76,17 @@ assert.equal(saved.goals.length,1);
 assert.equal(saved.primaryGoalId,saved.goals[0].id);
 navigate("inicio");
 assert.ok(html().includes("Engenharia da Computação"),"objetivo principal aparece no início");
+const pressArrow=(key,blocked=false)=>handlers.keydown({key,target:{closest:()=>blocked?{}:null},preventDefault(){}});
+const core=window.OrbitaCore,initialDay=core.state.date;
+pressArrow("ArrowLeft");assert.equal(core.state.date,core.addDays(initialDay,-1));
+pressArrow("ArrowRight");assert.equal(core.state.date,initialDay);
+pressArrow("ArrowLeft",true);assert.equal(core.state.date,initialDay,"campo de texto não muda a data");
+makeElement("modal-host").innerHTML="modal";
+pressArrow("ArrowLeft");assert.equal(core.state.date,initialDay,"modal bloqueia atalho");
+makeElement("modal-host").innerHTML="";
+navigate("perfil");pressArrow("ArrowRight");assert.equal(core.state.date,initialDay,"atalho exclusivo do Início");
+navigate("inicio");
+
 
 navigate("planejamento");
 assert.ok(html().includes("VISÃO SEMANAL"));
