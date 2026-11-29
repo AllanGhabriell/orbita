@@ -51,7 +51,7 @@ assert.ok(!node("view").innerHTML.includes("Conectar Supabase"),"formulário ret
 assert.ok(!node("view").innerHTML.includes("Publishable key"),"chave não exibida em campo");
 const boot=read("boot.js"),worker=read("sw.js");
 assert.match(boot,/"config\.js","smart-date\.js","app\.js"/,"configuração carrega antes do aplicativo");
-assert.match(worker,/"\.\/config\.js"/,"configuração disponível offline");
+assert.ok(worker.includes('"./config.js?v='+boot.match(/const RELEASE="([^"]+)"/)[1]+'"'),"configuração da release disponível offline");
 assert.ok(window.OrbitaCore.state.goals.length===0,"não gera usuário falso");
 
 const x={schema:1,firstAccess:"2026-11-02",goals:[],settings:{theme:"dark"},evolution:{closed:{"2026-11-01":{date:"2026-11-01",confirmed:"2026-11-02"}}}};

@@ -103,3 +103,5 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 5.61: teste Chromium atrasa stage10 e observa todas as mutações da área Planejamento, tanto acesso direto quanto navegação a partir de Início. Teste de contrato confere URLs de scripts/CSS no precache. Ao alterar release, atualizar RELEASE em boot/sw, marcadores em app/stage3/stage10 e URLs index/precache. Não garantir eliminação de cache legado em aparelhos sem confirmação. Sem apagar armazenamento pessoal.
 
 5.61 r2: teste de navegação lenta faz recarga real, não mera troca de hash. Simulação do worker verifica cache exato, offline, HTML de release diferente e rejeição de instalação incompatível. Cache renovado.
+
+5.61: contratos estáticos de mobile e etapa 5 adaptados à política de HTML atualizado pela rede e assets versionados exatos. O teste de comportamento do worker verifica a política efetivamente; não se trata de remoção de testes.

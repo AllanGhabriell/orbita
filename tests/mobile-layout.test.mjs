@@ -59,8 +59,8 @@ assert.ok(html.includes("styles.css?v=20261129-v5-61-carregamento-r2"),"CSS do p
 assert.ok(html.includes("stage2.css?v=20261129-v5-61-carregamento-r2"),"Organizar recebe CSS atualizado");
 assert.ok(html.includes("stage2.css?v=20261129-v5-61-carregamento-r2"),"CSS das prioridades de tarefas com versão atualizada");
 assert.ok(html.includes("stage3.css?v=20261129-v5-61-carregamento-r2"),"stylesheet recebe versão para superar cache antigo");
-assert.ok(sw.includes("const isAppCode="),"CSS, JS e HTML tratados como recursos atualizáveis");
-assert.ok(sw.includes("return isAppCode?online:(cached||online)"),"prioriza rede para estilo atualizado e preserva fallback offline");
+assert.ok(sw.includes("const isCode=")&&sw.includes("const isShell=")&&sw.includes("codePaths.has(url.href)"),"HTML e código possuem tratamento próprio por release");
+assert.ok(sw.includes('fetch(req,{cache:"no-cache"})')&&sw.includes('cache.match(req)')&&sw.includes('cache:"reload"'),"HTML atualizado pela rede e código versionado disponível offline sem misturar releases");
 const stage2Styles=read("stage2.css");
 assert.match(stage2Styles,/\.task-priority-high/,"prioridade alta possui estilo específico");
 assert.match(stage2Styles,/\.task-priority-medium/,"prioridade média possui estilo específico");
