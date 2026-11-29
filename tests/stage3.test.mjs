@@ -197,7 +197,7 @@ assert.equal(T.loadFor(date).studyPlanned,beforePlan+180,"duas sessões de 90min
 assert.ok(planPair.every(x=>x.rotationSlot&&x.status==="pending"&&x.subjectId===""));
 C.go("estudos");
 T.actions.openPlanner();
-assert.match(element("view").innerHTML,/Planejamento de estudos/);
+assert.match(element("view").innerHTML,/<h1>Estudos<\/h1>/);
 assert.match(element("view").innerHTML,/Copiar semana/);
 assert.doesNotMatch(element("view").innerHTML,/data-s3="quickDone"|data-s3="recordSession"/,"planejamento não executa sessões");
 const specific=T.planCreate({cycleId:planCycle.id,date,mode:"specific",subjectId:circuits.id,topicId:"topic-1",plannedMin:"45",count:1});
