@@ -69,7 +69,7 @@ function occurrence(entry,date){
  return o;
 }
 function allOn(date){
- const frozen=s.evolution?.closed?.[date];if(frozen)return frozen.activities.map(x=>({...x,date,displayTitle:x.title,occurrenceDate:date,record:{status:x.status,actualMin:x.actualMin,actualTime:x.actualTime}}));
+ const frozen=s.evolution?.closed?.[date];if(frozen)return frozen.activities.filter(x=>!x.removedEvidence).map(x=>({...x,date,displayTitle:x.title,occurrenceDate:date,record:{status:x.status,actualMin:x.actualMin,actualTime:x.actualTime}}));
  const rows=p.entries.map(x=>occurrence(x,date)).filter(Boolean);
  // Tarefas flexíveis seguem acessíveis até a conclusão, inclusive se criadas em outro dia.
  for(const entry of p.entries.filter(x=>x.type==="task"&&(!x.recurrence||x.recurrence.kind==="none")&&x.date<date)){
@@ -398,7 +398,7 @@ function confirmDeleteEntry(id,date){
 }
 function deleteEntry(id,date,scope){
  const x=find(id);if(!x)return;
- if(planningRoute()&&["task","focus"].includes(x.type)&&(!x.recurrence?.kind||x.recurrence.kind==="none")&&window.OrbitaAgenda?.inspect?.eraseEntry){try{window.OrbitaAgenda.inspect.eraseEntry(id);return;}catch(err){notify(err.message);return false;}}
+ if(["task","focus"].includes(x.type)&&(!x.recurrence?.kind||x.recurrence.kind==="none")&&window.OrbitaAgenda?.inspect?.eraseEntry){try{window.OrbitaAgenda.inspect.eraseEntry(id);return;}catch(err){notify(err.message);return false;}}
  if(scope==="one"&&x.recurrence?.kind!=="none"){if(locked(date))return notify("Dia finalizado: ocorrência protegida.");p.overrides[uidKey(id,date)]={removed:true};p.events.push({kind:"entry_deleted",id,date,scope:"one",at:new Date().toISOString()});return;}
  if(scope==="future"&&x.recurrence?.kind!=="none"){if(locked(date))return notify("Dia finalizado: o modelo passado deve ser preservado.");x.recurrence.end=D(date,-1);p.events.push({kind:"entry_deleted",id,date,scope:"future",at:new Date().toISOString()});return;}
  // Não permite apagar registros em dias já fechados, inclusive na série.

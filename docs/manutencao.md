@@ -69,3 +69,5 @@ A 5.52 inicia uma Agenda compacta: setas de teclado alternam seções, Estudos a
 
 
 5.55: exclusão de conteúdo editável com evidência, retenção limitada, proteção de merge e notas semanais futuras. Testes anteriores apontam regressões de autenticação, mural, fila, cronômetro, sincronização e Orientador; correção do escopo JS no teste da fila e referência de cache não equivale a corrigir demais falhas. Banco real não alterado. Pendências: migração de snapshots, limpeza global, proteção no servidor, compactação histórica e validação de todos os fluxos.
+
+Refinamento 5.55: a retenção usa o último estado registrado, protege itens reabertos e não lista evidência anonimizada na consulta. O bloqueio de exclusão de não recorrentes aplica-se também aos caminhos antigos quando o módulo está carregado. Clientes legados e servidor ainda não oferecem garantia de tombstones; não declarar remoção global ou anti-burla completa.

@@ -39,7 +39,7 @@ const periodEnd=(kind,date)=>{
 let period="week",referenceDate=today(),showDetails=false;
 function dayAvailability(date){const a=C.resolveAvailability(date);return a?clone(a):null;}
 function pauseInfo(date){const p1=p.dayPauses[date];if(p1)return clone(p1);const a=C.resolveAvailability(date);return a?.mode==="rest"?{kind:"planejado",reason:"Descanso habitual",registeredAt:null}:null;}
-function evaluationRows(date){return [...S2.allOn(date),...(window.OrbitaAgenda?.inspect?.evidenceRows(date)||[])];}
+function evaluationRows(date){const rows=S2.allOn(date),ids=new Set(rows.map(x=>x.id));return [...rows,...(window.OrbitaAgenda?.inspect?.evidenceRows(date)||[]).filter(x=>!ids.has(x.id))];}
 function rowsToday(date){
  return evaluationRows(date).filter(x=>!(x.type==="task"&&x.sourceDate&&x.sourceDate!==date&&x.status!=="done"&&x.dueDate!==date));
 }
@@ -70,7 +70,7 @@ function capture(date){
  const otherActual=taskRows.filter(x=>!(x.type==="focus"&&attached.has(x.id))).reduce((a,x)=>a+Number(x.actualMin||0),0);
  const availability=dayAvailability(date);
  const pause=pauseInfo(date);
- return {date,createdAt:now(),availability,availableMin:C.availabilityMinutes(availability),pause,activities:taskRows,studies:sessions,taskContext:evaluationRows(date).filter(x=>x.type==="task").map(x=>({id:x.id,title:x.displayTitle||x.title,type:"task",sourceDate:x.sourceDate||x.date,priority:x.priority||"medium",dueDate:x.dueDate||"",status:x.status||"pending",recurrence:x.recurrence?.kind||"none"})),
+ return {date,createdAt:now(),availability,availableMin:C.availabilityMinutes(availability),pause,activities:taskRows,studies:sessions,taskContext:evaluationRows(date).filter(x=>x.type==="task").map(x=>({id:x.id,title:x.displayTitle||x.title,type:"task",sourceDate:x.sourceDate||x.date,priority:x.priority||"medium",dueDate:x.dueDate||"",status:x.status||"pending",recurrence:x.recurrence?.kind||"none",...(x.removedEvidence?{removedEvidence:true}:{})})),
    plan:{studyMin:plannedStudy,otherMin:plannedOther,totalMin:plannedStudy+plannedOther},
    result:{actualStudyMin:actualStudy,actualOtherMin:otherActual,recordedStudies:sessions.filter(x=>x.actualMin!=null).length,
     recordedActivities:taskRows.filter(x=>x.actualMin!=null).length},
@@ -379,7 +379,7 @@ function showFinishedFeedback(dates,index=0){
  '<p class="note">'+E(fmt(date,true))+(dates.length>1?' · '+(index+1)+' de '+dates.length+' dias finalizados':"")+'</p>'+
  visualSummary(snap,true)+
  '<details class="evo-feedback-details"><summary>Consultar registros individuais</summary><h3>Atividades</h3><div class="review-lines">'+
- ((snap.activities||[]).map(x=>reviewLine(x.title,x.status,x.estimatedMin,x.actualMin)).join("")||'<p class="note">Nenhuma atividade.</p>')+'</div>'+
+ ((snap.activities||[]).filter(x=>!x.removedEvidence).map(x=>reviewLine(x.title,x.status,x.estimatedMin,x.actualMin)).join("")||'<p class="note">Nenhuma atividade.</p>')+'</div>'+
  '<h3>Estudos</h3><div class="review-lines">'+((snap.studies||[]).map((x,i)=>reviewStudyLine(x,i)).join("")||'<p class="note">Nenhum estudo.</p>')+'</div></details>'+
  '<div class="modal-footer"><button class="btn primary" data-s4="feedbackNext" data-index="'+(index+1)+'">'+(index===dates.length-1?"Concluir e ir para hoje":"Próximo feedback →")+'</button></div></div>');
  // A lista serve somente para navegação entre feedbacks; nenhuma alteração é permitida após o fechamento.

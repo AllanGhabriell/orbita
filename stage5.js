@@ -373,7 +373,9 @@ function checkFrozenCompatibility(local,remote){
  for(const [date,record] of Object.entries(right)){
   if(!(date in left)||stringify(left[date])!==stringify(record))return false;
  }
- if((local?.planner?.entries||[]).some(x=>Object.hasOwn(local?.planner?.erasedEntries||{},x.id)))return false;
+ const erased=local?.planner?.erasedEntries||{};
+ if((local?.planner?.entries||[]).some(x=>Object.hasOwn(erased,x.id)))return false;
+ if(Object.values(left).some(s=>[...(s.activities||[]),...(s.taskContext||[])].some(x=>Object.hasOwn(erased,x.id)&&!x.removedEvidence)))return false;
  return true;
 }
 function normalizeImportedDoc(doc){

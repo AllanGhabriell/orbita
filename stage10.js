@@ -146,8 +146,8 @@ function setRetention(n){
 function retentionCandidates(reference=day(),months=retentionMonths()){
  if(!validDate(reference)||!Number.isInteger(months)||months<2||months>12)return [];
  const cutoff=stepDate(reference,-months,"month"),p=C.state.planner||{};
- const completed=new Map();for(const [k,r] of Object.entries(p.records||{})){if(r.status!=="done")continue;const i=k.lastIndexOf("@"),id=k.slice(0,i),d=k.slice(i+1);if(validDate(d)&&(!completed.has(id)||completed.get(id)<d))completed.set(id,d);}
- return (p.entries||[]).filter(x=>x.type==="task"&&completed.has(x.id)&&completed.get(x.id)<=cutoff&&!erasureBlock(x.id)).map(x=>x.id);
+ const latest=new Map();for(const [k,r] of Object.entries(p.records||{})){const i=k.lastIndexOf("@"),id=k.slice(0,i),d=k.slice(i+1);if(validDate(d)&&d<=reference&&(!latest.has(id)||latest.get(id).date<d))latest.set(id,{date:d,status:r.status});}
+ return (p.entries||[]).filter(x=>x.type==="task"&&latest.get(x.id)?.status==="done"&&latest.get(x.id).date<=cutoff&&!erasureBlock(x.id)).map(x=>x.id);
 }
 function runRetention(){
  let count=0;for(const id of retentionCandidates()){try{eraseEntry(id);count++;}catch{break;}}return count;
@@ -171,7 +171,7 @@ function registry(){
  const p=C.state.planner||{},map=new Map();
  const ensure=(id,x={})=>{if(!map.has(id))map.set(id,{id,title:x.displayTitle||x.title||"Sem título",type:x.type||"",created:stampDate(x.createdAt),estimatedMin:x.estimatedMin,priority:x.priority,archived:archiveMap()[id]===true,occurrences:[]});return map.get(id);};
  for(const x of p.entries||[])if(x.id&&labels[x.type])ensure(x.id,x);
- for(const [date,snap] of Object.entries(C.state.evolution?.closed||{}))for(const x of snap.activities||[]){if(!x.id||!labels[x.type])continue;const r=ensure(x.id,x);r.occurrences.push({date,status:x.status||"pending",actualMin:x.actualMin,recorded:stampDate(x.recordedAt)});}
+ for(const [date,snap] of Object.entries(C.state.evolution?.closed||{}))for(const x of snap.activities||[]){if(!x.id||!labels[x.type]||x.removedEvidence||Object.hasOwn(erasedMap(),x.id))continue;const r=ensure(x.id,x);r.occurrences.push({date,status:x.status||"pending",actualMin:x.actualMin,recorded:stampDate(x.recordedAt)});}
  for(const [key,x] of Object.entries(p.records||{})){const j=key.lastIndexOf("@"),id=key.slice(0,j),date=key.slice(j+1),r=map.get(id);if(!r||!validDate(date)||r.occurrences.some(y=>y.date===date))continue;r.occurrences.push({date,status:x.status||"pending",actualMin:x.actualMin,recorded:stampDate(x.markedAt)});}
  for(const r of map.values()){r.occurrences.sort((a,b)=>b.date.localeCompare(a.date));r.completed=r.occurrences.filter(x=>x.status==="done").map(x=>x.recorded||x.date).sort().at(-1)||"";}
  return [...map.values()];
