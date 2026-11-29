@@ -240,7 +240,7 @@ case "addSlot":{const list=$("slot-list");if(list&&list.children.length<8)list.i
 case "removeSlot":{const row=button.closest(".slot-row");if(row&&row.parentElement.children.length>1)row.remove();else notify("Mantenha pelo menos um intervalo.");break;}
 case "moduleHelp":moduleModal(button.dataset.module);break;
 }}
-document.addEventListener("click",(event)=>{if(suppressDateClick&&event.detail!==0){suppressDateClick=false;event.preventDefault?.();event.stopImmediatePropagation?.();return;}const section=event.target.closest("[data-section-route]");if(section){go(section.dataset.sectionRoute);return;}const pref=event.target.closest("[data-pref-section]");if(pref){openPreferences(pref.dataset.prefSection);return;}const nav=event.target.closest("[data-nav]");if(nav){go(nav.dataset.nav);return;}const act=event.target.closest("[data-action]");if(act)handleAction(act.dataset.action,act);});
+document.addEventListener("click",(event)=>{if(suppressDateClick&&event.detail!==0){suppressDateClick=false;event.preventDefault?.();event.stopImmediatePropagation?.();return;}const section=event.target.closest("[data-section-route]");if(section){go(section.dataset.sectionRoute);return;}const pref=event.target.closest("[data-pref-section]");if(pref){openPreferences(pref.dataset.prefSection);return;}const nav=event.target.closest("[data-nav]");if(nav){if(nav.dataset.nav==="planejamento"&&window.OrbitaAgenda){go("planejamento");window.OrbitaAgenda.currentWeek();}else go(nav.dataset.nav);return;}const act=event.target.closest("[data-action]");if(act)handleAction(act.dataset.action,act);});
 document.addEventListener("submit",(event)=>{
 const form=event.target;
 const formId=form?.getAttribute?.("id")||form?.id;

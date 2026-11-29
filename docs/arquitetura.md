@@ -35,3 +35,6 @@ Na 5.51, app.js identifica a área de navegação de rotas internas por OrbitaSt
 
 
 A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJournal (chave por data). O registro pessoal é independente de evolution.closed. O merge de stage5 trata a data como unidade de conflito; o banco permanece inalterado.
+
+
+5.53: stage10.js renderiza a Agenda como visão própria, preservando ações existentes de stage2 e consultas stage3/stage6; o decorador do Início não muda. Preferências de exibição em orbita:agenda-ui:v1, somente no dispositivo. Busca reconstrói índice de entradas, registros de execução e snapshots; não altera registros históricos.

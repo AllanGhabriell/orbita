@@ -29,3 +29,6 @@
 - Não concluir/desconcluir atividades na Agenda. O Início permanece o local de execução, preservando os fluxos existentes de revisão definitiva.
 - Notas e avaliação pessoal são opcionais, por data, em planner.dayJournal, independentes dos snapshots definitivos e do motor do Orientador. A nota pessoal não é entrada de cálculo, diagnóstico ou feedback. Ausência não significa zero; nota zero é válida. Não avaliar datas futuras. Anotações podem ser editadas sem alterar fatos do fechamento. Consulta no Início apenas para datas anteriores, sem controles de edição.
 - Histórico não inventa datas de criação nem converte ausência de registro em falha. A carga usa o cálculo existente, evitando duplicação de focos vinculados a estudos.
+
+
+5.53: consulta diária usa data de criação efetivamente conhecida e data registrada de conclusão (quando não disponível, data da ocorrência). Não deduzir data de criação a partir da data planejada. Atividades de datas finalizadas continuam somente leitura. As opções de exibição não alteram conteúdo ou avaliação.

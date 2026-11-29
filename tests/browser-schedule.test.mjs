@@ -263,8 +263,8 @@ try{
 
  await page.evaluate(()=>window.OrbitaCore.go("planejamento"));
  await page.waitForSelector(".day-tile.selected .day-meta");
- assert.match(await page.$eval(".day-tile.selected .day-meta",el=>el.textContent),/3 sessão\(ões\) de estudo/,"calendário semanal conta sessões");
- await page.click('[data-s2="switchCalendar"][data-mode="month"]');
+ assert.match(await page.$eval(".day-tile.selected .day-meta",el=>el.textContent),/3 est\./,"calendário semanal conta sessões");
+ await page.select('[data-agenda-view]',"month");
  await page.waitForSelector(".month-day.selected");
  assert.match(await page.$eval(".month-day.selected span",el=>el.textContent),/3 ses\./,"calendário mensal conta sessões");
  await page.evaluate(()=>window.OrbitaCore.go("inicio"));

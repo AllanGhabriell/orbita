@@ -43,3 +43,6 @@ Na 5.51, a tela Início e seus atalhos ficam protegidos de alterações nesta et
 
 
 Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalhes em até um clique quando possível. Agenda é organização e consulta; avaliação pessoal e notas por data ficam no Planejamento. No Início, somente em datas anteriores avaliadas, acrescentar comparação discreta no fim. O restante do Início permanece protegido.
+
+
+5.53: Agenda usa barra de período curta, calendário compacto com carga integrada e painel da data selecionada. Histórico fora do painel principal, em busca paginada com filtros e ordenação. Clique direito na data abre menu contextual; botão de opções e teclado oferecem o mesmo acesso. Tipografia e cores herdadas do tema. Nenhuma mudança visual em Estudos ou Início.

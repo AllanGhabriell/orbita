@@ -60,3 +60,6 @@ A versão 5.51 inicia a reorganização das telas externas ao Início: planejame
 
 
 A 5.52 inicia uma Agenda compacta: setas de teclado alternam seções, Estudos abre em hoje, calendário mostra resumo curto, Agenda não oferece conclusão de atividades; carga semanal, notas, autoavaliação e histórico semanal de rotinas/secundárias. Comparação histórica no Início é a única exceção autorizada à proteção visual. Testes de lógica e sintaxe não substituem Chromium nem sincronização real; validar antes de integrar à main.
+
+
+5.53 reorganiza apenas a Agenda. Substitui a lista global de rotinas/secundárias por consulta paginada e registros da data, integra carga ao calendário, adiciona navegação dia/semana/mês, busca, opções locais de exibição e menu contextual. Preserva dados e autoavaliação; testes de interface precisam de Chromium, sem migração SQL.

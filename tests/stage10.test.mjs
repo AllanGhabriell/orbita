@@ -24,7 +24,17 @@ function checks(assert){
  api.put("2026-11-26",{note:"ideia"});api.put("2026-11-26",{score:null});assert.equal(api.record("2026-11-26").note,"ideia");assert.equal(api.comparison("2026-11-26"),"");
  assert.equal(api.weekly("2026-11-28").length,7);assert.equal(api.weekly("2026-11-28")[0].study,90);
  assert.deepEqual(api.history("2026-11-28","habit")[0].dates.map(x=>x.status),["Concluída","Não realizada","Pendente"]);
- assert.match(decorate("planejamento","base"),/Carga semanal/);assert.match(decorate("planejamento","base"),/Rotinas/);
+ assert.match(decorate("planejamento","base"),/agenda-track/);assert.match(decorate("planejamento","base"),/Rotinas/);assert.doesNotMatch(decorate("planejamento","base"),/agenda-history/);
+ assert.equal(api.periodTitle("2026-11-28","week"),"22–28 novembro 2026");
+ assert.equal(api.stepDate("2026-11-30",1,"month"),"2026-12-30");
+ assert.equal(api.stepDate("2026-01-31",1,"month"),"2026-02-28");
+ const rows=[{id:"1",title:"Álgebra",type:"task",created:"2026-11-26",completed:"",occurrences:[]},{id:"2",title:"Física",type:"habit",created:"2026-11-22",completed:"2026-11-25",occurrences:[{date:"2026-11-25",status:"done"}]}];
+ const s={q:"algebra",type:"all",sort:"recent",filter:"all",from:"",to:""};
+ assert.equal(api.searchRecords(rows,s)[0].id,"1");
+ assert.equal(api.searchRecords(rows,{...s,q:"",sort:"old"})[0].id,"2");
+ assert.equal(api.searchRecords(rows,{...s,q:"",filter:"completed",from:"2026-11-25",to:"2026-11-25"})[0].id,"2");
+ assert.equal(api.dayEvents("2026-11-22",rows).created[0].id,"2");
+ assert.equal(api.dayEvents("2026-11-25",rows).completed[0].id,"2");
  fail();assert.throws(()=>api.put("2026-11-26",{note:"perdida"}));assert.equal(api.record("2026-11-26").note,"ideia");
 }
 checks(assert);

@@ -1,26 +1,65 @@
-#view[data-route="planejamento"] .week-grid .day-tile{position:relative;min-height:74px;padding:8px 5px;gap:3px}
-#view[data-route="planejamento"] .week-grid .day-number{font-size:1.25rem}
-#view[data-route="planejamento"] .agenda-note-dot{position:absolute;bottom:0;right:5px;font-size:12px;opacity:.75}
-.agenda-journal,.agenda-load,.agenda-history,.agenda-compare{padding:14px}
-.agenda-journal .card-head,.agenda-load .card-head{margin-bottom:8px}
-.agenda-journal h2,.agenda-load h2,.agenda-compare h2{font-size:1rem;margin:0}
 .agenda-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.88rem;margin:8px 0 0}
 .agenda-inline{display:flex;gap:24px;flex-wrap:wrap;margin-top:8px}
 .agenda-inline strong{margin-left:7px;font-variant-numeric:tabular-nums}
-.agenda-load-grid{display:grid;gap:6px}
-.agenda-load-row{display:grid;grid-template-columns:42px minmax(0,1fr) minmax(90px,auto);align-items:center;gap:9px;font-size:.78rem;font-variant-numeric:tabular-nums}
-.agenda-track{display:flex;position:relative;height:8px;border-radius:4px;background:rgba(127,127,127,.15)}
-.agenda-track i,.agenda-track b{display:block;height:100%;background:#8e86d6}
-.agenda-track b{background:#b48d5f}
-.agenda-track em{position:absolute;height:12px;top:-2px;width:1px;background:currentColor;opacity:.8}
-.agenda-history summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none}
-.agenda-history summary::after{content:"›";opacity:.6}
-.agenda-history[open]>summary::after,.agenda-record[open]>summary::after{content:"⌄"}
-.agenda-history-list{margin-top:8px;display:grid;gap:6px}
-.agenda-record{padding:6px 0;border-top:1px solid rgba(127,127,127,.17)}
-.agenda-record summary span{flex:1;overflow-wrap:anywhere}
-.agenda-history-date{display:flex;justify-content:space-between;font-size:.8rem;margin-top:4px}
 #view[data-area="planejamento"] .study-plan-day{scroll-margin-top:12px}
-@media(max-width:520px){.agenda-journal,.agenda-load,.agenda-history,.agenda-compare{padding:10px}.agenda-load-row{grid-template-columns:34px minmax(0,1fr) minmax(85px,auto);gap:5px}.agenda-load .card-head{flex-wrap:wrap}.agenda-load .card-head small{font-size:.7rem}}
-#view[data-route="planejamento"] .month-day{position:relative}
-#view[data-route="planejamento"] .agenda-journal .agenda-text{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+/* Agenda: only its route; shared typography and palette. */
+#view[data-route="planejamento"] .view-inner{gap:10px}
+#view[data-route="planejamento"] .orb-area-tabs{margin-bottom:0}
+.agenda-shell,.agenda-context,.agenda-search,.agenda-settings,.agenda-full-history{font-family:inherit;color:var(--text);letter-spacing:inherit}
+.agenda-shell{display:grid;gap:9px;font-size:13px;min-width:0}
+.agenda-shell button,.agenda-shell select,.agenda-context button,.agenda-search input,.agenda-search select,.agenda-settings input{font-family:inherit}
+.agenda-toolbar,.agenda-nav,.agenda-tools,.agenda-day-head,.agenda-metrics,.agenda-list-head,.agenda-filters,.agenda-record-links,.agenda-journal-controls,.agenda-pager,.agenda-results-head{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.agenda-toolbar,.agenda-day-head,.agenda-list-head,.agenda-results-head{justify-content:space-between}
+.agenda-toolbar h1{font-size:clamp(16px,2vw,22px);letter-spacing:-.035em;font-weight:720;margin:0 0 0 5px;text-transform:none}
+.agenda-toolbar .btn,.agenda-shell .btn{min-height:29px;padding:5px 9px;font-size:11px}
+.agenda-view-select{min-height:29px;border:1px solid var(--border);background:var(--surface2);color:var(--text);border-radius:8px;padding:4px 7px;font-size:11px}
+#view[data-route="planejamento"] .agenda-calendar{gap:4px}
+#view[data-route="planejamento"] .agenda-calendar .day-tile,#view[data-route="planejamento"] .agenda-calendar .month-day{min-height:61px;padding:6px 7px;gap:4px;border-radius:8px;align-items:stretch;text-align:left;position:relative;justify-content:flex-start;font:inherit}
+.agenda-date-top{display:flex;align-items:center;gap:5px}
+.agenda-date-top .dow{font-size:11px!important;color:var(--muted)}
+#view[data-route="planejamento"] .agenda-calendar .day-number{font-size:17px;font-weight:720;line-height:1.15;color:inherit}
+#view[data-route="planejamento"] .agenda-calendar .today .day-number{color:var(--accent)}
+#view[data-route="planejamento"] .agenda-calendar .day-meta{display:block;color:var(--muted);font-size:10px;line-height:1.2;min-height:12px;margin:0}
+.agenda-date-note{margin-left:auto;font-size:12px;color:var(--accent)}
+.agenda-track{display:flex;position:relative;height:4px;border-radius:4px;background:var(--border);margin-top:auto}
+.agenda-track i,.agenda-track b{display:block;height:100%;background:var(--accent)}
+.agenda-track b{background:var(--warning)}
+.agenda-track em{position:absolute;height:8px;top:-2px;width:1px;background:var(--muted)}
+.agenda-weekdays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;color:var(--muted)}
+#view[data-route="planejamento"] .agenda-single-day .day-tile{width:100%;min-height:50px}
+.agenda-day-panel{padding:12px 14px;display:grid;gap:9px}
+.agenda-day-head h2{margin:0;font-size:15px;font-weight:720;letter-spacing:-.025em}
+.agenda-day-head small,.agenda-task small,.agenda-detail-line small,.agenda-result small,.agenda-metrics,.agenda-pager small,.agenda-empty{color:var(--muted);font-size:11px}
+.agenda-metrics{gap:14px}
+.agenda-metrics b{color:var(--text);font-weight:650;margin-left:3px}
+.agenda-journal{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.agenda-note-preview{min-width:0;max-width:100%;flex:1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left;background:none;border:0;color:var(--muted);font:inherit;padding:4px}
+.agenda-record-links{border-bottom:1px solid var(--border);padding-bottom:7px}
+.agenda-record-links .btn{border:0;color:var(--muted)}
+.agenda-filters .btn{border:0;color:var(--muted)}
+.agenda-filters .btn[aria-pressed="true"]{background:var(--surface3);color:var(--text)}
+.agenda-task{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border)}
+.agenda-task:last-child{border-bottom:0}
+.agenda-task>div{min-width:0;display:grid;gap:2px}
+.agenda-task strong{font-size:12px;overflow-wrap:anywhere;font-weight:650}
+.agenda-task small{display:block}
+.agenda-pager{justify-content:flex-end}
+.agenda-empty{margin:6px 0}
+.agenda-day-detail{border-top:1px solid var(--border);padding-top:7px}
+.agenda-day-detail summary,.agenda-result summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font:inherit;font-weight:650}
+.agenda-detail-line{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:12px}
+.agenda-context{position:fixed;z-index:500;min-width:165px;max-width:calc(100vw - 16px);border:1px solid var(--borderStrong);border-radius:10px;background:var(--bg2);padding:5px;box-shadow:var(--shadow);display:grid}
+.agenda-context button{background:none;border:0;border-radius:5px;text-align:left;color:var(--text);padding:8px 10px;font-size:12px;font-weight:550}
+.agenda-context button:hover,.agenda-context button:focus-visible{background:var(--surface3)}
+.agenda-search{display:grid;gap:9px}
+.agenda-search input,.agenda-search select{width:100%;min-width:0;font-size:12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:7px}
+.agenda-search-filters,.agenda-search-dates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.agenda-search-dates{grid-template-columns:repeat(2,minmax(0,1fr))}
+.agenda-search-dates label{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.agenda-result{border-bottom:1px solid var(--border);padding:9px 0}
+.agenda-result summary>div{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.agenda-result summary strong{font-size:13px;font-weight:650}
+.agenda-result-body{padding:7px 0 0}
+.agenda-settings label{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px}
+.agenda-full-history{max-height:55vh;overflow:auto}
+@media(max-width:600px){.agenda-shell{gap:7px}.agenda-toolbar h1{font-size:16px}.agenda-tools{width:100%}.agenda-day-panel{padding:10px}.agenda-metrics{gap:7px}.agenda-date-top{flex-wrap:wrap;gap:2px}.agenda-date-top .dow{font-size:9px!important}#view[data-route="planejamento"] .agenda-calendar .day-tile,#view[data-route="planejamento"] .agenda-calendar .month-day{min-height:54px;padding:4px 3px}#view[data-route="planejamento"] .agenda-calendar .day-meta{font-size:8px}.agenda-search-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}

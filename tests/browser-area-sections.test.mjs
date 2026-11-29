@@ -28,7 +28,7 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>window.ORBITA_VERSION==="5.52"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
+ await page.waitForFunction(()=>window.ORBITA_VERSION==="5.53"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.save();C.render();});
  const click=async selector=>{await page.waitForSelector(selector,{visible:true});await page.click(selector);};
  const area=()=>page.$eval("#view",e=>e.dataset.area);
@@ -37,7 +37,9 @@ try{
  assert.equal(await area(),"planejamento");
  await click('.orb-area-tabs [data-s3="openPlanner"]');assert.equal(await area(),"planejamento");assert.ok(await page.$(".study-plan-week"));
  await click('.orb-area-tabs [data-section-route="planejamento"]');assert.ok(await page.$(".week-grid"));
- assert.ok(await page.$(".agenda-load"));assert.ok(await page.$(".agenda-journal"));assert.equal(await page.$('#view [data-s2="status"]'),null);
+ assert.ok(await page.$(".agenda-load"));assert.ok(await page.$(".agenda-journal"));assert.equal(await page.$(".agenda-history"),null);
+ await page.click(".day-tile.selected",{button:"right"});assert.ok(await page.$("#agenda-context"));await page.keyboard.press("Escape");assert.equal(await page.$("#agenda-context"),null);
+ await click('[data-agenda="search"]');assert.ok(await page.$("#agenda-query"));await click('[data-action="closeModal"]');assert.equal(await page.$('#view [data-s2="status"]'),null);
  await click('[data-agenda="score"]');await page.type('#agenda-journal-form [name="score"]',"8");await page.type('#agenda-journal-form [name="text"]',"Avaliação teste");await click('#agenda-journal-form [type="submit"]');
  assert.equal(await page.evaluate(()=>window.OrbitaAgenda.inspect.record(window.OrbitaCore.today()).score),8);
  await page.keyboard.press("ArrowRight");assert.ok(await page.$(".study-plan-week"));await page.keyboard.press("ArrowLeft");assert.ok(await page.$(".agenda-journal"));
