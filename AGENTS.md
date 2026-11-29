@@ -27,3 +27,5 @@ ESCOPO.md, CHECKLIST.md e PROGRESSO.md documentam etapas anteriores; não os tra
 ## Antes de finalizar
 
 Atualize documentação técnica desatualizada, sem expor funcionamento interno em textos de usuário. Informe decisões assumidas, resultados e limitações. Preserve o escopo aprovado.
+
+- A tela Início é a referência visual e permanece protegida; não miniaturizar fontes para compactar. Avaliações definitivas anteriores são imutáveis; alterações de critérios somente prospectivas. Remoção de conteúdo não deve eliminar fatos históricos relevantes; implementar retenção apenas com migração e testes seguros, sem apagar pendências.

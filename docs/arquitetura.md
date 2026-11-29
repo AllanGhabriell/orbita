@@ -38,3 +38,6 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.53: stage10.js renderiza a Agenda como visão própria, preservando ações existentes de stage2 e consultas stage3/stage6; o decorador do Início não muda. Preferências de exibição em orbita:agenda-ui:v1, somente no dispositivo. Busca reconstrói índice de entradas, registros de execução e snapshots; não altera registros históricos.
+
+
+5.54: planner.registryArchive guarda booleano por identidade, sincronizado por merge individual. Não é o arquivamento operacional. A proteção de snapshots de stage5 exige igualdade integral; redigir títulos dentro de snapshots exigiria migração de protocolo e dados. Não há remoção automática nem migração SQL nesta versão.

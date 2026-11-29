@@ -46,3 +46,6 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 
 5.53: Agenda usa barra de período curta, calendário compacto com carga integrada e painel da data selecionada. Histórico fora do painel principal, em busca paginada com filtros e ordenação. Clique direito na data abre menu contextual; botão de opções e teclado oferecem o mesmo acesso. Tipografia e cores herdadas do tema. Nenhuma mudança visual em Estudos ou Início.
+
+
+5.54: Início é a referência visual, sem mudanças na sua interface. Usar escala e componentes equivalentes, não reduzir fonte para compactar. Agenda separa atividades e registros em painéis responsivos; setas físicas selecionam datas. Estudos rola suavemente após renderização, respeitando redução de movimento. Menu de data ancorado no viewport; formulários e checkboxes seguem componentes existentes.

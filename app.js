@@ -65,7 +65,7 @@ function sectionNavigation(area){
  if(area==="configuracoes"&&window.OrbitaStage4?.section)return tabs([["appearance","Interface",'data-pref-section="appearance"'],["mentor","Orientador",'data-pref-section="mentor"'],["timer","Cronômetro",'data-pref-section="timer"'],["data","Dados",'data-pref-section="data"'],["about","Sobre",'data-pref-section="about"']],preferenceSection);
  return "";
 }
-function go(name){if(!PAGES[name])return;route=name;history.replaceState(null,"","#"+name);render();$("view").scrollTop=0;}
+function go(name){if(!PAGES[name])return;window.OrbitaAgenda?.dismissOverlay?.();route=name;history.replaceState(null,"","#"+name);render();$("view").scrollTop=0;}
 function updateDate(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(parse(date).getTime()))return notify("Data inválida.");if(date<state.firstAccess)return notify("Você só pode voltar até o primeiro acesso.");state.date=date;save();render();}
 function render(){if(route!=="inicio"){stopDatePress();stopKeyDatePress();}applyTheme();const area=activeArea();document.querySelectorAll("[data-nav]").forEach(x=>{x.classList.toggle("active",x.dataset.nav===area);if(x.dataset.nav===area)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");});$("top-eyebrow").textContent=PAGES[area][0];$("top-title").textContent=PAGES[area][1];
 let content="";
@@ -315,6 +315,7 @@ function dismissTopLayer(){
   if((modalEdited||window.OrbitaStage8?.draftChanged?.())&&!window.confirm("Fechar sem salvar as alterações?"))return true;
   closeModal();return true;
  }
+ if(window.OrbitaAgenda?.dismissOverlay?.())return true;
  if(window.OrbitaStage8?.dismissContext?.())return true;
  if(window.OrbitaStage2?.dismissOverlay?.())return true;
  if(window.OrbitaStage7?.dismissOverlay?.())return true;
@@ -333,7 +334,7 @@ document.addEventListener("keydown",(e)=>{
  }
  if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey){stopKeyDatePress();return;}
  const key=String(e.key).toLowerCase(),arrow=["ArrowLeft","ArrowRight"].includes(e.key);
- if(activeArea()==="planejamento"&&arrow&&!e.repeat&&!shortcutBlocked(e.target)){const selector=e.key==="ArrowLeft"?'[data-section-route="planejamento"]':'[data-s3="openPlanner"]';const tab=$("view").querySelector(".orb-area-tabs "+selector);if(tab&&!tab.classList.contains("is-active")){e.preventDefault();tab.click();}return;}
+ if(route==="planejamento"&&arrow&&!shortcutBlocked(e.target)){e.preventDefault();window.OrbitaAgenda?.shiftDate?.(e.key==="ArrowLeft"?-1:1);return;}
  if(route==="inicio"&&key==="l"&&!e.repeat&&!shortcutBlocked(e.target,true)&&window.OrbitaStage8?.togglePanel){e.preventDefault();stopDatePress();stopKeyDatePress();window.OrbitaStage8.togglePanel();return;}
  if(!(route==="inicio"&&(key==="h"||arrow))&&!(route!=="inicio"&&key==="i"))return;
  if(shortcutBlocked(e.target))return;

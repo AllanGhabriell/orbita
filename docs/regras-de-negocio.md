@@ -32,3 +32,6 @@
 
 
 5.53: consulta diária usa data de criação efetivamente conhecida e data registrada de conclusão (quando não disponível, data da ocorrência). Não deduzir data de criação a partir da data planejada. Atividades de datas finalizadas continuam somente leitura. As opções de exibição não alteram conteúdo ou avaliação.
+
+
+5.54: arquivamento de consulta (planner.registryArchive) é reversível e independente da execução, não altera ocorrências nem avaliações. Novas avaliações definitivas recebem a versão de critérios; não alterar snapshots existentes. Diretriz prospectiva: exclusão definitiva de conteúdo deverá preservar fatos necessários ao histórico e impedir eliminação de falhas; retenção de secundárias encerradas configurável de 2 a 12 meses, sem apagar pendências e sem retroagir notas. Não executar limpeza automática até separar conteúdo dos snapshots, validar sincronização e backups e estabelecer migração segura. Não prometer sigilo de regras no cliente público.

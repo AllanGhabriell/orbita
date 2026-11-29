@@ -58,7 +58,7 @@ const labels={focus:"Focos",task:"Secundárias",habit:"Rotinas"};
 const statusLabel={done:"Concluída",notdone:"Não realizada",progress:"Em andamento",moved:"Remanejada",pending:"Pendente"};
 const settingsKey="orbita:agenda-ui:v1",defaults={load:true,done:true,focus:true,task:true,habit:true};
 let prefs={...defaults};try{const raw=JSON.parse(localStorage.getItem(settingsKey)||"{}");for(const k of Object.keys(defaults))if(typeof raw?.[k]==="boolean")prefs[k]=raw[k];}catch{}
-let mode="week",page=0,scope="all",searchState={q:"",type:"all",sort:"recent",filter:"all",from:"",to:"",page:0};
+let mode="week",page=0,scope="all",searchState={q:"",type:"all",sort:"recent",filter:"all",archive:"active",from:"",to:"",page:0};
 const savePrefs=()=>{try{localStorage.setItem(settingsKey,JSON.stringify(prefs));}catch{}};
 const stampDate=x=>{if(typeof x!=="string"||!x)return "";if(/^\d{4}-\d{2}-\d{2}$/.test(x))return x;const d=new Date(x);return Number.isFinite(+d)?C.iso(d):"";};
 const dateText=d=>d?d.split("-").reverse().join("/"):"—";
@@ -69,7 +69,7 @@ function periodTitle(d,view=mode){
  if(view==="day")return C.parse(d).toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"});
  if(view==="month")return C.parse(d).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
  const start=C.firstDayOfWeek(d),end=C.addDays(start,6),n=x=>Number(x.slice(-2));
- return start.slice(0,7)===end.slice(0,7)?n(start)+"–"+n(end)+" "+monthName(end)+" "+end.slice(0,4):n(start)+" "+shortMonth(start)+(start.slice(0,4)!==end.slice(0,4)?" "+start.slice(0,4):"")+" – "+n(end)+" "+shortMonth(end)+" "+end.slice(0,4);
+ return start.slice(0,7)===end.slice(0,7)?n(start)+"–"+n(end)+" de "+monthName(end)+" de "+end.slice(0,4):n(start)+" "+shortMonth(start)+(start.slice(0,4)!==end.slice(0,4)?" "+start.slice(0,4):"")+" – "+n(end)+" "+shortMonth(end)+" "+end.slice(0,4);
 }
 function range(d){return mode==="day"?[d]:mode==="month"?Array.from({length:42},(_,i)=>C.addDays(C.firstDayOfWeek(monthStart(d)),i)):days(d);}
 function stepDate(d,n,view=mode){
@@ -92,9 +92,16 @@ function calendar(d){
  return '<button type="button" class="'+cls+'" data-agenda="date" data-date="'+a(x)+'" aria-label="'+a(description)+'" title="'+a(description)+'" aria-pressed="'+selected+'" '+(x<C.state.firstAccess?"disabled":"")+'><span class="agenda-date-top">'+(mode!=="month"?'<span class="dow">'+names[C.parse(x).getDay()]+'</span>':"")+'<strong class="day-number">'+Number(x.slice(-2))+'</strong>'+(r.note||r.score!=null?'<span class="agenda-date-note" aria-hidden="true">⌄</span>':"")+'</span><span class="day-meta">'+e(meta||" ")+'</span>'+(prefs.load?'<span class="agenda-track"><i style="width:'+100*l.study/max+'%"></i><b style="width:'+100*l.other/max+'%"></b>'+(l.available!==null?'<em style="left:'+Math.min(100,100*l.available/max)+'%"></em>':"")+'</span>':"")+'</button>';
  }).join("")+'</div>';
 }
+function archiveMap(){return C.state.planner?.registryArchive||{};}
+function setArchived(id,value){
+ if(typeof id!=="string"||!registry().some(r=>r.id===id))return false;
+ const p=C.state.planner,old=p.registryArchive;p.registryArchive={...archiveMap(),[id]:!!value};
+ if(C.save()===false){if(old===undefined)delete p.registryArchive;else p.registryArchive=old;return false;}
+ return true;
+}
 function registry(){
  const p=C.state.planner||{},map=new Map();
- const ensure=(id,x={})=>{if(!map.has(id))map.set(id,{id,title:x.displayTitle||x.title||"Sem título",type:x.type||"",created:stampDate(x.createdAt),estimatedMin:x.estimatedMin,priority:x.priority,archived:!!x.archivedAt,occurrences:[]});return map.get(id);};
+ const ensure=(id,x={})=>{if(!map.has(id))map.set(id,{id,title:x.displayTitle||x.title||"Sem título",type:x.type||"",created:stampDate(x.createdAt),estimatedMin:x.estimatedMin,priority:x.priority,archived:archiveMap()[id]===true,occurrences:[]});return map.get(id);};
  for(const x of p.entries||[])if(x.id&&labels[x.type])ensure(x.id,x);
  for(const [date,snap] of Object.entries(C.state.evolution?.closed||{}))for(const x of snap.activities||[]){if(!x.id||!labels[x.type])continue;const r=ensure(x.id,x);r.occurrences.push({date,status:x.status||"pending",actualMin:x.actualMin,recorded:stampDate(x.recordedAt)});}
  for(const [key,x] of Object.entries(p.records||{})){const j=key.lastIndexOf("@"),id=key.slice(0,j),date=key.slice(j+1),r=map.get(id);if(!r||!validDate(date)||r.occurrences.some(y=>y.date===date))continue;r.occurrences.push({date,status:x.status||"pending",actualMin:x.actualMin,recorded:stampDate(x.markedAt)});}
@@ -107,7 +114,7 @@ function dayEvents(d,records=registry()){
 const norm=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR");
 function searchRecords(records,s){
  const dateIn=x=>!!x&&(!s.from||x>=s.from)&&(!s.to||x<=s.to);
- const results=records.filter(r=>(s.type==="all"||r.type===s.type)&&(!s.q||norm(r.title).includes(norm(s.q)))&&(s.filter==="created"?dateIn(r.created):s.filter==="completed"?r.occurrences.some(x=>x.status==="done"&&dateIn(x.recorded||x.date)):(!s.from&&!s.to||dateIn(r.created)||r.occurrences.some(x=>dateIn(x.date)||dateIn(x.recorded)))));
+ const results=records.filter(r=>(!s.archive||s.archive==="all"||(s.archive==="archived"?r.archived:!r.archived))&&(s.type==="all"||r.type===s.type)&&(!s.q||norm(r.title).includes(norm(s.q)))&&(s.filter==="created"?dateIn(r.created):s.filter==="completed"?r.occurrences.some(x=>x.status==="done"&&dateIn(x.recorded||x.date)):(!s.from&&!s.to||dateIn(r.created)||r.occurrences.some(x=>dateIn(x.date)||dateIn(x.recorded)))));
  return results.sort((a,b)=>s.sort==="alpha"?a.title.localeCompare(b.title,"pt-BR")||a.id.localeCompare(b.id):s.sort==="completed"?(b.completed||"").localeCompare(a.completed||"")||a.title.localeCompare(b.title,"pt-BR"):!a.created&&!b.created?a.title.localeCompare(b.title,"pt-BR"):!a.created?1:!b.created?-1:s.sort==="old"?a.created.localeCompare(b.created)||a.title.localeCompare(b.title,"pt-BR"):b.created.localeCompare(a.created)||a.title.localeCompare(b.title,"pt-BR"));
 }
 function button(label,act,extra="",cls="btn small ghost"){return '<button type="button" class="'+cls+'" data-agenda="'+act+'" '+extra+'>'+e(label)+'</button>';}
@@ -123,10 +130,10 @@ function daily(d){
  const rows=ordered.slice(page*8,page*8+8).map(x=>'<div class="agenda-task"><div><strong>'+e(x.displayTitle||x.title||"Sem título")+'</strong><small>'+e([labels[x.type],x.startTime,x.estimatedMin!=null?hours(x.estimatedMin):"",statusLabel[x.status]||"Pendente"].filter(Boolean).join(" · "))+'</small></div>'+(!closed?'<button type="button" class="btn small ghost" data-s2="moreEntry" data-id="'+a(x.id)+'" data-date="'+a(d)+'" aria-label="Gerenciar '+a(x.displayTitle||x.title)+'">⋯</button>':"")+'</div>').join("");
  const ss=C.state.evolution?.closed?.[d]?.studies||(C.state.studies?.sessions||[]).filter(x=>x.date===d&&!x.archived);
  const busy=window.OrbitaStage6?.inspect?.occupied?.(d)||[];
- return '<section class="card agenda-day-panel"><div class="agenda-day-head"><div><h2>'+e(C.dateLabel(d,true))+'</h2><small>'+e(l.rest?"Descanso":l.available==null?"Disponibilidade —":hours(l.available)+" livres")+(l.conflicts?' · '+l.conflicts+' conflitos':'')+'</small></div>'+button("⋯","menu",'aria-label="Opções do dia" data-date="'+a(d)+'"')+'</div><div class="agenda-metrics agenda-load"><span>Estudos <b>'+e(hours(l.study))+'</b></span><span>Atividades <b>'+e(hours(l.other))+'</b></span><span>Disponível <b>'+e(l.rest?"Descanso":l.available==null?"—":hours(l.available))+'</b></span></div>'+journalInline(d)+'<div class="agenda-record-links">'+button("Criadas "+ev.created.length,"daySearch",'data-filter="created"')+button("Concluídas "+ev.completed.length,"daySearch",'data-filter="completed"')+'</div><div class="agenda-list-head"><div class="agenda-filters">'+["all","focus","task","habit"].map(t=>button(t==="all"?"Tudo":labels[t],"scope",'data-type="'+t+'" aria-pressed="'+(scope===t)+'"')).join("")+'</div>'+(!closed?button("+ Adicionar","addMenu"):"")+'</div><div class="agenda-tasks">'+(rows||'<p class="agenda-empty">Sem atividades</p>')+'</div>'+(pages>1?'<div class="agenda-pager">'+button("‹","page",'data-step="-1" '+(page===0?"disabled":""))+'<small>'+(page+1)+' / '+pages+'</small>'+button("›","page",'data-step="1" '+(page+1>=pages?"disabled":""))+'</div>':"")+(ss.length?'<details class="agenda-day-detail"><summary>Estudos <small>'+ss.length+' · '+e(hours(l.study))+'</small></summary>'+ss.map(x=>'<div class="agenda-detail-line">'+e(x.discipline||window.OrbitaStage3?.inspect?.plannerLabel?.(x)||"Sessão")+'<small>'+e(hours(x.plannedMin))+'</small></div>').join("")+'</details>':"")+(busy.length?'<details class="agenda-day-detail"><summary>Compromissos <small>'+busy.length+'</small></summary>'+busy.map(x=>'<div class="agenda-detail-line">'+e(x.title)+'<small>'+e(x.start+"–"+x.end)+'</small></div>').join("")+'</details>':"")+'</section>';
+ return '<div class="agenda-day-layout"><section class="card agenda-day-panel"><div class="agenda-day-head"><div><h2>'+e(C.dateLabel(d,true))+'</h2><small>'+e(l.rest?"Descanso":l.available==null?"Disponibilidade —":hours(l.available)+" livres")+(l.conflicts?' · '+l.conflicts+' conflitos':'')+'</small></div>'+button("⋯","menu",'aria-label="Opções do dia" data-date="'+a(d)+'"')+'</div><div class="agenda-metrics agenda-load"><span>Estudos <b>'+e(hours(l.study))+'</b></span><span>Atividades <b>'+e(hours(l.other))+'</b></span><span>Disponível <b>'+e(l.rest?"Descanso":l.available==null?"—":hours(l.available))+'</b></span></div>'+'<div class="agenda-list-head"><div class="agenda-filters">'+["all","focus","task","habit"].map(t=>button(t==="all"?"Tudo":labels[t],"scope",'data-type="'+t+'" aria-pressed="'+(scope===t)+'"')).join("")+'</div>'+(!closed?button("+ Adicionar","addMenu"):"")+'</div><div class="agenda-tasks">'+(rows||'<p class="agenda-empty">Sem atividades</p>')+'</div>'+(pages>1?'<div class="agenda-pager">'+button("‹","page",'data-step="-1" '+(page===0?"disabled":""))+'<small>'+(page+1)+' / '+pages+'</small>'+button("›","page",'data-step="1" '+(page+1>=pages?"disabled":""))+'</div>':"")+(ss.length?'<details class="agenda-day-detail"><summary>Estudos <small>'+ss.length+' · '+e(hours(l.study))+'</small></summary>'+ss.map(x=>'<div class="agenda-detail-line">'+e(x.discipline||window.OrbitaStage3?.inspect?.plannerLabel?.(x)||"Sessão")+'<small>'+e(hours(x.plannedMin))+'</small></div>').join("")+'</details>':"")+(busy.length?'<details class="agenda-day-detail"><summary>Compromissos <small>'+busy.length+'</small></summary>'+busy.map(x=>'<div class="agenda-detail-line">'+e(x.title)+'<small>'+e(x.start+"–"+x.end)+'</small></div>').join("")+'</details>':"")+'</section><section class="card agenda-side"><h2>Registros</h2>'+journalInline(d)+'<div class="agenda-record-links">'+button("Criadas "+ev.created.length,"daySearch",'data-filter="created"')+button("Concluídas "+ev.completed.length,"daySearch",'data-filter="completed"')+'</div>'+button("Consultar registros","search")+'</section></div>';
 }
 function toolbar(d){
- return '<div class="agenda-toolbar"><div class="agenda-nav">'+button("‹","period",'aria-label="Período anterior" data-step="-1" '+(stepDate(d,-1)<C.state.firstAccess&&C.firstDayOfWeek(d)<=C.state.firstAccess?"disabled":""))+button("Hoje","today")+button("›","period",'aria-label="Próximo período" data-step="1"')+'<h1>'+e(periodTitle(d))+'</h1></div><div class="agenda-tools"><button class="btn small ghost" data-action="jumpDate">Ir para</button>'+button("Buscar","search")+button("Exibição","settings")+'<select class="agenda-view-select" aria-label="Visualização" data-agenda-view><option value="day" '+(mode==="day"?"selected":"")+'>Dia</option><option value="week" '+(mode==="week"?"selected":"")+'>Semana</option><option value="month" '+(mode==="month"?"selected":"")+'>Mês</option></select></div></div>';
+ return '<div class="agenda-toolbar"><div class="agenda-nav"><div class="date-nav">'+button("‹","period",'aria-label="Período anterior" data-step="-1" '+(stepDate(d,-1)<C.state.firstAccess&&C.firstDayOfWeek(d)<=C.state.firstAccess?"disabled":""),"btn square")+'<button class="btn date-button" data-action="jumpDate" title="Escolher data">'+e(periodTitle(d))+' ▾</button>'+button("›","period",'aria-label="Próximo período" data-step="1"',"btn square")+'</div>'+button("Hoje","today")+'</div><div class="agenda-tools">'+button("Buscar","search")+button("Exibição","settings")+'<select class="agenda-view-select" aria-label="Visualização" data-agenda-view><option value="day" '+(mode==="day"?"selected":"")+'>Dia</option><option value="week" '+(mode==="week"?"selected":"")+'>Semana</option><option value="month" '+(mode==="month"?"selected":"")+'>Mês</option></select></div></div>';
 }
 function decorate(route,base){
  if(route==="inicio")return base+comparison(C.state.date);
@@ -136,7 +143,8 @@ function decorate(route,base){
 }
 function selectDate(d){if(!validDate(d))return false;if(C.state.date!==d){C.state.date=d;C.save();}page=0;scope="all";C.render();return true;}
 function currentWeek(){mode="week";selectDate(day());}
-function menuClose(){document.getElementById("agenda-context")?.remove();}
+function shiftDate(n){return selectDate(C.addDays(C.state.date,n));}
+function menuClose(){const menu=document.getElementById("agenda-context");if(!menu)return false;menu.remove();return true;}
 function actionMarkup(d,onlyAdd=false){
  const closed=!!C.state.evolution?.closed?.[d]||(C.state.planner?.closedDays||[]).includes(d);
  const create=closed?"":['focus','task','habit'].map(t=>'<button type="button" data-s2="newEntry" data-type="'+t+'">+ '+({focus:"Foco",task:"Tarefa",habit:"Rotina"}[t])+'</button>').join("");
@@ -146,35 +154,35 @@ function actionMarkup(d,onlyAdd=false){
 function openMenu(d,x,y,onlyAdd=false){
  if(!editing()||!validDate(d))return;
  if(C.state.date!==d)selectDate(d);
- menuClose();const menu=document.createElement("div");menu.id="agenda-context";menu.className="agenda-context";menu.setAttribute("aria-label","Opções da data");menu.innerHTML=actionMarkup(d,onlyAdd);
- document.getElementById("view").appendChild(menu);menu.style.left=Math.max(8,Math.min(x,window.innerWidth-menu.offsetWidth-8))+"px";menu.style.top=Math.max(8,Math.min(y,window.innerHeight-menu.offsetHeight-8))+"px";menu.querySelector("button")?.focus();
+ menuClose();const menu=document.createElement("div");menu.id="agenda-context";menu.className="agenda-context";menu.setAttribute("role","group");menu.setAttribute("aria-label","Opções da data");menu.innerHTML=actionMarkup(d,onlyAdd);
+ document.body.appendChild(menu);menu.style.left=Math.max(8,Math.min(x,window.innerWidth-menu.offsetWidth-8))+"px";menu.style.top=Math.max(8,Math.min(y,window.innerHeight-menu.offsetHeight-8))+"px";menu.querySelector("button")?.focus();
 }
 function resultHtml(records,s){
  const list=searchRecords(records,s),pages=Math.max(1,Math.ceil(list.length/10));s.page=Math.max(0,Math.min(s.page,pages-1));
- return '<div class="agenda-results-head"><small>'+list.length+' registros</small><div class="agenda-pager">'+button("‹","searchPage",'data-step="-1" '+(s.page===0?"disabled":""))+'<small>'+(s.page+1)+' / '+pages+'</small>'+button("›","searchPage",'data-step="1" '+(s.page+1===pages?"disabled":""))+'</div></div>'+list.slice(s.page*10,s.page*10+10).map(r=>'<details class="agenda-result"><summary><div><strong>'+e(r.title)+'</strong><small>'+e(labels[r.type]||"Atividade")+' · Criada: '+e(dateText(r.created))+(r.completed?' · Concluída: '+e(dateText(r.completed)):"")+'</small></div><span>›</span></summary><div class="agenda-result-body">'+(r.type==="habit"?'<small>'+r.occurrences.filter(x=>x.status==="done").length+' realizadas · '+r.occurrences.filter(x=>x.status==="notdone").length+' não realizadas</small>':"")+(r.occurrences.length?r.occurrences.slice(0,15).map(x=>'<div class="agenda-detail-line"><span>'+e(dateText(x.date))+'</span><small>'+e(statusLabel[x.status]||"Sem registro")+(x.actualMin!=null?" · "+e(hours(x.actualMin)):"")+'</small></div>').join(""):'<small>Sem registros de execução</small>')+(r.occurrences.length>15?'<button type="button" data-agenda="fullHistory" data-id="'+a(r.id)+'" class="btn small ghost">Histórico completo</button>':"")+'</div></details>').join("")+(!list.length?'<p class="agenda-empty">Nenhum resultado</p>':"");
+ return '<div class="agenda-results-head"><small>'+list.length+' registros</small><div class="agenda-pager">'+button("‹","searchPage",'data-step="-1" '+(s.page===0?"disabled":""))+'<small>'+(s.page+1)+' / '+pages+'</small>'+button("›","searchPage",'data-step="1" '+(s.page+1===pages?"disabled":""))+'</div></div>'+list.slice(s.page*10,s.page*10+10).map(r=>'<details class="agenda-result"><summary><div><strong>'+e(r.title)+'</strong><small>'+e(labels[r.type]||"Atividade")+' · Criada: '+e(dateText(r.created))+(r.completed?' · Concluída: '+e(dateText(r.completed)):"")+'</small></div><span>›</span></summary><div class="agenda-result-body"><div class="agenda-result-actions">'+button(r.archived?"Desarquivar":"Arquivar","archiveRecord",'data-id="'+a(r.id)+'"')+'</div>'+(r.type==="habit"?'<small>'+r.occurrences.filter(x=>x.status==="done").length+' realizadas · '+r.occurrences.filter(x=>x.status==="notdone").length+' não realizadas</small>':"")+(r.occurrences.length?r.occurrences.slice(0,15).map(x=>'<div class="agenda-detail-line"><span>'+e(dateText(x.date))+'</span><small>'+e(statusLabel[x.status]||"Sem registro")+(x.actualMin!=null?" · "+e(hours(x.actualMin)):"")+'</small></div>').join(""):'<small>Sem registros de execução</small>')+(r.occurrences.length>15?'<button type="button" data-agenda="fullHistory" data-id="'+a(r.id)+'" class="btn small ghost">Histórico completo</button>':"")+'</div></details>').join("")+(!list.length?'<p class="agenda-empty">Nenhum resultado</p>':"");
 }
 let searchCache=[];
 const opts=(items,sel)=>items.map(([v,l])=>'<option value="'+a(v)+'" '+(v===sel?"selected":"")+'>'+e(l)+'</option>').join("");
 function searchModal(filter="all",date=""){
- searchState={q:"",type:"all",sort:"recent",filter,from:date,to:date,page:0};searchCache=registry();
- C.openModal("Registros",'<div class="agenda-search"><input id="agenda-query" data-search="q" placeholder="Pesquisar atividade ou rotina" aria-label="Pesquisar" autocomplete="off"><div class="agenda-search-filters"><select data-search="type" aria-label="Tipo">'+opts([["all","Tudo"],["focus","Focos"],["task","Secundárias"],["habit","Rotinas"]],"all")+'</select><select data-search="sort" aria-label="Ordenar">'+opts([["recent","Mais recentes"],["old","Mais antigas"],["alpha","A–Z"],["completed","Conclusão"]],"recent")+'</select><select data-search="filter" aria-label="Registros">'+opts([["all","Todos"],["created","Criadas"],["completed","Concluídas"]],filter)+'</select></div><div class="agenda-search-dates"><label>De <input type="date" data-search="from" value="'+a(date)+'"></label><label>Até <input type="date" data-search="to" value="'+a(date)+'"></label></div><div id="agenda-results">'+resultHtml(searchCache,searchState)+'</div></div>');
+ searchState={q:"",type:"all",sort:"recent",filter,archive:"active",from:date,to:date,page:0};searchCache=registry();
+ C.openModal("Registros",'<div class="agenda-search"><input id="agenda-query" data-search="q" placeholder="Pesquisar atividade ou rotina" aria-label="Pesquisar" autocomplete="off"><div class="agenda-search-filters"><select data-search="type" aria-label="Tipo">'+opts([["all","Tudo"],["focus","Focos"],["task","Secundárias"],["habit","Rotinas"]],"all")+'</select><select data-search="sort" aria-label="Ordenar">'+opts([["recent","Mais recentes"],["old","Mais antigas"],["alpha","A–Z"],["completed","Conclusão"]],"recent")+'</select><select data-search="filter" aria-label="Registros">'+opts([["all","Todos"],["created","Criadas"],["completed","Concluídas"]],filter)+'</select><select data-search="archive" aria-label="Arquivo">'+opts([["active","Não arquivadas"],["archived","Arquivadas"],["all","Todas"]],"active")+'</select></div><div class="agenda-search-dates"><label>De <input type="date" data-search="from" value="'+a(date)+'"></label><label>Até <input type="date" data-search="to" value="'+a(date)+'"></label></div><div id="agenda-results">'+resultHtml(searchCache,searchState)+'</div></div>');
  document.getElementById("agenda-query")?.focus();
 }
 function updateSearch(){const r=document.getElementById("agenda-results");if(r)r.innerHTML=resultHtml(searchCache,searchState);}
 function settingsModal(){
- C.openModal("Exibição",'<div class="agenda-settings">'+[["load","Carga no calendário"],["done","Concluídas"],["focus","Focos"],["task","Secundárias"],["habit","Rotinas"]].map(([k,l])=>'<label><span>'+l+'</span><input type="checkbox" data-agenda-pref="'+k+'" '+(prefs[k]?"checked":"")+'></label>').join("")+'</div>');
+ C.openModal("Exibição",'<div class="agenda-settings">'+[["load","Carga no calendário"],["done","Concluídas"],["focus","Focos"],["task","Secundárias"],["habit","Rotinas"]].map(([k,l])=>'<label class="checkline"><span>'+l+'</span><input type="checkbox" data-agenda-pref="'+k+'" '+(prefs[k]?"checked":"")+'></label>').join("")+'</div>');
 }
 function editing(){return document.getElementById("view")?.dataset.route==="planejamento";}
 function modal(kind){
  const d=C.state.date,r=record(d),score=kind==="score";
  if(!editing()||!validDate(d)||score&&d>day())return;
- C.openModal(score?"Avaliação":"Nota do dia",'<form id="agenda-journal-form" class="section-stack" data-kind="'+kind+'" data-date="'+a(d)+'">'+(score?'<label>Nota (0–10)<input name="score" type="number" min="0" max="10" step="0.5" value="'+a(r.score??"")+'"></label>':"")+'<label>'+ (score?"Comentário":"Nota")+'<textarea name="text" rows="4" maxlength="4000">'+e(score?r.comment||"":r.note||"")+'</textarea></label><div class="modal-footer"><button type="button" class="btn ghost" data-agenda="clear" data-kind="'+kind+'" data-date="'+a(d)+'">Limpar</button><button type="submit" class="btn primary">Salvar</button></div></form>');
+ C.openModal(score?"Avaliação":"Nota do dia",'<form id="agenda-journal-form" class="section-stack" data-kind="'+kind+'" data-date="'+a(d)+'">'+(score?'<div class="field"><label for="agenda-score">Nota (0–10)</label><input id="agenda-score" name="score" type="number" min="0" max="10" step="0.5" value="'+a(r.score??"")+'"></div>':"")+'<div class="field"><label for="agenda-comment">'+(score?"Comentário (opcional)":"Nota")+'</label><textarea id="agenda-comment" name="text" rows="4" maxlength="4000">'+e(score?r.comment||"":r.note||"")+'</textarea></div><div class="modal-footer"><button type="button" class="btn ghost" data-agenda="clear" data-kind="'+kind+'" data-date="'+a(d)+'">Limpar</button><button type="submit" class="btn primary">Salvar</button></div></form>');
 }
 
 document.addEventListener("contextmenu",ev=>{
  const b=ev.target.closest?.('[data-agenda="date"]');if(!b||!editing()||b.disabled)return;
- ev.preventDefault();openMenu(b.dataset.date,ev.clientX,ev.clientY);
-});
+ ev.preventDefault();ev.stopPropagation();openMenu(b.dataset.date,ev.clientX,ev.clientY);
+},true);
 document.addEventListener("keydown",ev=>{
  if(!editing())return;
  if(ev.key==="Escape"&&document.getElementById("agenda-context")){menuClose();ev.preventDefault();ev.stopImmediatePropagation();return;}
@@ -200,6 +208,7 @@ document.addEventListener("click",ev=>{
  else if(act==="page"){page=Math.max(0,page+Number(b.dataset.step));C.render();}
  else if(act==="search")searchModal();
  else if(act==="daySearch")searchModal(b.dataset.filter||"all",C.state.date);
+ else if(act==="archiveRecord"){const r=searchCache.find(x=>x.id===b.dataset.id);if(r&&setArchived(r.id,!r.archived)){searchCache=registry();updateSearch();}else C.notify("Não foi possível salvar.");}
  else if(act==="searchPage"){searchState.page+=Number(b.dataset.step);updateSearch();}
  else if(act==="fullHistory"){const r=searchCache.find(x=>x.id===b.dataset.id);if(r){C.openModal(r.title,'<div class="agenda-full-history">'+r.occurrences.map(x=>'<div class="agenda-detail-line">'+e(dateText(x.date))+'<small>'+e(statusLabel[x.status]||"Sem registro")+'</small></div>').join("")+'</div><button type="button" class="btn small ghost" data-agenda="backSearch">Voltar</button>');}}
  else if(act==="backSearch"){searchModal(searchState.filter,searchState.from===searchState.to?searchState.from:"");}
@@ -220,6 +229,6 @@ document.addEventListener("submit",ev=>{
  const data=new FormData(f),raw=String(data.get("score")??"");
  try{put(f.dataset.date,f.dataset.kind==="score"?{score:raw===""?null:Number(raw),comment:String(data.get("text")||"")}:{note:String(data.get("text")||"")});C.closeModal();C.render();}catch(err){C.notify(err.message);}
 });
-window.OrbitaAgenda={decorate,currentWeek,inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,registry,dayEvents,searchRecords}};
+window.OrbitaAgenda={decorate,currentWeek,shiftDate,dismissOverlay:menuClose,inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,registry,dayEvents,searchRecords,setArchived}};
 C.render();
 })();

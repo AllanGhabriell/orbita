@@ -63,3 +63,6 @@ A 5.52 inicia uma Agenda compacta: setas de teclado alternam seções, Estudos a
 
 
 5.53 reorganiza apenas a Agenda. Substitui a lista global de rotinas/secundárias por consulta paginada e registros da data, integra carga ao calendário, adiciona navegação dia/semana/mês, busca, opções locais de exibição e menu contextual. Preserva dados e autoavaliação; testes de interface precisam de Chromium, sem migração SQL.
+
+
+5.54: ergonomia Agenda/Estudos, navegação diária, menu contextual fora do contêiner de rolagem, formulários e arquivo de consulta. Versão de critérios apenas nas novas avaliações definitivas. Pendências: exclusão com anonimização e evidência, retenção automática, versionamento de avaliações agregadas e revisão de armazenamento; não aplicar limpeza destrutiva sem validação.

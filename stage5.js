@@ -134,7 +134,8 @@ function mergeDocuments(local,remote,base=null,choices={}){
     out[k]=cloneValue(rv===MISSING?lv:rv);
    }return out;
   }
-  if(name==="planner.dayJournal"){const out={};for(const k of new Set([...Object.keys(object(l)?l:{}),...Object.keys(object(r)?r:{}),...Object.keys(object(b)?b:{})])){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const v=choose(own(l,k),own(r,k),own(b,k),[...path,k],"Registro do dia · "+k);if(v!==MISSING)out[k]=v;}return out;}
+  if(name==="planner.registryArchive"){const out={};for(const k of new Set([...Object.keys(object(l)?l:{}),...Object.keys(object(r)?r:{}),...Object.keys(object(b)?b:{})])){if(["__proto__","constructor","prototype"].includes(k))continue;const v=choose(own(l,k),own(r,k),own(b,k),[...path,k],"Arquivo de registro");if(v!==MISSING)out[k]=v;}return out;}
+   if(name==="planner.dayJournal"){const out={};for(const k of new Set([...Object.keys(object(l)?l:{}),...Object.keys(object(r)?r:{}),...Object.keys(object(b)?b:{})])){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const v=choose(own(l,k),own(r,k),own(b,k),[...path,k],"Registro do dia · "+k);if(v!==MISSING)out[k]=v;}return out;}
   if(name==="planner.closedDays")return [...new Set([...(Array.isArray(l)?l:[]),...(Array.isArray(r)?r:[])])].sort();
   if(name.endsWith(".events")&&(Array.isArray(l)||Array.isArray(r))){
    const vals=[...(Array.isArray(r)?r:[]),...(Array.isArray(l)?l:[])];const unique=new Map();
