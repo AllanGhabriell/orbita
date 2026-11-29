@@ -96,3 +96,5 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 
 
 5.60: validar pesquisa tolerante e filtros, lista extensa, menu contextual, seleção, ciclos/matérias/assuntos e formulário com estilo próprio. Testes unitários de consulta e Chromium dedicado; verificar cache e versão. Não considerar regressões anteriores resolvidas sem testes.
+
+5.60 r2: índice de registros reaproveitado durante digitação, pesquisa por assunto abre matéria correspondente quando única, filtro de bloco permanece ao alternar categorias. Testes independentes de Organizar em VM e Chromium. Não confundir aprovação de sintaxe com aprovação da interface.

@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const agenda=read("stage10.js"),source=read("stage11.js");
+function checks(assert,agenda,source){
+ const start=agenda.indexOf("const norm="),end=agenda.indexOf("function searchRecords(",start);
+ const matchTextRows=new Function(agenda.slice(start,end)+"\nreturn matchTextRows;")();
+ const doc={addEventListener(){},getElementById(){return null;}},state={planner:{entries:[],blocks:[]},studies:{cycles:[],subjects:[],topics:[],methods:[],sessions:[]},goals:[]};
+ const win={OrbitaCore:{state,esc:x=>String(x),attr:x=>String(x),today:()=>"2026-11-29",render(){},save(){return true}},OrbitaStage3:{inspect:{model:state.studies}},OrbitaAgenda:{inspect:{matchTextRows}}};
+ new Function("window","document",source)(win,doc);
+ const api=win.OrbitaOrganize.inspect,s=api.defaults(),rows=[{id:"q",title:"Devolver o quadro",created:"2026-11-24",status:"done",completedDates:["2026-11-26"],priority:"high"},{id:"m",title:"Matemática",created:"2026-11-28",status:"unknown",priority:"low"},{id:"a",title:"Quadro arquivado",archived:true,created:"2026-11-29"},{id:"u",title:"Sem data"}];
+ assert.equal(api.queryRows(rows,s).list.length,3);
+ assert.equal(api.queryRows(rows,{...s,q:"quador"}).similar,true);
+ assert.equal(api.queryRows(rows,{...s,q:"quador"}).list[0].id,"q");
+ assert.equal(api.queryRows(rows,{...s,q:"MATEMATICA"}).list[0].id,"m");
+ assert.equal(api.queryRows(rows,{...s,q:"quador",archive:"archived"}).list[0].id,"a");
+ assert.equal(api.queryRows(rows,{...s,q:"quadro"}).similar,false);
+ assert.equal(api.queryRows(rows,{...s,q:"zzzzzzzz"}).list.length,0);
+ assert.equal(api.queryRows(rows,{...s,dateKind:"completed",from:"2026-11-26",to:"2026-11-26"}).list[0].id,"q");
+ assert.equal(api.queryRows(rows,{...s,from:"2026-11-25"}).list.length,1);
+ assert.equal(api.queryRows(rows,{...s,status:"unknown"}).list[0].id,"m");
+ assert.equal(api.queryRows(rows,{...s,priority:"high"}).list[0].id,"q");
+ assert.equal(api.queryRows(rows,{...s,sort:"old"}).list[0].id,"q");
+ assert.equal(api.queryRows(rows,{...s,sort:"recent"}).list[0].id,"m");
+ assert.equal(api.queryRows(rows,{...s,sort:"recent"}).list.at(-1).id,"u");
+ state.planner.entries=[{id:"q"}];api.setPins(["q","invalid"],true);assert.equal(state.planner.registryPinned.q,true);assert.equal(state.planner.registryPinned.invalid,undefined);
+ win.OrbitaCore.save=()=>false;assert.throws(()=>api.setPins(["q"],false));assert.equal(state.planner.registryPinned.q,true);
+ state.studies.cycles=[{id:"c",title:"ENEM"}];state.studies.subjects=[{id:"s",cycleId:"c",title:"Física"}];state.studies.topics=[{id:"t",subjectId:"s",title:"Termodinâmica"}];
+ assert.equal(api.queryRows(api.studyRows(),{...s,q:"termodinamica"}).list[0].id,"t");
+}
+checks(assert,agenda,source);

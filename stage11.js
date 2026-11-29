@@ -31,8 +31,9 @@ function queryRows(rows,s){
  const result=A.matchTextRows(filtered,s.q,x=>x.searchText||x.title);
  return {list:result.list.sort(sort),similar:result.similar};
 }
+let activityCache=null;
 function activityRows(){
- const p=planner(),history=new Map(A.registry().map(x=>[x.id,x]));
+ const p=planner();if(!activityCache)activityCache=new Map(A.registry().map(x=>[x.id,x]));const history=activityCache;
  return p.entries.filter(x=>x.type===category).map(x=>{
   const h=history.get(x.id),latest=h?.occurrences[0],completedDates=(h?.occurrences||[]).filter(o=>o.status==="done").map(o=>o.recorded||o.date);
   return {...x,created:h?.created||date(x.createdAt),planned:x.date,archived:!!x.archivedAt,status:latest?.status||"unknown",completed:h?.completed||"",completedDates,history:h};
@@ -90,7 +91,7 @@ function activityContent(){
 }
 function activityView(){
  const block=category==="block",s=ui[block?"block":"activity"];
- return '<section class="card org-panel"><div class="org-head"><h2>Atividades</h2><button class="btn primary" data-s2="'+(block?"newBlock":"newEntry")+'" '+(block?"":'data-type="'+category+'"')+'>+ '+(block?"Bloco":{focus:"Foco",task:"Secundária",habit:"Rotina"}[category])+'</button></div><div class="org-tabs">'+["focus","task","habit"].map(k=>btn(names[k],"category",'data-type="'+k+'" aria-pressed="'+(category===k)+'"')).join("")+btn("Blocos","category",'data-type="block" aria-pressed="'+block+'" class="org-block-tab"')+'</div>'+toolbar(s,block?"block":"activity")+'<div id="org-results">'+activityContent()+'</div></section>';
+ return '<section class="card org-panel"><div class="org-head"><h2>Atividades</h2><button class="btn primary" data-s2="'+(block?"newBlock":"newEntry")+'" '+(block?"":'data-type="'+category+'"')+'>+ '+(block?"Bloco":{focus:"Foco",task:"Secundária",habit:"Rotina"}[category])+'</button></div><div class="org-tabs">'+["focus","task","habit"].map(k=>btn(names[k],"category",'data-type="'+k+'" aria-pressed="'+(category===k)+'"')).join("")+btn("Blocos","category",'data-type="block" aria-pressed="'+block+'"')+'</div>'+toolbar(s,block?"block":"activity")+'<div id="org-results">'+activityContent()+'</div></section>';
 }
 function cycleProgress(c){
  const cur=db().subjects.find(x=>x.id===c.currentSubjectId&&!x.archived&&!x.paused)||db().subjects.filter(x=>x.cycleId===c.id&&!x.archived&&!x.paused).sort((a,b)=>a.order-b.order)[0];
@@ -104,6 +105,7 @@ function studyContent(){
  let subjects=c?db().subjects.filter(x=>x.cycleId===c.id&&(s.archive==="all"||s.archive==="archived"?(s.archive==="all"||c.archived||x.archived||db().topics.some(t=>t.subjectId===x.id&&t.archived)):!x.archived)).sort((a,b)=>a.order-b.order):[];
  if(filtered&&c&&!direct.has(c.id))subjects=subjects.filter(x=>direct.has(x.id)||result.list.some(t=>t.subjectId===x.id));
  if(subjectId&&!subjects.some(x=>x.id===subjectId))subjectId="";
+ if(filtered&&!subjectId){const matches=subjects.filter(x=>result.list.some(t=>t.kind==="topic"&&t.subjectId===x.id));if(matches.length===1)subjectId=matches[0].id;}
  const sub=subjects.find(x=>x.id===subjectId);
  return notice(result)+'<div class="org-cycle-grid">'+cycles.map(x=>{const pr=cycleProgress(x),attrs='data-kind="cycle" data-id="'+a(x.id)+'"';return '<article class="org-cycle-card '+(x.id===cycleId?"is-selected":"")+'" '+attrs+'><button type="button" class="org-cycle-pick" data-org="cycle" data-id="'+a(x.id)+'" aria-pressed="'+(x.id===cycleId)+'"><strong>'+e(x.title)+'</strong><small>'+e(x.area)+(x.archived?" · Arquivado":"")+'</small><span>'+e(pr.cur?.title||"Sem matéria ativa")+'</span><div class="study-progress"><div style="width:'+(pr.required?Math.min(100,100*pr.count/pr.required):0)+'%"></div></div><small>'+pr.count+'/'+pr.required+' sessões</small></button>'+icon("more","Opções do ciclo","menu",attrs)+'</article>';}).join("")+(cycles.length?"":'<p class="note org-empty">Nenhum ciclo encontrado.</p>')+'</div>'+(c?'<div class="org-subject-panel"><div class="org-head"><h3>Matérias</h3><button class="btn small primary" data-s3="addSubject" data-cycle="'+a(c.id)+'">+ Matéria</button></div><div class="org-subject-scroll">'+subjects.map((x,i)=>row("subject",x,'<button class="org-subject-pick" data-org="subject" data-id="'+a(x.id)+'" aria-expanded="'+(x.id===subjectId)+'"><span class="org-order">'+(i+1)+'</span>'+primary(x)+'</button>',e((x.archived?"Arquivada":x.paused?"Pausada":x.id===c.currentSubjectId?"Atual":"")+" · "+x.targetSessions+" sessões").replace(/^ · /,""),"")).join("")+(subjects.length?"":'<p class="note org-empty">Nenhuma matéria.</p>')+'</div>'+(sub?'<div class="org-topic-panel"><div class="org-head"><h3>'+e(sub.title)+'</h3><button class="btn small ghost" data-s3="newTopic" data-subject="'+a(sub.id)+'">+ Assunto</button></div><div class="org-topic-scroll">'+db().topics.filter(t=>t.subjectId===sub.id&&(s.archive==="all"||s.archive==="archived"?s.archive==="all"||c.archived||sub.archived||t.archived:!t.archived)&&(!filtered||direct.has(c.id)||direct.has(sub.id)||direct.has(t.id))).map(t=>row("topic",t,primary(t),t.archived?"Arquivado":"")).join("")+'</div></div>':"")+'</div>':"");
 }
@@ -114,7 +116,7 @@ function methodContent(){const s=ui.method,result=queryRows(methodRows(),s);retu
 function methodView(){return '<section class="card org-panel"><div class="org-head"><h2>Modalidades</h2><button class="btn primary" data-s3="newMethod">+ Modalidade</button></div>'+toolbar(ui.method,"method")+'<div id="org-results">'+methodContent()+'</div></section>';}
 function decorate(route,base){
  const mode=route==="organizar"?"activity":route==="estudos"&&window.OrbitaStage3.area()==="organizar"?(window.OrbitaStage3.section()==="methods"?"method":window.OrbitaStage3.section()==="cycle"?"":"study"):"";
- if(!mode){viewMode="";return base;}
+ activityCache=null;if(!mode){viewMode="";return base;}
  if(viewMode!==mode){selection.clear();selecting=false;}viewMode=mode;
  return mode==="activity"?activityView():mode==="study"?studyView():methodView();
 }
@@ -161,7 +163,8 @@ function setPins(ids,value){
  p.registryPinned=next;if(C.save()===false){if(old===undefined)delete p.registryPinned;else p.registryPinned=old;throw Error("Não foi possível salvar.");}
 }
 function blockEntries(id){
- category="focus";const s=ui.activity;Object.assign(s,defaults(),{block:id,filters:true});selection.clear();selecting=false;C.render();
+ const first=planner().entries.find(x=>x.blockId===id&&!x.archivedAt)||planner().entries.find(x=>x.blockId===id);
+ category=first?.type||"focus";const s=ui.activity;Object.assign(s,defaults(),{block:id,filters:true,archive:"all"});selection.clear();selecting=false;C.render();
 }
 document.addEventListener("click",ev=>{
  const b=ev.target.closest?.("[data-org]");
@@ -169,7 +172,7 @@ document.addEventListener("click",ev=>{
  const act=b.dataset.org,s=currentState();if(!s)return;ev.preventDefault();
  if(act!=="menu")closeMenu();
  try{
-  if(act==="category"){category=b.dataset.type;Object.assign(ui.activity,defaults());selection.clear();selecting=false;C.render();}
+  if(act==="category"){const block=ui.activity.block,archive=ui.activity.archive;category=b.dataset.type;Object.assign(ui.activity,defaults(),block!=="all"?{block,archive,filters:true}:{});selection.clear();selecting=false;C.render();}
   else if(act==="filters"){s.filters=!s.filters;const n=document.getElementById("org-filters");if(n)n.hidden=!s.filters;b.setAttribute("aria-expanded",String(s.filters));}
   else if(act==="clearFilters"){Object.assign(s,defaults(),{filters:true});C.render();}
   else if(act==="page"){s.page+=Number(b.dataset.step);refresh();const n=document.querySelector("#org-results .org-scroll");if(n)n.scrollTop=0;}
