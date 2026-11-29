@@ -59,3 +59,6 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.60: stage11.js/css decoram somente área organizar, após os módulos existentes. Ações de cadastro/edição usam stage2/stage3; busca aproximada reutiliza matchTextRows de stage10. Filtros/seleção em memória, sem persistência de consulta. Índice de registros usa fatos conhecidos e não cria datas. Sem migração SQL.
+
+
+5.61: o bootstrap define estado loading/ready/error e identificação única de release. Planejamento em produção renderiza somente após módulos completos e validação de compatibilidade do núcleo, Estudos e Agenda. Fallback legado existe apenas para testes isolados sem bootstrap. Cache PWA usa URLs versionadas exatas, precache com reload, sem substituir código por outra versão; mantém predecessor para abas abertas. HTML novo não contamina cache do release anterior. Não altera dados ou sincronização.

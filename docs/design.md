@@ -64,3 +64,6 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 
 5.60: Organizar mantém Atividades, Estudos, Modalidades. Pesquisa na própria tela, filtros recolhidos, ações por menu contextual, listas limitadas e paginadas, ciclos compactos e detalhes de matéria/assunto sob demanda. Usar componentes e tokens do Início, sem alterar Início. Blocos continuam opcionais. Checkboxes personalizados apenas na área e seus formulários.
+
+
+5.61: durante inicialização do Planejamento mostrar exclusivamente estado neutro breve, sem renderizar layout anterior; manter aparência definitiva e sem alterar Início.

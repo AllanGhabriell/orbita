@@ -68,12 +68,25 @@ function sectionNavigation(area){
 function go(name){if(name==="diario")name="planejamento";if(!PAGES[name])return;window.OrbitaOrganize?.dismissOverlay?.();window.OrbitaAgenda?.dismissOverlay?.();window.OrbitaStage3?.dismissOverlay?.();route=name;history.replaceState(null,"","#"+name);render();$("view").scrollTop=0;}
 function updateDate(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(parse(date).getTime()))return notify("Data inválida.");if(date<state.firstAccess)return notify("Você só pode voltar até o primeiro acesso.");state.date=date;save();render();}
 function render(){if(route!=="inicio"){stopDatePress();stopKeyDatePress();}applyTheme();const area=activeArea();document.querySelectorAll("[data-nav]").forEach(x=>{x.classList.toggle("active",x.dataset.nav===area);if(x.dataset.nav===area)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");});$("top-eyebrow").textContent=PAGES[area][0];$("top-title").textContent=PAGES[area][1];
+const production=!!window.OrbitaBootReady,planning=area==="planejamento";
+const view=$("view");
+if(production&&planning&&(window.OrbitaBootState!=="ready"||window.OrbitaAgenda?.release!==window.OrbitaRelease||window.OrbitaStage3?.release!==window.OrbitaRelease)){
+ view.dataset.route=route;view.dataset.area=area;
+ const failed=window.OrbitaBootState==="error";
+ if(view.dataset.planningLoad!==(failed?"error":"loading")){
+  view.dataset.planningLoad=failed?"error":"loading";
+  view.innerHTML=page('<section class="card" role="status"><p class="note">'+(failed?"Não foi possível carregar o Planejamento. Atualize a página.":"Carregando…")+'</p></section>');
+ }
+ if(failed)view.removeAttribute("aria-busy");else view.setAttribute("aria-busy","true");
+ return;
+}
+delete view.dataset.planningLoad;view.removeAttribute?.("aria-busy");
 let content="";
-if(["planejamento","diario"].includes(route)&&(window.OrbitaAgenda||window.OrbitaBootReady)){
- content=window.OrbitaAgenda?window.OrbitaAgenda.decorate(route,""):'<section class="card"><p class="note" role="status">Carregando agenda…</p></section>';
+if(["planejamento","diario"].includes(route)&&(production||window.OrbitaAgenda)){
+ content=window.OrbitaAgenda.decorate(route,"");
 }else{
 if(route==="inicio")content=renderHome();
-else if(route==="planejamento")content=renderWeek();
+else if(route==="planejamento"&&!production)content=renderWeek();
 else if(route==="organizar")content=renderOrganize();
 else if(route==="perfil")content=renderProfile();
 else if(route==="disponibilidade")content=renderAvailability();
@@ -372,6 +385,6 @@ if(window.matchMedia&&window.matchMedia("(hover:hover) and (pointer:fine)").matc
 document.addEventListener("pointermove",(e)=>{if(state.settings.motion===false)return;glowTarget.x=e.clientX-135;glowTarget.y=e.clientY-135;if(!glowIsActive){glowIsActive=true;$("cursor-glow").classList.add("active");if(!glowFrame)glowFrame=requestAnimationFrame(glowLoop);}},{passive:true});
 document.addEventListener("pointerleave",()=>{$("cursor-glow").classList.remove("active");});
 }
-window.OrbitaCore={get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
+window.OrbitaCore={release:"20261129-v5-61-carregamento",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
 save();render();
 })();

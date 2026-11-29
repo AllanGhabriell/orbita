@@ -37,3 +37,5 @@ Atualize documentação técnica desatualizada, sem expor funcionamento interno 
 - Modo livro do Diário é somente leitura, com folhas uniformes, paginação automática sem perda de conteúdo, transição e som opcional. Não modificar registros ao paginar; edição de dias antigos continua disponível.
 
 - Organizar é configuração simples e pesquisável; manter Atividades, Estudos e Modalidades, filtros compactos sob demanda, listas com limite de altura, menus contextuais e formulários com identidade visual do Início. Não alterar Início ou execução para compactar Organizar.
+
+- Planejamento em produção só renderiza com bootstrap pronto e módulos da mesma release. Manter cache versionado exato, sem fallback para layout antigo. Testar com módulo atrasado; nunca apagar dados do usuário para atualizar cache.

@@ -1,8 +1,11 @@
 /* Órbita: bootstrap offline-first, sem dependência de servidor no primeiro uso. */
 (async function(){
 "use strict";
-window.ORBITA_VERSION="5.60";
+window.ORBITA_VERSION="5.61";
 for(const node of document.querySelectorAll('[aria-label="Versão do Órbita"]'))node.textContent="v"+window.ORBITA_VERSION;
+const RELEASE="20261129-v5-61-carregamento";
+window.OrbitaBootState="loading";
+window.OrbitaRelease=RELEASE;
 let bootReady;window.OrbitaBootReady=new Promise(resolve=>{bootReady=resolve;});
 const KEY="orbita:stage1:v1",DB="orbita-offline-v1",STORE="documents";
 let database=null;
@@ -86,14 +89,23 @@ function load(src){
   const script=document.createElement("script");script.src=src;script.onload=resolve;script.onerror=()=>reject(Error("Não foi possível carregar "+src));document.head.appendChild(script);
  });
 }
-for(const file of ["config.js","smart-date.js","app.js","stage2.js","stage3.js","stage4.js","stage5.js","stage6.js","stage7.js","stage8.js","stage9.js","stage10.js","stage11.js"]){
- try{await load("./"+file+(file==="smart-date.js"?"?v=20261129-v5-60-organizar-r2":file==="stage2.js"?"?v=20261129-v5-60-organizar-r2":file==="stage3.js"?"?v=20261129-v5-60-organizar-r2":file==="stage4.js"?"?v=20261129-v5-60-organizar-r2":file==="stage7.js"?"?v=20261129-v5-60-organizar-r2":file==="stage8.js"?"?v=20261129-v5-60-organizar-r2":file==="app.js"?"?v=20261129-v5-60-organizar-r2":file==="stage5.js"?"?v=20261129-v5-60-organizar-r2":(file==="stage10.js"||file==="stage11.js")?"?v=20261129-v5-60-organizar-r2":file==="stage9.js"?"?v=20261121-daily-review-v5-14b":""));}catch(err){
-  console.error(err);
-  const view=document.getElementById("view");if(view)view.textContent="Não foi possível carregar o aplicativo. Verifique a conexão e atualize a página.";
-  return;
- }
+function bootFailure(err){
+ console.error(err);window.OrbitaBootState="error";
+ const view=document.getElementById("view");
+ if(view){view.removeAttribute("aria-busy");view.textContent="Não foi possível carregar o aplicativo. Verifique a conexão e atualize a página.";}
 }
+for(const file of ["config.js","smart-date.js","app.js","stage2.js","stage3.js","stage4.js","stage5.js","stage6.js","stage7.js","stage8.js","stage9.js","stage10.js","stage11.js"]){
+ try{
+  await load("./"+file+"?v="+RELEASE);
+  if(file==="app.js"&&window.OrbitaCore?.release!==RELEASE)throw Error("Versão incompatível do núcleo.");
+  if(file==="stage3.js"&&window.OrbitaStage3?.release!==RELEASE)throw Error("Versão incompatível de Estudos.");
+  if(file==="stage10.js"&&window.OrbitaAgenda?.release!==RELEASE)throw Error("Versão incompatível da Agenda.");
+ }catch(err){bootFailure(err);return;}
+}
+if(!window.OrbitaAgenda?.decorate||!window.OrbitaStage3?.decorate||!window.OrbitaCore?.render){bootFailure(Error("Planejamento incompleto."));return;}
+window.OrbitaBootState="ready";
 bootReady();
+if(document.getElementById("view")?.dataset.area==="planejamento")window.OrbitaCore.render();
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(err=>console.warn("PWA indisponível:",err));
 }

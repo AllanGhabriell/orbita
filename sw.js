@@ -1,31 +1,54 @@
 /* Órbita service worker: arquivos do app em cache; nunca intercepta dados da API Supabase. */
-const CACHE="orbita-app-20261129-v5-60-organizar-r2";
-const CORE=["./stage11.js","./stage11.js?v=20261129-v5-60-organizar-r2","./stage11.css?v=20261129-v5-60-organizar-r2","./stage10.js","./stage10.js?v=20261129-v5-60-organizar-r2","./stage10.css?v=20261129-v5-60-organizar-r2","./","./index.html","./boot.js","./boot.js?v=20261129-v5-60-organizar-r2","./config.js","./smart-date.js","./smart-date.js?v=20261129-v5-60-organizar-r2","./app.js","./app.js?v=20261129-v5-60-organizar-r2","./stage2.js","./stage2.js?v=20261129-v5-60-organizar-r2","./stage3.js","./stage3.js?v=20261129-v5-60-organizar-r2","./stage4.js","./stage4.js?v=20261129-v5-60-organizar-r2","./stage5.js","./stage5.js?v=20261129-v5-60-organizar-r2","./stage6.js","./stage7.js","./stage7.js?v=20261129-v5-60-organizar-r2","./stage8.js","./stage8.js?v=20261129-v5-60-organizar-r2","./stage9.js","./stage9.js?v=20261121-daily-review-v5-14b","./stage7.css","./stage7.css?v=20261129-v5-60-organizar-r2","./stage8.css","./stage8.css?v=20261129-v5-60-organizar-r2","./styles.css","./styles.css?v=20261129-v5-60-organizar-r2","./stage2.css","./stage2.css?v=20261129-v5-60-organizar-r2","./stage3.css","./stage3.css?v=20261129-v5-60-organizar-r2","./stage4.css","./stage4.css?v=20261129-v5-60-organizar-r2","./stage5.css","./stage5.css?v=20261129-v5-60-organizar-r2","./stage6.css","./manifest.webmanifest","./assets/orbita.svg","./assets/orbita-alarm.wav","./assets/icon-192.png","./assets/icon-512.png"];
+const CACHE="orbita-app-20261129-v5-61-carregamento";
+const RELEASE="20261129-v5-61-carregamento";
+const CORE=["./","./index.html","./boot.js?v=20261129-v5-61-carregamento","./config.js?v=20261129-v5-61-carregamento","./smart-date.js?v=20261129-v5-61-carregamento","./app.js?v=20261129-v5-61-carregamento","./stage2.js?v=20261129-v5-61-carregamento","./stage3.js?v=20261129-v5-61-carregamento","./stage4.js?v=20261129-v5-61-carregamento","./stage5.js?v=20261129-v5-61-carregamento","./stage6.js?v=20261129-v5-61-carregamento","./stage7.js?v=20261129-v5-61-carregamento","./stage8.js?v=20261129-v5-61-carregamento","./stage9.js?v=20261129-v5-61-carregamento","./stage10.js?v=20261129-v5-61-carregamento","./stage11.js?v=20261129-v5-61-carregamento","./styles.css?v=20261129-v5-61-carregamento","./stage2.css?v=20261129-v5-61-carregamento","./stage3.css?v=20261129-v5-61-carregamento","./stage4.css?v=20261129-v5-61-carregamento","./stage5.css?v=20261129-v5-61-carregamento","./stage6.css?v=20261129-v5-61-carregamento","./stage7.css?v=20261129-v5-61-carregamento","./stage8.css?v=20261129-v5-61-carregamento","./stage10.css?v=20261129-v5-61-carregamento","./stage11.css?v=20261129-v5-61-carregamento","./manifest.webmanifest?v=20261129-v5-61-carregamento","./assets/orbita.svg","./assets/orbita-alarm.wav","./assets/icon-192.png","./assets/icon-512.png"];
+const codePaths=new Set(CORE.filter(x=>x.includes("?v=")).map(x=>new URL(x,self.registration.scope).href));
+const shellPaths=new Set(["./","./index.html"].map(x=>new URL(x,self.registration.scope).pathname));
 self.addEventListener("install",event=>{
- event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting()));
+ // Reload bypasses the HTTP cache. Do not activate an incomplete release.
+ event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE.map(x=>new Request(new URL(x,self.registration.scope),{cache:"reload"})))).then(()=>self.skipWaiting()));
 });
 self.addEventListener("activate",event=>{
- event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(x=>x.startsWith("orbita-app-")&&x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));
+ // Preserve the immediate predecessor for open tabs, but never substitute a different release.
+ event.waitUntil(caches.keys().then(keys=>{
+  const old=keys.filter(x=>x.startsWith("orbita-app-")&&x!==CACHE).sort().reverse();
+  return Promise.all(old.slice(1).map(x=>caches.delete(x)));
+ }).then(()=>self.clients.claim()));
 });
 self.addEventListener("fetch",event=>{
- const req=event.request;
- if(req.method!=="GET")return;
- const url=new URL(req.url);
- if(url.origin!==self.location.origin)return; // Nunca armazenar tokens, resposta Auth ou REST.
- if(!url.pathname.startsWith(new URL(self.registration.scope).pathname))return;
- const allowed=/\.(?:html|js|css|webmanifest|svg|png|wav)$/.test(url.pathname)||url.pathname.endsWith("/orbita/");
- if(!allowed)return;
- event.respondWith(caches.match(req).then(cached=>{
-  const online=fetch(req).then(response=>{
-   if(response.ok&&response.type==="basic"){const cp=response.clone();caches.open(CACHE).then(cache=>cache.put(req,cp));}
-   return response;
-  }).catch(()=>cached||Response.error());
-  // HTML, JS e CSS precisam usar a versão mais recente enquanto online.
-  // Nunca manter CSS antigo junto com uma interface JS nova.
-  // Offline continua utilizando a cópia da versão instalada.
-  const isAppCode=/\.(?:html|js|css|webmanifest)$/.test(url.pathname)||url.pathname.endsWith("/orbita/");
-  return isAppCode?online:(cached||online);
- }));
+ const req=event.request;if(req.method!=="GET")return;
+ const url=new URL(req.url),scope=new URL(self.registration.scope);
+ if(url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;
+ const isShell=shellPaths.has(url.pathname);
+ const isCode=/\.(?:js|css|webmanifest)$/.test(url.pathname);
+ const isAsset=/\.(?:svg|png|wav)$/.test(url.pathname);
+ if(!isShell&&!isCode&&!isAsset)return;
+ event.respondWith((async()=>{
+  const cache=await caches.open(CACHE);
+  if(isShell){
+   // A new HTML release may reach an older worker: do not put it into that worker's release cache.
+   try{
+    const response=await fetch(req,{cache:"no-cache"});
+    if(!response.ok)throw Error("HTML indisponível");
+    if((await response.clone().text()).includes("boot.js?v="+RELEASE))await cache.put(new URL("./index.html",scope),response.clone());
+    return response;
+   }catch{return await cache.match(new URL("./index.html",scope))||Response.error();}
+  }
+  if(isCode){
+   // Versioned files of an installed release are immutable. Match the exact URL only.
+   if(codePaths.has(url.href)){
+    const saved=await cache.match(req);if(saved)return saved;
+    try{const response=await fetch(req,{cache:"reload"});if(response.ok)await cache.put(req,response.clone());return response;}catch{return Response.error();}
+   }
+   // A different release is allowed only on exact cache match or from the network.
+   // Never fall back to an unversioned or older script.
+   const exact=url.searchParams.has("v")?await caches.match(req):null;
+   if(exact)return exact;
+   try{return await fetch(req,{cache:"no-cache"});}catch{return Response.error();}
+  }
+  const saved=await cache.match(req);if(saved)return saved;
+  try{const response=await fetch(req);if(response.ok)await cache.put(req,response.clone());return response;}catch{return Response.error();}
+ })());
 });
 self.addEventListener("message",event=>{if(event.data?.type==="SKIP_WAITING")self.skipWaiting();});
 
