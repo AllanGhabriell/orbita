@@ -1259,6 +1259,28 @@ function timeSeries(x){
  }else for(let d=x.from;d<=x.to&&d<=today();d=add(d,1)){const v=map.get(d);points.push({label:d.slice(8)+"/"+d.slice(5,7),value:v?.studyKnown?v.studyMin/60:null,planned:v?.studyPlannedMin==null?null:v.studyPlannedMin/60});}
  return points;
 }
+// Shape-preserving cubic interpolation for display only. No values are added to the series.
+function studyCurvePaths(pts,key,xpos,ypos){
+ const nodes=pts.flatMap((p,i)=>Number.isFinite(p[key])?[{i,x:xpos(i),y:ypos(p[key])}]:[]);
+ const fmt=n=>n.toFixed(2),point=n=>fmt(n.x)+" "+fmt(n.y);
+ const slopes=nodes.slice(1).map((n,i)=>(n.y-nodes[i].y)/(n.x-nodes[i].x));
+ const tangent=nodes.map((n,i)=>{
+  if(nodes.length<2)return 0;
+  if(i===0)return slopes[0];if(i===nodes.length-1)return slopes[i-1];
+  const a=slopes[i-1],b=slopes[i];if(!a||!b||Math.sign(a)!==Math.sign(b))return 0;
+  const h0=n.x-nodes[i-1].x,h1=nodes[i+1].x-n.x,w1=2*h1+h0,w2=h1+2*h0;
+  return (w1+w2)/(w1/a+w2/b);
+ });
+ let path=nodes.length?"M"+point(nodes[0]):"",bridge="";
+ for(let i=1;i<nodes.length;i++){
+  const a=nodes[i-1],b=nodes[i],h=(b.x-a.x)/3,lo=Math.min(a.y,b.y),hi=Math.max(a.y,b.y);
+  const clamp=y=>Math.max(lo,Math.min(hi,y));
+  const curve="C"+fmt(a.x+h)+" "+fmt(clamp(a.y+h*tangent[i-1]))+" "+fmt(b.x-h)+" "+fmt(clamp(b.y-h*tangent[i]))+" "+point(b);
+  if(b.i-a.i>1){bridge+="M"+point(a)+curve;path+="M"+point(b);}
+  else path+=curve;
+ }
+ return {path,bridge};
+}
 function studyTrendChart(x){
  const pts=timeSeries(x),known=pts.some(p=>p.value!==null),planned=pts.some(p=>p.planned!==null);
  if(!known&&!planned)return '<div class="orb-chart-empty" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4v16h18M7 15l4-4 4 2 5-7"/></svg><strong>Sem registros de estudo neste período</strong><small>Quando houver estudos planejados ou tempo registrado, eles aparecerão aqui.</small></div>';
@@ -1269,9 +1291,10 @@ function studyTrendChart(x){
  for(let i=0;i<=4;i++){const val=step*i,y=ypos(val);svg+='<line x1="'+left+'" x2="'+right+'" y1="'+y+'" y2="'+y+'" class="orb-chart-grid"/><text x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end">'+E(String(val).replace(".",","))+'h</text>';}
  svg+='<path d="M'+left+' '+top+'V'+bottom+'H'+right+'" class="orb-chart-axis"/>';
  for(const [key,klass] of [["planned","planned"],["value","actual"]]){
-  let path="",connected=false;pts.forEach((p,i)=>{if(p[key]===null){connected=false;return;}path+=(connected?"L":"M")+xpos(i).toFixed(2)+" "+ypos(p[key]).toFixed(2)+" ";connected=true;});
+  const {path,bridge}=studyCurvePaths(pts,key,xpos,ypos);
+  if(bridge)svg+='<path d="'+bridge+'" class="orb-chart-bridge '+klass+'" aria-hidden="true"/>';
   if(path)svg+='<path d="'+path+'" class="orb-chart-line '+klass+'"/>';
-  pts.forEach((p,i)=>{if(p[key]!==null)svg+='<circle cx="'+xpos(i)+'" cy="'+ypos(p[key])+'" r="'+(pts.length>16?2.3:3.3)+'" class="orb-chart-point '+klass+'"/>';});
+  pts.forEach((p,i)=>{if(p[key]!==null)svg+='<circle cx="'+xpos(i)+'" cy="'+ypos(p[key])+'" r="'+(pts.length>16?2:3)+'" class="orb-chart-point '+klass+'"/>';});
  }
  const stride=Math.max(1,Math.ceil((pts.length-1)/6));
  pts.forEach((p,i)=>{if(i===0||i===pts.length-1||(i%stride===0&&pts.length-1-i>=stride*.65))svg+='<text x="'+xpos(i)+'" y="194" text-anchor="middle">'+E(p.label)+'</text>';});
@@ -1281,7 +1304,7 @@ function studyTrendChart(x){
   const desc=p.label+" · Realizado: "+labelHours(p.value)+" · Planejado: "+labelHours(p.planned);
   svg+='<g class="orb-chart-hit" tabindex="0" role="img" aria-label="'+E(desc)+'"><rect class="orb-chart-hitbox" x="'+start+'" y="'+top+'" width="'+Math.max(1,end-start)+'" height="'+(bottom-top)+'"/><g class="orb-chart-tooltip" pointer-events="none"><line x1="'+px+'" x2="'+px+'" y1="'+top+'" y2="'+bottom+'" class="orb-chart-crosshair"/><rect x="'+tx+'" y="24" width="185" height="64" rx="8"/><text x="'+(tx+10)+'" y="40">'+E(p.label)+'</text><text class="actual" x="'+(tx+10)+'" y="59">Realizado: '+E(labelHours(p.value))+'</text><text class="planned" x="'+(tx+10)+'" y="77">Planejado: '+E(labelHours(p.planned))+'</text></g></g>';
  });
- return '<div class="orb-chart-legend"><span class="actual">Realizado</span><span class="planned">Planejado</span></div>'+svg+'</svg><p class="note">'+(!known?"Ainda não há tempo de estudo registrado. ":"")+'Lacunas indicam ausência de registro, não zero.</p>';
+ return '<div class="orb-chart-legend"><span class="actual">Realizado</span><span class="planned">Planejado</span></div>'+svg+'</svg><p class="note">'+(!known?"Ainda não há tempo de estudo registrado. ":"")+'Traços suaves e finos ligam registros separados por dias sem dados; não representam horas registradas.</p>';
 }
 function overviewPeriod(x){
  const n=x.count,rate=focusRate(n),source=x.final?"Relatório definitivo":"Análise provisória",noData=x.days.length===0;

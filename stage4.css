@@ -371,3 +371,9 @@ body[data-theme="light"] #view[data-area="perfil"] .evo-period-chart{--chart-act
 .orb-chart-empty svg{width:29px;height:29px}
 .orb-chart-empty strong{color:var(--text);font-size:15px}
 .orb-chart-empty small{font-size:12px;max-width:340px;line-height:1.5}
+
+/* 5.64 — curvas contínuas: conexões visuais sobre lacunas mais finas, sem pontos fictícios. */
+#view[data-area="perfil"] .orb-chart-line.actual,#view[data-area="perfil"] .orb-chart-line.planned{stroke-width:2.2}
+#view[data-area="perfil"] .orb-chart-bridge{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.78;pointer-events:none}
+#view[data-area="perfil"] .orb-chart-bridge.actual{stroke:var(--chart-actual)}
+#view[data-area="perfil"] .orb-chart-bridge.planned{stroke:var(--chart-planned)}
