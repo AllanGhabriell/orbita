@@ -1,7 +1,7 @@
 /* Órbita: bootstrap offline-first, sem dependência de servidor no primeiro uso. */
 (async function(){
 "use strict";
-window.ORBITA_VERSION="5.59";
+window.ORBITA_VERSION="5.60";
 for(const node of document.querySelectorAll('[aria-label="Versão do Órbita"]'))node.textContent="v"+window.ORBITA_VERSION;
 let bootReady;window.OrbitaBootReady=new Promise(resolve=>{bootReady=resolve;});
 const KEY="orbita:stage1:v1",DB="orbita-offline-v1",STORE="documents";
@@ -86,8 +86,8 @@ function load(src){
   const script=document.createElement("script");script.src=src;script.onload=resolve;script.onerror=()=>reject(Error("Não foi possível carregar "+src));document.head.appendChild(script);
  });
 }
-for(const file of ["config.js","smart-date.js","app.js","stage2.js","stage3.js","stage4.js","stage5.js","stage6.js","stage7.js","stage8.js","stage9.js","stage10.js"]){
- try{await load("./"+file+(file==="smart-date.js"?"?v=20261128-v5-59-paginas":file==="stage2.js"?"?v=20261128-v5-59-paginas":file==="stage3.js"?"?v=20261128-v5-59-paginas":file==="stage4.js"?"?v=20261128-v5-59-paginas":file==="stage7.js"?"?v=20261128-v5-59-paginas":file==="stage8.js"?"?v=20261128-v5-59-paginas":file==="app.js"?"?v=20261128-v5-59-paginas":file==="stage5.js"?"?v=20261128-v5-59-paginas":file==="stage10.js"?"?v=20261128-v5-59-paginas":file==="stage9.js"?"?v=20261121-daily-review-v5-14b":""));}catch(err){
+for(const file of ["config.js","smart-date.js","app.js","stage2.js","stage3.js","stage4.js","stage5.js","stage6.js","stage7.js","stage8.js","stage9.js","stage10.js","stage11.js"]){
+ try{await load("./"+file+(file==="smart-date.js"?"?v=20261129-v5-60-organizar":file==="stage2.js"?"?v=20261129-v5-60-organizar":file==="stage3.js"?"?v=20261129-v5-60-organizar":file==="stage4.js"?"?v=20261129-v5-60-organizar":file==="stage7.js"?"?v=20261129-v5-60-organizar":file==="stage8.js"?"?v=20261129-v5-60-organizar":file==="app.js"?"?v=20261129-v5-60-organizar":file==="stage5.js"?"?v=20261129-v5-60-organizar":(file==="stage10.js"||file==="stage11.js")?"?v=20261129-v5-60-organizar":file==="stage9.js"?"?v=20261121-daily-review-v5-14b":""));}catch(err){
   console.error(err);
   const view=document.getElementById("view");if(view)view.textContent="Não foi possível carregar o aplicativo. Verifique a conexão e atualize a página.";
   return;

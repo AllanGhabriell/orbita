@@ -50,3 +50,6 @@
 
 
 5.59: paginação é somente apresentação, não altera texto, anexos, notas nem snapshots. Percorrer apenas datas que têm notas, continuar em folhas adicionais do mesmo dia antes de avançar a outra data. Ao voltar de um dia, abrir a última folha do diário anterior. Edição histórica permanece independente da avaliação. Preferências de som e papel são locais.
+
+
+5.60: Organizar é configuração, não execução. Filtros não alteram registros. Situação de atividade representa última ocorrência registrada; ausência de registro é distinta de pendência. Arquivamento operacional distinto de arquivo de consulta. Seleção múltipla permite destacar/retirar destaque, sem exclusão coletiva. Cópia por data reaproveita validações existentes. Preservar ações e histórico, sem mudança nas avaliações.

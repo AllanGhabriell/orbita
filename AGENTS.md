@@ -35,3 +35,5 @@ Atualize documentação técnica desatualizada, sem expor funcionamento interno 
 - Diário é recurso integrado à Agenda, não uma aba separada: cada data pode ter título e múltiplas notas; preservar conteúdo legado e avaliações. Ações redundantes de Estudos ficam em menus contextuais, sem eliminar arraste nem acesso por teclado/toque. Rotinas podem ser ocultadas de Tudo, sem modificar execução.
 
 - Modo livro do Diário é somente leitura, com folhas uniformes, paginação automática sem perda de conteúdo, transição e som opcional. Não modificar registros ao paginar; edição de dias antigos continua disponível.
+
+- Organizar é configuração simples e pesquisável; manter Atividades, Estudos e Modalidades, filtros compactos sob demanda, listas com limite de altura, menus contextuais e formulários com identidade visual do Início. Não alterar Início ou execução para compactar Organizar.

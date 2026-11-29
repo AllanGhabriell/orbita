@@ -56,3 +56,6 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.59: stage10 mede altura do conteúdo no DOM, segmenta blocos longos com Range preservando marcação sanitizada e quebras; anexos ficam em caixas de altura limitada. Páginas são mantidas em memória apenas para o diário em leitura, recalculadas em resize. Áudio de papel sintetizado por Web Audio, sem dependência externa. Sem alteração do documento sincronizado ou SQL.
+
+
+5.60: stage11.js/css decoram somente área organizar, após os módulos existentes. Ações de cadastro/edição usam stage2/stage3; busca aproximada reutiliza matchTextRows de stage10. Filtros/seleção em memória, sem persistência de consulta. Índice de registros usa fatos conhecidos e não cria datas. Sem migração SQL.

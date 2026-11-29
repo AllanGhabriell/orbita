@@ -61,3 +61,6 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 
 5.59: modo livro com folhas de tamanho uniforme em cada tamanho de tela, sem rolagem interna de leitura. Paginar pelo espaço real; cabeçalho e número de folha discretos. Virada nos dois sentidos, som de papel opcional, tema claro/escuro e acesso discreto à edição do diário da data exibida. Respeitar redução de movimento. Não mudar Agenda, Estudos ou Início fora do livro.
+
+
+5.60: Organizar mantém Atividades, Estudos, Modalidades. Pesquisa na própria tela, filtros recolhidos, ações por menu contextual, listas limitadas e paginadas, ciclos compactos e detalhes de matéria/assunto sob demanda. Usar componentes e tokens do Início, sem alterar Início. Blocos continuam opcionais. Checkboxes personalizados apenas na área e seus formulários.

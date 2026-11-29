@@ -93,3 +93,6 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 
 
 5.59: testes de transição de páginas em VM e teste Chromium dedicado ao livro, incluindo texto longo sem perda, dimensões, datas esparsas, retorno à edição, preferências e viewport móvel. Validar aparência e áudio perceptivo separadamente; execução automática não comprova som real. Regressões preexistentes permanecem fora do escopo. Atualizar cache e versão visível.
+
+
+5.60: validar pesquisa tolerante e filtros, lista extensa, menu contextual, seleção, ciclos/matérias/assuntos e formulário com estilo próprio. Testes unitários de consulta e Chromium dedicado; verificar cache e versão. Não considerar regressões anteriores resolvidas sem testes.

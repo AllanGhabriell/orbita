@@ -65,7 +65,7 @@ function sectionNavigation(area){
  if(area==="configuracoes"&&window.OrbitaStage4?.section)return tabs([["appearance","Interface",'data-pref-section="appearance"'],["mentor","Orientador",'data-pref-section="mentor"'],["timer","Cronômetro",'data-pref-section="timer"'],["data","Dados",'data-pref-section="data"'],["about","Sobre",'data-pref-section="about"']],preferenceSection);
  return "";
 }
-function go(name){if(name==="diario")name="planejamento";if(!PAGES[name])return;window.OrbitaAgenda?.dismissOverlay?.();window.OrbitaStage3?.dismissOverlay?.();route=name;history.replaceState(null,"","#"+name);render();$("view").scrollTop=0;}
+function go(name){if(name==="diario")name="planejamento";if(!PAGES[name])return;window.OrbitaOrganize?.dismissOverlay?.();window.OrbitaAgenda?.dismissOverlay?.();window.OrbitaStage3?.dismissOverlay?.();route=name;history.replaceState(null,"","#"+name);render();$("view").scrollTop=0;}
 function updateDate(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(parse(date).getTime()))return notify("Data inválida.");if(date<state.firstAccess)return notify("Você só pode voltar até o primeiro acesso.");state.date=date;save();render();}
 function render(){if(route!=="inicio"){stopDatePress();stopKeyDatePress();}applyTheme();const area=activeArea();document.querySelectorAll("[data-nav]").forEach(x=>{x.classList.toggle("active",x.dataset.nav===area);if(x.dataset.nav===area)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");});$("top-eyebrow").textContent=PAGES[area][0];$("top-title").textContent=PAGES[area][1];
 let content="";
@@ -87,6 +87,7 @@ if(window.OrbitaStage6&&typeof window.OrbitaStage6.decorate==="function")content
  if(window.OrbitaStage8&&typeof window.OrbitaStage8.decorate==="function")content=window.OrbitaStage8.decorate(route,content);
 if(window.OrbitaCouncilExport?.decorate)content=window.OrbitaCouncilExport.decorate(route,content);
  if(window.OrbitaAgenda?.decorate)content=window.OrbitaAgenda.decorate(route,content);
+ if(area==="organizar"&&window.OrbitaOrganize?.decorate)content=window.OrbitaOrganize.decorate(route,content);
 }
 $("view").dataset.route=route;$("view").dataset.area=area;$("view").innerHTML=page((route==="inicio"?"":sectionNavigation(area))+content);if(route==="inicio")for(const control of document.querySelectorAll('#view [data-action="goToday"]')){control.title="Hoje (H)";control.setAttribute("aria-keyshortcuts","H");}window.OrbitaStage8?.afterRender?.(route);window.OrbitaStage4?.afterRender?.(route);window.OrbitaStage5?.afterRender?.(route);window.OrbitaAgenda?.afterRender?.(route);}
 function dateNavigator(){const current=state.date===today();return '<div class="date-nav"><button type="button" class="btn square" data-action="prevDay" '+(addDays(state.date,-1)<state.firstAccess?"disabled":"")+' aria-label="Dia anterior" title="Dia anterior (←)" aria-keyshortcuts="ArrowLeft">‹</button><button type="button" class="btn date-button" data-action="jumpDate" title="Escolher data · H: hoje"'+(current?' aria-current="date"':'')+'><span class="'+(current?'date-label is-today':'date-label')+'">'+esc(shortDate(state.date))+'</span> ▾</button><button type="button" class="btn square" data-action="nextDay" aria-label="Próximo dia" title="Próximo dia (→)" aria-keyshortcuts="ArrowRight">›</button></div>';}
@@ -320,6 +321,7 @@ function dismissTopLayer(){
   if((modalEdited||window.OrbitaStage8?.draftChanged?.())&&!window.confirm("Fechar sem salvar as alterações?"))return true;
   closeModal();return true;
  }
+ if(window.OrbitaOrganize?.dismissOverlay?.())return true;
  if(window.OrbitaAgenda?.dismissOverlay?.())return true;
  if(window.OrbitaStage8?.dismissContext?.())return true;
  if(window.OrbitaStage2?.dismissOverlay?.())return true;

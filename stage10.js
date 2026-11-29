@@ -213,6 +213,7 @@ function distance(a,b){
 }
 function exactMatch(title,q){return words(q).every(w=>norm(title).includes(w));}
 function similarMatch(title,q){const target=words(title);return words(q).every(w=>norm(title).includes(w)||w.length>=4&&w.length<=60&&target.some(t=>Math.abs(t.length-w.length)<=2&&distance(t,w)<=(w.length>=7?2:1)));}
+function matchTextRows(rows,q,label){const exact=rows.filter(r=>exactMatch(label(r),q));if(exact.length||!words(q).length)return {list:exact,similar:false};const list=rows.filter(r=>similarMatch(label(r),q));return {list,similar:!!list.length};}
 function searchRecords(records,s){
  const dateIn=x=>!!x&&(!s.from||x>=s.from)&&(!s.to||x<=s.to);
  const results=records.filter(r=>(!s.archive||s.archive==="all"||(s.archive==="archived"?r.archived:!r.archived))&&(s.type==="all"||r.type===s.type)&&(!s.pinnedOnly||r.pinned)&&(!s.q||exactMatch(r.title,s.q))&&(s.filter==="created"?dateIn(r.created):s.filter==="completed"?r.occurrences.some(x=>x.status==="done"&&dateIn(x.recorded||x.date)):(!s.from&&!s.to||dateIn(r.created)||r.occurrences.some(x=>dateIn(x.date)||dateIn(x.recorded)))));
@@ -751,6 +752,6 @@ document.addEventListener("submit",ev=>{
  const data=new FormData(f),raw=String(data.get("score")??"");
  try{put(f.dataset.date,f.dataset.kind==="score"?{score:raw===""?null:Number(raw),comment:String(data.get("text")||"")}:{note:String(data.get("text")||"")});if(f.dataset.return==="diary")diaryModal(f.dataset.date);else C.closeModal();C.render();}catch(err){C.notify(err.message);}
 });
-window.OrbitaAgenda={decorate,currentWeek,shiftDate,navigateKey,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:menuClose,inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
+window.OrbitaAgenda={decorate,currentWeek,shiftDate,navigateKey,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:menuClose,inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,matchTextRows,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
 C.render();
 })();
