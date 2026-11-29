@@ -119,3 +119,5 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 
 
 5.65: testar invariância ao adicionar/remover sessão sem execução, maior tempo real sob contexto comparável, registros ausentes e parciais, disponibilidade reduzida, foco vinculado não cumprido e avaliações definitivas. Testar gráfico padrão e comparação recolhida, totais e filtros. Não declarar CI completo antes de confirmar. Pendências anteriores permanecem.
+
+5.65 r2: revisão do resumo individual de ciclos e dos avisos de exclusão; previsões de estudos não entram na cobrança por descarte. Teste study-real dedicado inclui invariância a duração prevista, pendências, não realizadas, registros parciais, disponibilidade e vínculo de objetivo. Renovação do identificador de cache.

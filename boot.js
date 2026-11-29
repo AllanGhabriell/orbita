@@ -3,7 +3,7 @@
 "use strict";
 window.ORBITA_VERSION="5.65";
 for(const node of document.querySelectorAll('[aria-label="Versão do Órbita"]'))node.textContent="v"+window.ORBITA_VERSION;
-const RELEASE="20261129-v5-65-estudo-real";
+const RELEASE="20261129-v5-65-estudo-real-r2";
 window.OrbitaBootState="loading";
 window.OrbitaRelease=RELEASE;
 let bootReady;window.OrbitaBootReady=new Promise(resolve=>{bootReady=resolve;});

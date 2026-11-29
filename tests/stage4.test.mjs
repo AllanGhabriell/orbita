@@ -254,7 +254,7 @@ V.model.closed[nextDay]=makeDaily(nextDay,2,180,3);
 V.model.closed[restDay]=makeDaily(restDay,0,0,0,0,true);
 let insight=V.weeklyStudyInsights(baselineDay,restDay,false);
 assert.ok(insight.items.some(i=>i.key==="record-"+recordDay&&i.tone==="good"&&i.body.includes("3 sessões")),"novo máximo de sessões reconhecido");
-assert.ok(insight.items.some(i=>i.key==="paceCheck-"+nextDay&&i.tone==="attention"),"queda isolada com plano incompleto recebe atenção");
+assert.ok(insight.items.some(i=>i.key==="paceCheck-"+nextDay&&i.tone==="attention"),"variação substancial do tempo registrado recebe atenção");
 assert.ok(!insight.items.some(i=>i.key==="paceCheck-"+restDay),"descanso não é queda de desempenho");
 V.model.closed[nextDay]=makeDaily(nextDay,2,180,2,240);
 insight=V.weeklyStudyInsights(baselineDay,restDay,false);

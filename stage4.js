@@ -227,7 +227,7 @@ function reviewTone(snap,final=false){
  const model=dailyModel(snap,final),rate=model.rate;
  if(rate===null)return {kind:rest?"rest":"unknown",label:rest?"Descanso registrado":"Sem dados suficientes",description:rest?"Respeite seu descanso. Retome seus compromissos quando estiver disponível.":"Ainda não tenho compromissos registrados para avaliar este dia.",rate:null,quote:null};
  const kind=rate>=80?"good":rate>=60?"mid":"bad",label=rate>=90?"Excelente desempenho":rate>=80?"Muito bom":rate>=70?"Bom desempenho, com ajustes":rate>=60?"Cumprimento parcial":"Abaixo do planejado";
- const sections=[],focusGap=n.foci-n.doneFocus,studyGap=n.plannedStudy-n.studiesDone,habitGap=n.habitCount-n.habitDone;
+ const sections=[],focusGap=n.foci-n.doneFocus,habitGap=n.habitCount-n.habitDone;
  const addSection=(title,tone,items)=>{const unique=[...new Set(items.filter(Boolean))];if(unique.length)sections.push({title,tone,items:unique});};
  const focusItems=[],studyItems=[],habitItems=[],taskItems=[];
  const allFocus=n.foci>0&&n.doneFocus===n.foci;
@@ -505,9 +505,9 @@ function legacyMentorAnalysis(){
  const c=all.count,w=week.count,b=previous.count;
  const nowMs=Date.now(),recent=7*86400000;
  const inRecent=x=>{const t=Date.parse(x||"");return Number.isFinite(t)&&t<=nowMs&&nowMs-t<=recent;};
- const events=[...(p.events||[]),...(studies.events||[])];
- const deleted=events.filter(x=>inRecent(x.at)&&["entry_deleted","session_deleted","planner_removed"].includes(x.kind)).reduce((n,x)=>n+(Array.isArray(x.ids)?x.ids.length:1),0);
- const created=events.filter(x=>inRecent(x.at)&&["entry_created","sessions_created","planner_created"].includes(x.kind)).reduce((n,x)=>n+(Array.isArray(x.ids)?x.ids.length:1),0);
+ const events=p.events||[];
+ const deleted=events.filter(x=>inRecent(x.at)&&["entry_deleted"].includes(x.kind)).reduce((n,x)=>n+(Array.isArray(x.ids)?x.ids.length:1),0);
+ const created=events.filter(x=>inRecent(x.at)&&["entry_created"].includes(x.kind)).reduce((n,x)=>n+(Array.isArray(x.ids)?x.ids.length:1),0);
  const lastMinute=(p.entries||[]).filter(x=>{
   if(!x.createdAt||x.recurrence?.kind!=="none")return false;
   const status=p.records?.[x.id+"@"+x.date],start=Date.parse(x.createdAt),end=Date.parse(status?.markedAt||"");
@@ -1226,7 +1226,7 @@ function mentorActivitySummary(x){
  }).join("");
  const seen=Object.keys(ev.visitedDays||{}).filter(day=>day>=x.from&&day<=x.to&&day<=today()).length;
  const high=taskHistory(today(),true).filter(v=>v.priority==="high"&&!v.completed).length;
- return '<section class="card evo-boss-usage"><div class="card-head"><div><h2>Execução do planejamento</h2><p class="note">Quanto você está planejando e quanto realmente entrega?</p></div></div>'+
+ return '<section class="card evo-boss-usage"><div class="card-head"><div><h2>Atividades e estudos</h2></div></div>'+
  '<div class="evo-boss-activity-grid">'+cards+'</div><div class="evo-boss-usage-foot"><span>◷ '+seen+' dia(s) com abertura registrada neste período</span><span>◉ '+high+' tarefa(s) de alta prioridade ainda pendente(s)</span></div>'+
  '<p class="note">Acompanhe o que você entregou e o que ainda precisa resolver.</p></section>';
 }
@@ -1289,7 +1289,7 @@ function overviewPeriod(x){
  let html='<div class="row-between"><div><div class="overline">EVOLUÇÃO · '+E(source.toUpperCase())+'</div><h2 style="margin:7px 0">'+E(fmt(x.from,false))+' — '+E(fmt(x.to,false))+'</h2></div><div class="row">'+C.tag(x.final?"Consolidado":"Provisório",x.final?"good":"warn")+'</div></div>';
  if(noData)return html+'<section class="card orb-chart-empty" role="status"><strong>Sem registros neste período</strong><small>Selecione outro período para consultar seu histórico.</small></section>';
  if(!x.final)html+='<p class="note">Período em andamento ou com registros ainda não finalizados.</p>';
- html+='<div class="metrics-grid">'+metric("Compromissos",rate==null?"—":rate+"",n.doneFocus+" de "+n.focus+" focos concluídos")+metric("Horas reais de estudo",n.knownStudyMinutes?minutes(n.studyActualMin):"—",n.missingStudyTimes+" sessões sem tempo")+metric("Sessões concluídas",String(n.studiesDone),n.daysWithStudy+" dias com tempo registrado")+metric("Descansos",n.rest+" planejado(s)",n.unplannedPauses+" pausa(s) extraordinária(s)")+'</div>';
+ html+='<div class="metrics-grid">'+metric("Compromissos",rate==null?"—":rate+"",n.doneFocus+" de "+n.focus+" focos concluídos")+metric("Horas reais de estudo",n.knownStudyMinutes?minutes(n.studyActualMin):"—",n.daysWithStudy+" dias com registro")+metric("Sessões concluídas",String(n.studiesDone),n.daysWithStudy+" dias com tempo registrado")+metric("Descansos",n.rest+" planejado(s)",n.unplannedPauses+" pausa(s) extraordinária(s)")+'</div>';
  html+=mentorActivitySummary(x);
  html+=previousComparison(x);
  html+='<section class="card evo-period-chart"><div class="card-head"><h2>Evolução do tempo de estudo</h2></div>'+studyTrendChart(x)+'</section>';
@@ -1310,11 +1310,12 @@ function overviewPeriod(x){
  reportRow("Dias com compromissos abertos",String(n.open))+
  reportRow("Dias sem registros",String(n.unobserved))+
  '</div></details>';
- html+='<details class="card evo-extra evo-period-chart"><summary>Planejamento de estudos</summary><div class="evo-rows">'+reportRow("Horas previstas",minutes(x.days.reduce((sum,d)=>sum+Number(d.studyPlannedMin||0),0)))+reportRow("Sessões concluídas / previstas",n.studiesDone+" / "+n.study)+reportRow("Sessões não realizadas",String(n.studiesNotDone))+reportRow("Sessões parciais",String(n.partial))+'</div>'+studyTrendChart(x,true)+'</details>';
+
  const areas=Object.entries(x.byArea).sort((a,b)=>b[1]-a[1]);
  const subjects=Object.entries(x.byDiscipline).sort((a,b)=>b[1]-a[1]);
  if(subjects.length)html+='<section class="card"><div class="card-head"><h2>Horas por matéria</h2></div><div class="evo-rows">'+subjects.map(([name,num])=>reportRow(E(name),minutes(num))).join("")+'</div></section>';
  if(areas.length)html+='<section class="card"><div class="card-head"><h2>Horas por área de estudo</h2></div><div class="evo-rows">'+areas.map(([name,num])=>reportRow(E(name),minutes(num))).join("")+'</div><p class="note">Uma matéria pode aparecer em várias áreas; suas horas pertencem apenas à área de cada sessão.</p></section>';
+ html+='<details class="card evo-extra evo-period-chart"><summary>Planejamento de estudos</summary><div class="evo-rows">'+reportRow("Horas previstas",minutes(x.days.reduce((sum,d)=>sum+Number(d.studyPlannedMin||0),0)))+reportRow("Sessões concluídas / previstas",n.studiesDone+" / "+n.study)+reportRow("Sessões não realizadas",String(n.studiesNotDone))+reportRow("Sessões parciais",String(n.partial))+'</div>'+studyTrendChart(x,true)+'</details>';
  return html;
 }
 function reportRow(left,right){return '<div class="row-between evo-row"><span>'+left+'</span><strong>'+E(right)+'</strong></div>';}
