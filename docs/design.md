@@ -52,3 +52,6 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 
 5.56: Planejamento é ambiente de análise e decisão, Início de execução. Agenda não gera layout legado durante boot. Estudos: grade de quatro dias e três na linha seguinte em desktop, cartões uniformes com rolagem interna; responsividade em larguras menores. Busca e exibição por ícones com rótulos acessíveis; filtros sob demanda. Diário e mensagens em janelas, sem modificar o Início quando não houver mensagens.
+
+
+5.57: Estudos preserva grade uniforme; menu contextual por botão direito, teclado e botão discreto (toque sempre acessível). Remover rótulos redundantes de histórico e finalização; borda identifica dia anterior ainda não revisado. Dias de distribuição usam seletores compactos. Diário é seção de escrita independente, com título opcional, notas individuais e prévia de formatação; mensagens futuras acessíveis por ícone e modo discreto padrão. Rotinas fora de Tudo por padrão, acessíveis pela aba específica; opção reversível. Não preencher espaço com conteúdo sem propósito.

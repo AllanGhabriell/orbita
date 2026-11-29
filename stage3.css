@@ -563,3 +563,25 @@
 .study-summary-toggle[aria-expanded=true] .study-summary-chevron{transform:rotate(0)}
 .study-summary-toggle:hover .study-summary-chevron,.study-summary-toggle:focus-visible .study-summary-chevron{opacity:1}
 .study-summary-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
+
+/* Study cards: unobtrusive context actions, no historical labels. */
+.study-plan-item{position:relative}
+.study-plan-context-trigger{position:absolute;right:4px;top:4px;min-width:24px;padding:3px 5px;opacity:0;transition:opacity .12s}
+.study-plan-item:hover .study-plan-context-trigger,.study-plan-item:focus-within .study-plan-context-trigger{opacity:1}
+.study-plan-item-body{padding-right:15px}
+.study-day-context-trigger{min-width:24px;padding:3px 5px;font-size:12px}
+.study-plan-day-head{position:relative}
+.study-plan-day-footer{grid-template-columns:1fr}
+.study-plan-day.is-awaiting-review{border:1px solid var(--warning);filter:none}
+.study-plan-day.is-awaiting-review .study-plan-day-title strong{color:var(--warning)}
+.study-batch-days-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.study-batch-day{position:relative;display:grid;place-items:center;min-width:0;padding:0!important;border:0!important;background:transparent!important}
+.study-batch-day input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.study-batch-day span{display:grid;place-items:center;min-height:36px;width:100%;border:1px solid var(--border);border-radius:9px;background:var(--surface2);font-size:12px;cursor:pointer}
+.study-batch-day input:checked+span{border-color:var(--accent);background:var(--surface3);color:var(--text);font-weight:700}
+.study-batch-day input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.study-batch-available{display:flex;align-items:center;gap:10px;font-size:12px;cursor:pointer}
+.study-batch-available input{appearance:none;flex:none;width:18px;height:18px;border:1px solid var(--borderStrong);border-radius:6px;background:var(--surface2);display:grid;place-items:center}
+.study-batch-available input:checked{background:var(--accent);border-color:var(--accent)}
+.study-batch-available input:checked:after{content:"";width:8px;height:4px;transform:rotate(-45deg);border-left:2px solid white;border-bottom:2px solid white}
+@media(hover:none){.study-plan-context-trigger{opacity:1}}

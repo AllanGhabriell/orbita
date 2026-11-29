@@ -41,3 +41,6 @@
 
 
 5.56: pesquisa exata por palavras normalizadas primeiro, aproximações somente sem resultado exato, respeitar filtros. Destaque é independente de prioridade e arquivo, protege contra exclusão direta e retenção. Cópia cria nova identidade sem execução. Rotinas reutilizam frequência existente; exceções apenas futuras, registros já informados e datas fechadas protegidos; liberar período em curso preserva parte passada. Diário usa planner.dayJournal existente, consulta paginada por data/texto; balanço usa snapshot sem reavaliar. Mensagem pessoal tem data e modo de entrega; recebimento quando o Início está no dia atual, inclusive atrasadas; confirmação explícita, opção guardar no diário. Sem mensagens em segundo plano nem recorrência nesta versão. Sem mudança nos critérios de notas.
+
+
+5.57: diário por data mantém nota legada, título e lista de notas independentes; editar/excluir nota não altera avaliação ou execução. Formatação restrita, sem HTML arbitrário; imagens raster compactadas, até quatro por nota e orçamento global do diário. Mensagens guardadas passam a ser notas próprias. Nenhuma alteração no motor de avaliação. Configuração de rotinas em Tudo é apenas visual. Preservar ações de cópia e edição de estudos por menu contextual e arraste.

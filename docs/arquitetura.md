@@ -47,3 +47,6 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.56: app.js encaminha Agenda diretamente a OrbitaAgenda e mostra estado neutro até carregamento; boot.js atualiza os dois indicadores visuais de versão. Novos mapas opcionais planner.registryPinned, routineExceptions, futureMessages, merge por identidade no stage5. Sem alteração SQL. Diário usa mapa existente; mensagens e exceções não são entradas do motor de avaliação. Rotinas consultam exceções em occDate preservando registros. Limitações anteriores de retenção e backend permanecem.
+
+
+5.57: rota diario pertence à área planejamento. planner.dayJournal conserva campos legados e acrescenta title/notes; merge continua por data. Reutiliza compactação raster de stage8, com limite adicional e checagem de tamanho do documento. Não há migração SQL. Formatação baseada em texto e marcação segura renderizada após escape; não armazenar HTML. Menu de estudos no body para não cortar pela rolagem interna.

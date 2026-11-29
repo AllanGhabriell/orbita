@@ -3,7 +3,7 @@
 const STORAGE="orbita:stage1:v1";
 const DAYS=["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
 const SHORT=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
-const PAGES={inicio:["SEU ESPAÇO","Meu dia"],planejamento:["CALENDÁRIO","Planejamento"],organizar:["SUAS ÁREAS","Organizar"],perfil:["SEU HISTÓRICO","Perfil e evolução"],disponibilidade:["SEU TEMPO","Disponibilidade"],configuracoes:["PREFERÊNCIAS","Configurações"],estudos:["ESTUDOS","Ciclos de estudo"],evolucao:["ANÁLISES","Minha evolução"],fechamento:["REGISTROS","Fechamento do dia"]};
+const PAGES={inicio:["SEU ESPAÇO","Meu dia"],planejamento:["CALENDÁRIO","Planejamento"],diario:["CALENDÁRIO","Diário"],organizar:["SUAS ÁREAS","Organizar"],perfil:["SEU HISTÓRICO","Perfil e evolução"],disponibilidade:["SEU TEMPO","Disponibilidade"],configuracoes:["PREFERÊNCIAS","Configurações"],estudos:["ESTUDOS","Ciclos de estudo"],evolucao:["ANÁLISES","Minha evolução"],fechamento:["REGISTROS","Fechamento do dia"]};
 const $=(id)=>document.getElementById(id);
 const iso=(d)=>{const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,"0");const day=String(d.getDate()).padStart(2,"0");return y+"-"+m+"-"+day;};
 const parse=(s)=>{const a=String(s).split("-").map(Number);return new Date(a[0],a[1]-1,a[2],12);};
@@ -55,21 +55,21 @@ function empty(icon,title,text,button){return '<section class="card empty-state"
 function page(content){return '<div class="view-inner">'+content+'</div>';}
 let preferenceSection="appearance";
 function openPreferences(section="appearance"){if(["appearance","mentor","timer","data","about"].includes(section))preferenceSection=section;go("configuracoes");}
-function activeArea(){if(route==="estudos")return window.OrbitaStage3?.area?.()||"organizar";if(route==="evolucao"||route==="fechamento")return "perfil";return route;}
+function activeArea(){if(route==="diario")return "planejamento";if(route==="estudos")return window.OrbitaStage3?.area?.()||"organizar";if(route==="evolucao"||route==="fechamento")return "perfil";return route;}
 function sectionNavigation(area){
  const study=window.OrbitaStage3?.section?.(),evolution=window.OrbitaStage4?.section?.();
  const tabs=(items,current)=>'<nav class="orb-area-tabs" aria-label="Seções de '+esc(PAGES[area][1])+'">'+items.map(([key,label,attrs])=>'<button type="button" class="orb-area-tab'+(key===current?" is-active":"")+'" '+attrs+' aria-current="'+(key===current?"page":"false")+'">'+esc(label)+'</button>').join("")+'</nav>';
- if(area==="planejamento"&&window.OrbitaStage3?.area)return tabs([["agenda","Agenda",'data-section-route="planejamento"'],["planner","Estudos",'data-s3="openPlanner"']],route==="planejamento"?"agenda":study);
+ if(area==="planejamento"&&window.OrbitaStage3?.area)return tabs([["agenda","Agenda",'data-section-route="planejamento"'],["planner","Estudos",'data-s3="openPlanner"'],["diary","Diário",'data-section-route="diario"']],route==="planejamento"?"agenda":route==="diario"?"diary":study);
  if(area==="organizar"&&window.OrbitaStage3?.area)return tabs([["activities","Atividades",'data-section-route="organizar"'],["library","Estudos",'data-s3="openStudies"'],["methods","Modalidades",'data-s3="openMethods"']],route==="organizar"?"activities":study==="methods"?"methods":"library");
  if(area==="perfil"&&window.OrbitaStage4?.section)return tabs([["goals","Objetivos",'data-section-route="perfil"'],["mentor","Orientador",'data-s4="mentorOpen"'],["stats","Estatísticas",'data-s4="viewStats"'],["studyStats","Estudos",'data-s3="studyStats"'],["timing","Cronômetro",'data-s4="viewTiming"']],route==="perfil"?"goals":route==="estudos"?"studyStats":route==="fechamento"?"":evolution);
  if(area==="configuracoes"&&window.OrbitaStage4?.section)return tabs([["appearance","Interface",'data-pref-section="appearance"'],["mentor","Orientador",'data-pref-section="mentor"'],["timer","Cronômetro",'data-pref-section="timer"'],["data","Dados",'data-pref-section="data"'],["about","Sobre",'data-pref-section="about"']],preferenceSection);
  return "";
 }
-function go(name){if(!PAGES[name])return;window.OrbitaAgenda?.dismissOverlay?.();route=name;history.replaceState(null,"","#"+name);render();$("view").scrollTop=0;}
+function go(name){if(!PAGES[name])return;window.OrbitaAgenda?.dismissOverlay?.();window.OrbitaStage3?.dismissOverlay?.();route=name;history.replaceState(null,"","#"+name);render();$("view").scrollTop=0;}
 function updateDate(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(parse(date).getTime()))return notify("Data inválida.");if(date<state.firstAccess)return notify("Você só pode voltar até o primeiro acesso.");state.date=date;save();render();}
 function render(){if(route!=="inicio"){stopDatePress();stopKeyDatePress();}applyTheme();const area=activeArea();document.querySelectorAll("[data-nav]").forEach(x=>{x.classList.toggle("active",x.dataset.nav===area);if(x.dataset.nav===area)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");});$("top-eyebrow").textContent=PAGES[area][0];$("top-title").textContent=PAGES[area][1];
 let content="";
-if(route==="planejamento"&&(window.OrbitaAgenda||window.OrbitaBootReady)){
+if(["planejamento","diario"].includes(route)&&(window.OrbitaAgenda||window.OrbitaBootReady)){
  content=window.OrbitaAgenda?window.OrbitaAgenda.decorate(route,""):'<section class="card"><p class="note" role="status">Carregando agenda…</p></section>';
 }else{
 if(route==="inicio")content=renderHome();
