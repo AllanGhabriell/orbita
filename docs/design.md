@@ -76,3 +76,6 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 
 5.64 (substitui a apresentação de lacunas da 5.63): gráfico temporal de linhas suaves, com curvas cúbicas que passam pelos pontos reais, ligações sólidas mais finas entre dias sem dados, verde para realizado e violeta para planejado. Pontos discretos somente em datas com dados; explicar a ligação e manter detalhe por data como sem registro quando ausente. Sem alterar Início.
+
+
+5.65 (substitui hierarquia 5.64): manter curva suave do tempo efetivamente estudado em destaque; gráfico comparativo de planejamento apenas em seção recolhida. Estudos mostra tempo, sessões concluídas sem denominador e média por dia com estudo. Grupos somente planejados ficam fora da lista de realizações. Preservar indicadores de cumprimento de focos, rotinas e tarefas. Início protegido.

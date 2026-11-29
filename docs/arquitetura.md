@@ -71,3 +71,6 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.64: studyCurvePaths em stage4 gera curvas cúbicas com controles limitados ao intervalo dos extremos, separa segmentos adjacentes de pontes sobre lacunas e não extrapola. timeSeries permanece intacta; interpolação é exclusivamente geométrica, sem novos dados ou alteração de cálculos.
+
+
+5.65: stage4 studyEvidence/studyCredit usam registros efetivos, contexto e histórico anterior; studyDay e carga longitudinal não dependem de vagas sem execução. stage3.summarize expõe dias com estudo; stage11 apresenta totais e matérias efetivas. Gráfico principal somente realizado; comparação opcional em detalhes. Sem migração SQL ou alteração de snapshots.

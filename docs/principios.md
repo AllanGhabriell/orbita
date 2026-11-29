@@ -7,3 +7,5 @@ O aplicativo deve ser exigente, não complacente nem arbitrário. Importância n
 O Orientador apresenta fatos e propostas de ação, sem explicar a lógica de pontuação. Não atribui intenções, diagnostica saúde, mede valor pessoal ou promete resultados de aprendizagem a partir de horas. Descanso e disponibilidade são condições reais, não metas de preenchimento de cada minuto.
 
 O proprietário autoriza alterações; discussões e simulações não são publicação. Preferir melhorias incrementais, preservando dados e decisões anteriores.
+
+Planejamento de sessões de estudo organiza intenções; estatísticas e Orientador priorizam execução efetiva e progresso sustentável. Cadastrar mais ou menos sessões previstas não deve beneficiar nem prejudicar a avaliação acadêmica por si só.

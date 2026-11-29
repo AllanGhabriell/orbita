@@ -45,3 +45,5 @@ Atualize documentação técnica desatualizada, sem expor funcionamento interno 
 - Gráfico de tempo permanece em linhas contínuas de cores distintas; não converter lacunas em zero. Durações de estudos são minutos, C.hoursLabel recebe horas; testar unidade de exibição sem modificar dados.
 
 - Na 5.64, continuidade visual do gráfico é permitida por curvas suaves entre pontos conhecidos, com pontes sólidas mais finas para lacunas; não estimar, armazenar ou exibir valores fictícios nem extrapolar além dos registros.
+
+- 5.65: sessões de estudo planejadas são informação de consulta, não critério de nota. Priorizar minutos efetivos e ritmo comparável; não confundir ausência de registro com zero. Gráfico principal de tempo real; comparação recolhida. Focos vinculados não perdem responsabilidade. Preservar avaliações definitivas e Início.

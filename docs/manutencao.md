@@ -116,3 +116,6 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 
 
 5.64: testar curvas de um ponto, lacunas, zero real, ausência total, extremos, limites dos controles cúbicos, ausência de extrapolação, contagem de pontos e legibilidade no Chromium. Renovar release e conferir publicação separadamente dos testes.
+
+
+5.65: testar invariância ao adicionar/remover sessão sem execução, maior tempo real sob contexto comparável, registros ausentes e parciais, disponibilidade reduzida, foco vinculado não cumprido e avaliações definitivas. Testar gráfico padrão e comparação recolhida, totais e filtros. Não declarar CI completo antes de confirmar. Pendências anteriores permanecem.

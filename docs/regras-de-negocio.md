@@ -62,3 +62,6 @@
 
 
 5.64: ligação visual de pontos conhecidos através de lacunas é autorizada no gráfico de tempo; a ausência continua nula e sem valor no detalhe, sem ponto fictício, extrapolação ou efeito nas estatísticas e avaliações. Esta exceção é somente visual e não muda a regra de registros históricos.
+
+
+5.65: previsões das sessões permanecem consultáveis, sem determinar avaliação. Considerar tempo efetivo, histórico comparável e disponibilidade; estudo parcial registrado é trabalho real. Ausência de duração não comprova falha. Focos, rotinas e secundárias conservam seus critérios; foco vinculado não cumprido continua avaliado. Notas definitivas armazenadas permanecem imutáveis; novos fechamentos usam nova versão. Não recuperar sessões excluídas retroativamente.

@@ -28,3 +28,7 @@ Citações separadas do diagnóstico: trechos reais de obras identificadas, auto
 - tests/stage4.test.mjs: cenários e invariantes obrigatórios.
 
 Registros anteriores à captura de goalId e taskContext têm informação histórica mais limitada. Não reescrever snapshots antigos nem inferir ligações atuais retroativamente.
+
+
+## 5.65 — prioridade à execução real (substitui a regra anterior de crédito por sessão prevista)
+Planejamento de estudos é informação, não denominador da nota. Avaliar tempo real conforme histórico comparável e disponibilidade, inclusive estudos parciais; sem evidência de duração não inferir falha. Reconhecer esforço registrado sem exigir cumprimento de uma previsão nem transformar recorde em obrigação. Não penalizar número de sessões previstas ou não realizadas isoladamente. Estudos efetivamente vinculados ao objetivo mantêm relevância; compromisso de foco não cumprido permanece avaliado mesmo se associado a uma sessão. Notas definitivas guardadas não são recalculadas; metas de avaliação anteriores são identificadas como tal. A comparação semanal permanece sujeita à suficiência dos registros.
