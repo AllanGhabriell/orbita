@@ -67,3 +67,6 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 
 5.61: durante inicialização do Planejamento mostrar exclusivamente estado neutro breve, sem renderizar layout anterior; manter aparência definitiva e sem alterar Início.
+
+
+5.62: Perfil e Evolução mantém Objetivos, Orientador, Estatísticas, Estudos e Cronômetro. Listas limitadas, filtros recolhíveis, menu contextual para objetivos, gráficos legíveis e lacunas explícitas. Dicas de aprendizagem pesquisáveis no Orientador e Estudos. Início protegido.

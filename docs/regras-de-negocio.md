@@ -53,3 +53,6 @@
 
 
 5.60: Organizar é configuração, não execução. Filtros não alteram registros. Situação de atividade representa última ocorrência registrada; ausência de registro é distinta de pendência. Arquivamento operacional distinto de arquivo de consulta. Seleção múltipla permite destacar/retirar destaque, sem exclusão coletiva. Cópia por data reaproveita validações existentes. Preservar ações e histórico, sem mudança nas avaliações.
+
+
+5.62: filtros são exclusivamente de consulta; ausência de tempo registrado não equivale a zero. Dicas são sugestões baseadas em registros, não avaliação da aprendizagem nem obrigação. Nenhuma mudança nas regras do Orientador ou snapshots.

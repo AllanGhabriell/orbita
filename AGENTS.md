@@ -39,3 +39,5 @@ Atualize documentação técnica desatualizada, sem expor funcionamento interno 
 - Organizar é configuração simples e pesquisável; manter Atividades, Estudos e Modalidades, filtros compactos sob demanda, listas com limite de altura, menus contextuais e formulários com identidade visual do Início. Não alterar Início ou execução para compactar Organizar.
 
 - Planejamento em produção só renderiza com bootstrap pronto e módulos da mesma release. Manter cache versionado exato, sem fallback para layout antigo. Testar com módulo atrasado; nunca apagar dados do usuário para atualizar cache.
+
+- Perfil e Evolução é consulta e análise; limitar listas, preservar avaliações e fatos, distinguir ausência de registro de zero, manter dicas pedagógicas separadas da cobrança e relatório do Conselho no fim.

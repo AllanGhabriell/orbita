@@ -105,3 +105,6 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 5.61 r2: teste de navegação lenta faz recarga real, não mera troca de hash. Simulação do worker verifica cache exato, offline, HTML de release diferente e rejeição de instalação incompatível. Cache renovado.
 
 5.61: contratos estáticos de mobile e etapa 5 adaptados à política de HTML atualizado pela rede e assets versionados exatos. O teste de comportamento do worker verifica a política efetivamente; não se trata de remoção de testes.
+
+
+5.62: testar gráficos com e sem dados, consulta de objetivos, agrupamentos de estudo, histórico de cronômetro e orientações. Manter relatório do Conselho ao fim. Testes dedicados profile-chart e browser-profile; não declarar aprovação antes do CI. Renovar release e confirmar CI.

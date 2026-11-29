@@ -62,3 +62,6 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.61: o bootstrap define estado loading/ready/error e identificação única de release. Planejamento em produção renderiza somente após módulos completos e validação de compatibilidade do núcleo, Estudos e Agenda. Fallback legado existe apenas para testes isolados sem bootstrap. Cache PWA usa URLs versionadas exatas, precache com reload, sem substituir código por outra versão; mantém predecessor para abas abertas. HTML novo não contamina cache do release anterior. Não altera dados ou sincronização.
+
+
+5.62: stage11 fornece consultas de objetivos, estudos e cronômetro; stage3.summarize conserva snapshots. stage4.timeSeries acrescenta planejamento aos pontos. stage6 reaproveita relatório de dicas no agendamento. stage7 expõe histórico filtrável. Sem mudanças SQL.
