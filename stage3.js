@@ -1217,7 +1217,7 @@ function submission(id,data){
  if(requested!=="notdone"){x.evidence={questions,correct,quality};logs("learning_evidence",{sessionId:x.id,questions,correct,quality});}save();close();render();notify(x.status==="done"?"Sessão concluída.":"Registro atualizado.");return;
  }
 }
-function closeStudyPlanMenu(){const n=$("s3-plan-context");if(!n)return false;n.remove();return true;}
+function closeStudyPlanMenu(){const n=$("s3-plan-context");if(typeof n?.remove!=="function")return false;n.remove();return true;}
 function openStudyPlanMenu(id,date,anchor,point){
  closeStudyPlanMenu();
  if(screen!=="planner"||document.getElementById("view")?.dataset.area!=="planejamento")return;
