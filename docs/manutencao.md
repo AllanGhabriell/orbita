@@ -83,3 +83,6 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 5.57 refinamento: sem duplicação das sessões na Agenda, filtro de rotinas por ícone, edição de nota preserva posição, teste Chromium verifica menu de cópia do dia por botão direito. Identificador de cache renovado após ajuste.
 
 5.57 r3: corrigido seletor coletivo do teste Chromium e proteção da função de fechamento de menu em ambientes simulados. Novos testes não considerados aprovados antes da execução.
+
+
+5.58: verificar seleção e comandos de editor no Chromium, escape de HTML, preservação de notas, modo livro e lacunas, navegação em três níveis, controle de nota e rotinas recolhidas. Medição local prospectiva, livro usa páginas por data roláveis e não paginação tipográfica automática. Editor usa comandos nativos do navegador; compatibilidade precisa de teste. Sem alterar Início ou critérios. Pendências de retenção/backend permanecem.

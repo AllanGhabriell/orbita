@@ -28,7 +28,7 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>window.ORBITA_VERSION==="5.57"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
+ await page.waitForFunction(()=>window.ORBITA_VERSION==="5.58"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.save();C.render();});
  const click=async selector=>{await page.waitForSelector(selector,{visible:true});await page.click(selector);};
  const area=()=>page.$eval("#view",e=>e.dataset.area);
@@ -40,9 +40,9 @@ try{
  assert.ok(await page.$(".agenda-load"));assert.ok(await page.$(".agenda-journal"));assert.equal(await page.$(".agenda-history"),null);
  await page.click(".day-tile.selected",{button:"right"});assert.ok(await page.$("#agenda-context"));await page.keyboard.press("Escape");assert.equal(await page.$("#agenda-context"),null);
  await click('[data-agenda="search"]');assert.ok(await page.$("#agenda-query"));assert.equal(await page.$eval("#agenda-search-controls",n=>n.hidden),true);await click('[data-agenda="toggleFilters"]');assert.equal(await page.$eval("#agenda-search-controls",n=>n.hidden),false);await click('[data-action="closeModal"]');assert.equal(await page.$('#view [data-s2="status"]'),null);
- await click('[data-agenda="score"]');await page.type('#agenda-journal-form [name="score"]',"8");await page.type('#agenda-journal-form [name="text"]',"Avaliação teste");await click('#agenda-journal-form [type="submit"]');
+ await click('[data-agenda="score"]');await page.$eval("#agenda-score",n=>{n.value="8";n.dispatchEvent(new Event("input",{bubbles:true}));});await page.type('#agenda-journal-form [name="text"]',"Avaliação teste");await click('#agenda-journal-form [type="submit"]');
  assert.equal(await page.evaluate(()=>window.OrbitaAgenda.inspect.record(window.OrbitaCore.today()).score),8);
- await click('[data-agenda="diary"]');assert.equal(await area(),"planejamento");assert.ok(await page.$(".diary-workspace"));await click('[data-agenda="diaryNew"]');await page.type("#agenda-diary-note","Registro do navegador");await click('#agenda-diary-editor [type="submit"]');assert.equal(await page.evaluate(()=>window.OrbitaAgenda.inspect.diaryNotes(window.OrbitaCore.today())[0].text),"Registro do navegador");await click('.orb-area-tabs [data-section-route="planejamento"]');
+ await click('[data-agenda="diary"]');assert.equal(await area(),"planejamento");assert.ok(await page.$(".diary-modal-content"));await click('[data-agenda="diaryNew"]');await page.type("#agenda-diary-note","Registro do navegador");await click('#agenda-diary-editor [type="submit"]');assert.equal(await page.evaluate(()=>window.OrbitaAgenda.inspect.diaryNotes(window.OrbitaCore.today())[0].text),"Registro do navegador");await click('[data-agenda="diaryBook"]');assert.ok(await page.$(".book-page"));await click('[data-action="closeModal"]');
  await click('[data-agenda="messages"]');await click('[data-agenda="newMessage"]');await page.type('#agenda-message-form [name="text"]',"Mensagem de teste");await page.select('#agenda-message-form [name="display"]',"discrete");await click('#agenda-message-form [type="submit"]');await click('[data-action="closeModal"]');
  await click('.nav-button[data-nav="inicio"]');await click('[data-agenda="openDelivery"]');await click('[data-agenda="keepMessage"]');assert.equal(await page.evaluate(()=>window.OrbitaAgenda.inspect.dueMessages().length),0);assert.match(await page.evaluate(()=>window.OrbitaAgenda.inspect.diaryNotes(window.OrbitaCore.today()).map(x=>x.text).join(" ")),/Mensagem de teste/);
  await click('.sidebar [data-nav="planejamento"], .nav-button[data-nav="planejamento"]');

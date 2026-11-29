@@ -44,3 +44,6 @@
 
 
 5.57: diário por data mantém nota legada, título e lista de notas independentes; editar/excluir nota não altera avaliação ou execução. Formatação restrita, sem HTML arbitrário; imagens raster compactadas, até quatro por nota e orçamento global do diário. Mensagens guardadas passam a ser notas próprias. Nenhuma alteração no motor de avaliação. Configuração de rotinas em Tudo é apenas visual. Preservar ações de cópia e edição de estudos por menu contextual e arraste.
+
+
+5.58: manter notas antigas e avaliações; editor rico armazena texto para busca e HTML limitado a formatação segura, sem recursos remotos. Modo livro percorre somente datas com notas, uma data por página rolável. Uso ativo é indicador local desde início da medição, nunca critério do Orientador nem reconstrução retroativa. Nota não selecionada continua ausente. Nenhuma mudança na execução ou snapshots.

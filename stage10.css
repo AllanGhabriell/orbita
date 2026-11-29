@@ -183,3 +183,59 @@
 @media(max-width:760px){.diary-workspace,.agenda-day-layout{grid-template-columns:1fr}.diary-index,.diary-paper{padding:13px}.agenda-delivery:has(>.agenda-message-alert:only-child){right:14px;bottom:70px}}
 
 .agenda-list-head .agenda-icon{width:30px;min-width:30px;height:30px;padding:0;display:inline-grid;place-items:center}.agenda-list-head .agenda-icon[aria-pressed="true"]{border-color:var(--accent)}
+
+/* 5.58 — diário integrado, escrita direta e leitura em papel. */
+.agenda-date-cell{position:relative;min-width:0;display:grid}
+.agenda-date-cell>[data-agenda="date"]{width:100%;height:100%;min-width:0}
+.agenda-date-cell>.agenda-icon{position:absolute;top:5px;right:5px;width:23px;min-width:23px;height:23px;min-height:23px;padding:3px;background:transparent;border:0;color:var(--muted)}
+.agenda-date-cell>.agenda-icon svg{width:14px;height:14px}
+.agenda-date-cell:has(>.agenda-icon) .agenda-date-top{padding-right:17px}
+.agenda-calendar .month-day.usage-0{background:color-mix(in srgb,#30865a 7%,var(--surface))}
+.agenda-calendar .month-day.usage-1{background:color-mix(in srgb,#30865a 22%,var(--surface))}
+.agenda-calendar .month-day.usage-2{background:color-mix(in srgb,#30865a 38%,var(--surface))}
+.agenda-calendar .month-day.usage-3{background:color-mix(in srgb,#30865a 57%,var(--surface))}
+.agenda-calendar .month-day.usage-4{background:color-mix(in srgb,#30865a 78%,var(--surface))}
+.agenda-calendar .month-day.selected{outline:2px solid var(--accent);outline-offset:-2px}
+#view[data-agenda-level="0"] .orb-area-tabs,#view[data-agenda-level="1"] .agenda-nav,#view[data-agenda-level="1"] .study-plan-toolbar,#view[data-agenda-level="2"] .agenda-calendar{outline:1px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px;border-radius:10px}
+.agenda-routine-group{border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--surface)}
+.agenda-routine-group summary{cursor:pointer;font-weight:650;font-size:13px}
+.agenda-routine-group summary small{color:var(--muted);margin-left:8px}
+.agenda-routine-group[open] summary{margin-bottom:9px}
+.agenda-score-control{display:grid;gap:10px;text-align:center;padding:14px 6px}
+.agenda-score-control output{font-size:42px;font-weight:700;letter-spacing:-.05em;color:var(--accent)}
+.agenda-score-control input[type=range]{appearance:none;width:100%;height:8px;background:var(--surface3);border-radius:999px;padding:0;cursor:pointer;border:0;accent-color:var(--accent)}
+.agenda-score-control input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;border-radius:50%;background:var(--accent);border:2px solid var(--surface)}
+.score-ends{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.modal-card:has(.diary-modal-content),.modal-card:has(.diary-editor),.modal-card:has(.diary-book){width:min(850px,96vw);max-width:none}
+.diary-modal-content{display:grid;gap:15px}
+.diary-modal-content .diary-paper{min-height:80px;padding:10px 0}
+.diary-modal-content .diary-index{padding:12px;border:1px solid var(--border);border-radius:12px}
+.diary-index summary{cursor:pointer;font-weight:650}
+.diary-note[style]{border-radius:10px;padding:15px}
+.diary-editor .diary-title-input,.diary-editor select{width:100%;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text);padding:10px;font:inherit}
+.diary-editor .diary-title-input{font-size:18px;font-weight:650}
+.rich-tools{border:1px solid var(--border);border-radius:12px;padding:8px;background:var(--surface2)}
+.rich-tools select{width:auto;max-width:135px;padding:6px;font-size:12px}
+.rich-tools button{min-width:28px;font-size:13px;padding:5px 8px}
+.rich-tools [data-format="bold"]{font-weight:800}.rich-tools [data-format="italic"]{font-style:italic}.rich-tools [data-format="underline"]{text-decoration:underline}.rich-tools [data-format="strikeThrough"]{text-decoration:line-through}
+.rich-color{display:flex;align-items:center;gap:3px;padding:3px 5px;border:1px solid var(--border);border-radius:7px;font-size:13px}
+.rich-color input{width:20px;height:22px;border:0;padding:0;background:transparent;cursor:pointer}
+.rich-paper{min-height:280px;max-height:55vh;overflow:auto;padding:20px 24px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);outline:none;font-family:Georgia,serif;font-size:16px;line-height:1.85;caret-color:currentColor;transition:border-color .25s,box-shadow .3s}
+.rich-paper:focus{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 18%,transparent)}
+.rich-paper:empty:before{content:attr(data-placeholder);color:var(--muted);pointer-events:none}
+.rich-paper.writing{animation:diaryInk .48s ease-out}
+@keyframes diaryInk{from{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent)}to{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 8%,transparent)}}
+.diary-book{background:#493b30;border-radius:12px;padding:14px;display:grid;gap:10px}
+.book-tools,.book-nav{display:flex;align-items:center;justify-content:space-between;color:#e5d7bd;gap:8px}
+.book-tools .btn,.book-nav .btn{color:#f3e8d2}
+.book-page{background:#f1e6ce;color:#40352a;font:16px/1.85 Georgia,serif;padding:30px clamp(18px,5vw,50px);min-height:320px;max-height:60vh;overflow:auto;border-radius:4px 12px 12px 4px;box-shadow:inset 7px 0 16px #75542d25,4px 5px 0 #b3a38a;animation:bookTurn .3s ease-out;transform-origin:left center}
+.book-page h1{text-align:center;font-size:27px;font-weight:500;margin:12px 0}
+.book-date{text-align:center;font-size:12px;letter-spacing:.05em;color:#75624e}
+.book-rule{text-align:center;color:#9b8562;font-size:12px}
+.book-page .diary-note{border-color:#b7a68c70}
+.book-page .diary-formatted{font-size:16px}
+.book-dark .book-page{background:#232320;color:#ece1ce;box-shadow:inset 6px 0 16px #0005,4px 5px 0 #565046}
+.book-dark .book-date{color:#b9a994}
+@keyframes bookTurn{from{opacity:.4;transform:perspective(900px) rotateY(-5deg) translateX(5px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.book-page,.rich-paper.writing{animation:none}.rich-paper{transition:none}}
+@media(max-width:600px){.rich-paper{padding:14px;min-height:230px}.book-page{padding:20px 15px}.diary-book{padding:8px}.agenda-date-cell>.agenda-icon{width:18px;height:18px;right:2px;top:2px}}

@@ -27,7 +27,7 @@ if(!state.settings)state.settings={theme:"dark",motion:true,weekStart:0};
 if(!state.firstAccess)state.firstAccess=today();
 // A data escolhida anteriormente serve para consulta, não para definir o dia inicial da próxima abertura.
 state.date=today()>=state.firstAccess?today():state.firstAccess;
-let route=PAGES[location.hash.slice(1)]?location.hash.slice(1):"inicio";
+let route=location.hash==="#diario"?"planejamento":PAGES[location.hash.slice(1)]?location.hash.slice(1):"inicio";
 let modalReturnFocus=null,modalEdited=false;
 let glowTarget={x:-400,y:-400},glowAt={x:-400,y:-400},glowFrame=0,glowIsActive=false;
 let toastTimer;
@@ -59,13 +59,13 @@ function activeArea(){if(route==="diario")return "planejamento";if(route==="estu
 function sectionNavigation(area){
  const study=window.OrbitaStage3?.section?.(),evolution=window.OrbitaStage4?.section?.();
  const tabs=(items,current)=>'<nav class="orb-area-tabs" aria-label="Seções de '+esc(PAGES[area][1])+'">'+items.map(([key,label,attrs])=>'<button type="button" class="orb-area-tab'+(key===current?" is-active":"")+'" '+attrs+' aria-current="'+(key===current?"page":"false")+'">'+esc(label)+'</button>').join("")+'</nav>';
- if(area==="planejamento"&&window.OrbitaStage3?.area)return tabs([["agenda","Agenda",'data-section-route="planejamento"'],["planner","Estudos",'data-s3="openPlanner"'],["diary","Diário",'data-section-route="diario"']],route==="planejamento"?"agenda":route==="diario"?"diary":study);
+ if(area==="planejamento"&&window.OrbitaStage3?.area)return tabs([["agenda","Agenda",'data-section-route="planejamento"'],["planner","Estudos",'data-s3="openPlanner"']],route==="planejamento"?"agenda":study);
  if(area==="organizar"&&window.OrbitaStage3?.area)return tabs([["activities","Atividades",'data-section-route="organizar"'],["library","Estudos",'data-s3="openStudies"'],["methods","Modalidades",'data-s3="openMethods"']],route==="organizar"?"activities":study==="methods"?"methods":"library");
  if(area==="perfil"&&window.OrbitaStage4?.section)return tabs([["goals","Objetivos",'data-section-route="perfil"'],["mentor","Orientador",'data-s4="mentorOpen"'],["stats","Estatísticas",'data-s4="viewStats"'],["studyStats","Estudos",'data-s3="studyStats"'],["timing","Cronômetro",'data-s4="viewTiming"']],route==="perfil"?"goals":route==="estudos"?"studyStats":route==="fechamento"?"":evolution);
  if(area==="configuracoes"&&window.OrbitaStage4?.section)return tabs([["appearance","Interface",'data-pref-section="appearance"'],["mentor","Orientador",'data-pref-section="mentor"'],["timer","Cronômetro",'data-pref-section="timer"'],["data","Dados",'data-pref-section="data"'],["about","Sobre",'data-pref-section="about"']],preferenceSection);
  return "";
 }
-function go(name){if(!PAGES[name])return;window.OrbitaAgenda?.dismissOverlay?.();window.OrbitaStage3?.dismissOverlay?.();route=name;history.replaceState(null,"","#"+name);render();$("view").scrollTop=0;}
+function go(name){if(name==="diario")name="planejamento";if(!PAGES[name])return;window.OrbitaAgenda?.dismissOverlay?.();window.OrbitaStage3?.dismissOverlay?.();route=name;history.replaceState(null,"","#"+name);render();$("view").scrollTop=0;}
 function updateDate(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(parse(date).getTime()))return notify("Data inválida.");if(date<state.firstAccess)return notify("Você só pode voltar até o primeiro acesso.");state.date=date;save();render();}
 function render(){if(route!=="inicio"){stopDatePress();stopKeyDatePress();}applyTheme();const area=activeArea();document.querySelectorAll("[data-nav]").forEach(x=>{x.classList.toggle("active",x.dataset.nav===area);if(x.dataset.nav===area)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");});$("top-eyebrow").textContent=PAGES[area][0];$("top-title").textContent=PAGES[area][1];
 let content="";
@@ -338,7 +338,7 @@ document.addEventListener("keydown",(e)=>{
  }
  if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey){stopKeyDatePress();return;}
  const key=String(e.key).toLowerCase(),arrow=["ArrowLeft","ArrowRight"].includes(e.key);
- if(route==="planejamento"&&arrow&&!shortcutBlocked(e.target)){e.preventDefault();window.OrbitaAgenda?.shiftDate?.(e.key==="ArrowLeft"?-1:1);return;}
+ if(activeArea()==="planejamento"&&/^Arrow(Left|Right|Up|Down)$/.test(e.key)&&!shortcutBlocked(e.target)&&window.OrbitaAgenda?.navigateKey?.(e.key,route)){e.preventDefault();return;}
  if(route==="inicio"&&key==="l"&&!e.repeat&&!shortcutBlocked(e.target,true)&&window.OrbitaStage8?.togglePanel){e.preventDefault();stopDatePress();stopKeyDatePress();window.OrbitaStage8.togglePanel();return;}
  if(!(route==="inicio"&&(key==="h"||arrow))&&!(route!=="inicio"&&key==="i"))return;
  if(shortcutBlocked(e.target))return;
@@ -353,7 +353,7 @@ document.addEventListener("keyup",e=>stopKeyDatePress(e.key),true);
 document.addEventListener("focusin",e=>{if(shortcutBlocked(e.target))stopKeyDatePress();});
 window.addEventListener("blur",()=>stopKeyDatePress());
 window.addEventListener("pagehide",()=>stopKeyDatePress());
-window.addEventListener("hashchange",()=>{const next=location.hash.slice(1);if(PAGES[next]){route=next;render();}});
+window.addEventListener("hashchange",()=>{const next=location.hash==="#diario"?"planejamento":location.hash.slice(1);if(PAGES[next]){route=next;render();}});
 // Se o app ficou aberto durante a virada do dia, voltar ao calendário atual ao retornar.
 document.addEventListener("visibilitychange",()=>{if(document.hidden){stopDatePress();stopKeyDatePress();}else refreshCalendarDay();});
 window.addEventListener("focus",refreshCalendarDay);

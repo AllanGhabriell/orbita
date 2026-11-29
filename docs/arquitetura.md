@@ -50,3 +50,6 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.57: rota diario pertence à área planejamento. planner.dayJournal conserva campos legados e acrescenta title/notes; merge continua por data. Reutiliza compactação raster de stage8, com limite adicional e checagem de tamanho do documento. Não há migração SQL. Formatação baseada em texto e marcação segura renderizada após escape; não armazenar HTML. Menu de estudos no body para não cortar pela rolagem interna.
+
+
+5.58: rota legado diario redireciona para planejamento. Diário abre em modal, notas rich têm html sanitizado, text e background; preservar formatos plain/markdown. Utilização usa localStorage orbita:usage:v1, por aparelho, sem sincronização; intervalos de 15s e ociosidade de 60s, sem histórico inventado. Sem migração SQL.

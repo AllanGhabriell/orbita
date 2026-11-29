@@ -55,3 +55,6 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 
 5.57: Estudos preserva grade uniforme; menu contextual por botão direito, teclado e botão discreto (toque sempre acessível). Remover rótulos redundantes de histórico e finalização; borda identifica dia anterior ainda não revisado. Dias de distribuição usam seletores compactos. Diário é seção de escrita independente, com título opcional, notas individuais e prévia de formatação; mensagens futuras acessíveis por ícone e modo discreto padrão. Rotinas fora de Tudo por padrão, acessíveis pela aba específica; opção reversível. Não preencher espaço com conteúdo sem propósito.
+
+
+5.58: Diário não é aba. Acessar pela Agenda e por ícone do caderno nas datas com notas; janela com índice de outros diários e modo livro. Editor rico direto, sem prévia, toolbar compacta, cores e fundo, efeito discreto respeitando redução de movimento. Setas verticais alternam níveis e horizontais navegam seções, períodos ou dias; foco visual discreto. Rotinas recolhidas em Tudo. Nota pessoal por faixa. Mês usa verde conforme utilização ativa observada localmente; distinguir datas desconhecidas.
