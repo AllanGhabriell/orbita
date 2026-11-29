@@ -1,4 +1,4 @@
-/* Órbita 5.58 — Agenda, editor rico e leitura do diário. */
+/* Órbita 5.59 — Diário com folhas paginadas. */
 (function(){
 "use strict";
 const C=window.OrbitaCore;if(!C)return;
@@ -56,7 +56,7 @@ function comparison(d){
 
 const labels={focus:"Focos",task:"Secundárias",habit:"Rotinas"};
 const statusLabel={done:"Concluída",notdone:"Não realizada",progress:"Em andamento",moved:"Remanejada",pending:"Pendente"};
-const settingsKey="orbita:agenda-ui:v1",defaults={load:true,done:true,focus:true,task:true,habit:true,habitsInAll:false,writingEffect:true};
+const settingsKey="orbita:agenda-ui:v1",defaults={load:true,done:true,focus:true,task:true,habit:true,habitsInAll:false,writingEffect:true,bookSound:true,bookDark:false};
 let prefs={...defaults};try{const raw=JSON.parse(localStorage.getItem(settingsKey)||"{}");for(const k of Object.keys(defaults))if(typeof raw?.[k]==="boolean")prefs[k]=raw[k];}catch{}
 let mode="week",page=0,scope="all",searchState={q:"",type:"all",sort:"recent",filter:"all",archive:"active",from:"",to:"",page:0};
 const savePrefs=()=>{try{localStorage.setItem(settingsKey,JSON.stringify(prefs));}catch{}};
@@ -314,13 +314,133 @@ function diaryView(){
  const d=diaryDate,r=record(d),notes=diaryNotes(d);
  return '<div class="diary-modal-content"><header class="diary-paper-head"><div><small>'+e(C.dateLabel(d,true))+'</small><h1>'+e(r.title||"Diário do dia")+'</h1></div><div class="diary-paper-actions">'+button("⋯","diaryTitle",'data-date="'+a(d)+'" aria-label="Editar título"')+iconBtn("book","Ler como livro","diaryBook",'data-date="'+a(d)+'"')+'</div></header><div class="diary-paper-actions">'+button("+ Nota","diaryNew",'data-date="'+a(d)+'"',"btn primary")+'</div><div class="diary-paper">'+notes.map(n=>noteArticle(n,d)).join("")+(notes.length?"":'<p class="diary-empty">Nenhuma nota.</p>')+'</div><details class="diary-index"><summary>Outros diários</summary><div class="field"><input id="agenda-diary-query" aria-label="Pesquisar diários" value="'+a(diaryQuery)+'" placeholder="Pesquisar"></div><div id="agenda-diary-list">'+diaryList()+'</div></details></div>';
 }
-let bookDate="",bookTheme="paper";
-function bookStep(n){const dates=bookDates(),i=dates.indexOf(bookDate);if(i+n>=0&&i+n<dates.length)bookModal(dates[i+n]);}
-function bookModal(d){
- const dates=bookDates();if(!dates.length){C.notify("Nenhum diário para leitura.");return;}
- bookDate=dates.includes(d)?d:dates.find(x=>x>=d)||dates.at(-1);const i=dates.indexOf(bookDate),r=record(bookDate);
- C.openModal("Diário",'<div class="diary-book '+(bookTheme==="dark"?"book-dark":"")+'"><div class="book-tools">'+button(bookTheme==="dark"?"Papel claro":"Papel escuro","bookTheme")+button("Editar","diaryDate",'data-date="'+a(bookDate)+'"')+'</div><div class="book-page" tabindex="0"><div class="book-date">'+e(C.dateLabel(bookDate,true))+'</div><h1>'+e(r.title||"Diário do dia")+'</h1><div class="book-rule">◆</div>'+diaryNotes(bookDate).map(n=>noteArticle(n,bookDate,true)).join("")+'</div><div class="book-nav">'+button("‹","bookStep",'data-step="-1" aria-label="Página anterior" '+(i===0?"disabled":""))+'<small>'+(i+1)+' / '+dates.length+'</small>'+button("›","bookStep",'data-step="1" aria-label="Próxima página" '+(i===dates.length-1?"disabled":""))+'</div></div>');
+let bookDate="",bookIndex=0,bookPages=[],bookResizeTimer=null,bookAudio=null;
+function bookMove(dates,date,index,count,direction){
+ const i=dates.indexOf(date);
+ if(i<0||![1,-1].includes(direction))return null;
+ if(index+direction>=0&&index+direction<count)return {date,index:index+direction};
+ const next=dates[i+direction];return next?{date:next,index:direction<0?-1:0}:null;
 }
+function paperSound(){
+ if(!prefs.bookSound)return;
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
+  bookAudio||=new Audio();const ctx=bookAudio;
+  const play=()=>{
+   if(!prefs.bookSound||ctx.state!=="running")return;
+   const duration=.43,buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate),samples=buffer.getChannelData(0);
+   let smooth=0;
+   for(let i=0;i<samples.length;i++){const t=i/samples.length,w=Math.random()*2-1;smooth=.79*smooth+.21*w;const envelope=Math.sin(Math.PI*t)**1.25;const flutter=.72+.28*Math.sin(t*37);samples[i]=(w*.45+smooth*.55)*envelope*flutter;}
+   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();source.buffer=buffer;filter.type="bandpass";filter.frequency.value=1750;filter.Q.value=.65;gain.gain.value=.10;source.connect(filter);filter.connect(gain);gain.connect(ctx.destination);source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};source.start();
+  };
+  if(ctx.state==="suspended")ctx.resume().then(play).catch(()=>{});else play();
+ }catch{}
+}
+function bookFragment(node,n){
+ const wrap=document.createElement("div");wrap.className="book-fragment";
+ const bg=safeColor(n.background);if(bg){wrap.classList.add("book-colored");wrap.setAttribute("style",noteStyle(n).slice(8,-1));}
+ wrap.append(node.cloneNode(true));return wrap;
+}
+function bookBlocks(d){
+ const blocks=[];
+ for(const n of diaryNotes(d)){
+  if(n.title){const h=document.createElement("h2");h.className="book-note-title";h.textContent=n.title;blocks.push({node:h,n});}
+  const tpl=document.createElement("template");tpl.innerHTML=noteMarkup(n);
+  for(const node of Array.from(tpl.content.childNodes)){
+   if(node.nodeType===3){if(!node.nodeValue)continue;const p=document.createElement("p");p.textContent=node.nodeValue;blocks.push({node:p,n});}
+   else if(node.nodeType===1){blocks.push({node,n});}
+  }
+  for(const x of (n.images||[]).filter(safeDiaryImage)){
+   const figure=document.createElement("figure");figure.className="book-image";const img=document.createElement("img");img.src=x.src;img.alt=x.name||"Imagem";img.decoding="async";figure.append(img);blocks.push({node:figure,n});
+  }
+ }
+ return blocks;
+}
+// Map Unicode code points and line breaks to DOM boundaries, retaining nested formatting.
+function bookBoundaries(root){
+ const out=[],walker=document.createTreeWalker(root,5);
+ while(walker.nextNode()){
+  const node=walker.currentNode;
+  if(node.nodeType===3){let offset=0;for(const ch of node.nodeValue||""){offset+=ch.length;out.push({node,offset,ch});}}
+  else if(node.tagName==="BR"){const parent=node.parentNode;out.push({node:parent,offset:Array.prototype.indexOf.call(parent.childNodes,node)+1,ch:"\n"});}
+ }
+ return out;
+}
+function bookSlice(root,boundary,first){
+ const range=document.createRange();range.selectNodeContents(root);
+ if(first)range.setEnd(boundary.node,boundary.offset);else range.setStart(boundary.node,boundary.offset);
+ const copy=root.cloneNode(false);copy.append(range.cloneContents());return copy;
+}
+function paginateBook(content,d){
+ const pages=[],fits=()=>content.scrollHeight<=content.clientHeight+1;
+ const flush=()=>{if(content.childNodes.length){pages.push(content.innerHTML);content.replaceChildren();}};
+ const append=(node,n)=>{const wrap=bookFragment(node,n);content.append(wrap);return wrap;};
+ content.replaceChildren();content.style.visibility="hidden";
+ try{
+  for(const block of bookBlocks(d)){
+   let node=block.node;
+   while(node){
+    let fragment=append(node,block.n);
+    if(fits())break;
+    fragment.remove();
+    const points=bookBoundaries(node);
+    if(points.length>1){
+     let lo=1,hi=points.length-1,best=0;
+     while(lo<=hi){const mid=(lo+hi)>>1;fragment=append(bookSlice(node,points[mid-1],true),block.n);const ok=fits();fragment.remove();if(ok){best=mid;lo=mid+1;}else hi=mid-1;}
+     if(best){
+      // Prefer a nearby word boundary, without dropping any characters.
+      let cut=best;for(let k=best;k>Math.max(1,best-36,Math.floor(best*.7));k--)if(/\s/u.test(points[k-1].ch)){cut=k;break;}
+      append(bookSlice(node,points[cut-1],true),block.n);node=bookSlice(node,points[cut-1],false);flush();continue;
+     }
+    }
+    if(content.childNodes.length){flush();continue;}
+    // Exceptional atomic content must remain readable rather than being clipped.
+    // Images have a bounded height; this fallback is for unusual browser/layout combinations.
+    fragment=append(node,block.n);
+    if(!fits()){const ratio=Math.min(1,(content.clientHeight-3)/Math.max(1,content.scrollHeight));fragment.style.zoom=String(Math.max(.05,ratio));}
+    flush();node=null;
+   }
+  }
+  flush();return pages.length?pages:[""];
+ }finally{content.style.visibility="";}
+}
+function bookElements(){const root=document.querySelector(".diary-book");return root?{root,sheet:root.querySelector(".book-page"),content:root.querySelector(".book-content"),frame:root.querySelector(".book-frame")}:null;}
+function bookControls(){
+ const parts=bookElements();if(!parts)return;
+ const {root}=parts,dates=bookDates();
+ root.querySelector(".book-count").textContent=(bookIndex+1)+" / "+bookPages.length;
+ root.querySelector('[data-step="-1"]').disabled=!bookMove(dates,bookDate,bookIndex,bookPages.length,-1);
+ root.querySelector('[data-step="1"]').disabled=!bookMove(dates,bookDate,bookIndex,bookPages.length,1);
+ root.querySelector(".book-page-number").textContent=String(bookIndex+1);
+ root.dataset.bookDate=bookDate;root.dataset.bookIndex=String(bookIndex);root.dataset.bookPages=String(bookPages.length);
+}
+function bookShow(index,turn=0,old=null){
+ const parts=bookElements();if(!parts)return;
+ const {frame,content}=parts;frame.querySelector(".book-turning")?.remove();
+ bookIndex=index<0?bookPages.length-1:Math.max(0,Math.min(index,bookPages.length-1));
+ content.innerHTML=bookPages[bookIndex]||"";bookControls();
+ if(turn&&old&&!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches){
+  old.classList.add("book-turning",turn>0?"turn-forward":"turn-back");old.removeAttribute("tabindex");old.setAttribute("aria-hidden","true");
+  frame.append(old);old.addEventListener("animationend",()=>old.remove(),{once:true});setTimeout(()=>old.remove(),750);
+ }
+}
+function bookStep(n){
+ const parts=bookElements();if(!parts)return;
+ const move=bookMove(bookDates(),bookDate,bookIndex,bookPages.length,n);if(!move)return;
+ const old=parts.sheet.cloneNode(true);paperSound();
+ if(move.date===bookDate)bookShow(move.index,n,old);else bookModal(move.date,move.index,n,old);
+}
+function bookModal(d,index=0,turn=0,old=null){
+ const dates=bookDates();if(!dates.length){C.notify("Nenhum diário para leitura.");return;}
+ bookDate=dates.includes(d)?d:dates.find(x=>x>=d)||dates.at(-1);const r=record(bookDate);
+ C.openModal("Diário",'<div class="diary-book '+(prefs.bookDark?"book-dark":"")+'"><div class="book-tools"><div>'+button(prefs.bookDark?"Papel claro":"Papel escuro","bookTheme")+button("♪","bookSound",'title="'+(prefs.bookSound?"Silenciar virada de página":"Ativar som da página")+'" aria-label="Som da página" aria-pressed="'+prefs.bookSound+'"')+'</div>'+button("Editar","diaryDate",'data-date="'+a(bookDate)+'" title="Editar diário desta data"')+'</div><div class="book-frame"><div class="book-page" tabindex="0" aria-label="Página do diário"><header class="book-heading"><div class="book-date">'+e(C.dateLabel(bookDate,true))+'</div><h1>'+e(r.title||"Diário do dia")+'</h1><div class="book-rule">◆</div></header><div class="book-content"></div><footer class="book-page-number"></footer></div></div><div class="book-nav">'+button("‹","bookStep",'data-step="-1" aria-label="Página anterior"')+'<small class="book-count" aria-live="polite"></small>'+button("›","bookStep",'data-step="1" aria-label="Próxima página"')+'</div></div>');
+ const parts=bookElements();if(!parts)return;
+ bookPages=paginateBook(parts.content,bookDate);bookShow(index,turn,old);
+}
+if(typeof window.addEventListener==="function")window.addEventListener("resize",()=>{
+ if(!bookElements())return;clearTimeout(bookResizeTimer);
+ bookResizeTimer=setTimeout(()=>{const parts=bookElements();if(!parts)return;const old=bookIndex;bookPages=paginateBook(parts.content,bookDate);bookShow(old);},120);
+});
 function diaryTitleModal(d){
  C.openModal("Título do diário",'<form id="agenda-diary-title-form" data-date="'+a(d)+'" class="section-stack"><div class="field"><label>Título</label><input name="title" maxlength="120" value="'+a(record(d).title||"")+'" placeholder="Diário do dia"></div><button type="submit" class="btn primary">Salvar</button></form>');
 }
@@ -565,7 +685,8 @@ document.addEventListener("click",ev=>{
  else if(act==="diary")diaryModal(b.dataset.date||C.state.date,true);
  else if(act==="diaryBook")bookModal(b.dataset.date||C.state.date);
  else if(act==="bookStep")bookStep(Number(b.dataset.step));
- else if(act==="bookTheme"){bookTheme=bookTheme==="dark"?"paper":"dark";bookModal(bookDate);}
+ else if(act==="bookTheme"){prefs.bookDark=!prefs.bookDark;savePrefs();bookModal(bookDate,bookIndex);}
+ else if(act==="bookSound"){prefs.bookSound=!prefs.bookSound;savePrefs();b.setAttribute("aria-pressed",String(prefs.bookSound));b.title=prefs.bookSound?"Silenciar virada de página":"Ativar som da página";}
  else if(act==="diaryResetBg"){if(diaryDraft){diaryDraft.background="";richEditor()?.removeAttribute("style");}}
  else if(act==="diaryEffect"){prefs.writingEffect=!prefs.writingEffect;savePrefs();b.setAttribute("aria-pressed",String(prefs.writingEffect));}
  else if(act==="diaryTitle")diaryTitleModal(b.dataset.date);
@@ -630,6 +751,6 @@ document.addEventListener("submit",ev=>{
  const data=new FormData(f),raw=String(data.get("score")??"");
  try{put(f.dataset.date,f.dataset.kind==="score"?{score:raw===""?null:Number(raw),comment:String(data.get("text")||"")}:{note:String(data.get("text")||"")});if(f.dataset.return==="diary")diaryModal(f.dataset.date);else C.closeModal();C.render();}catch(err){C.notify(err.message);}
 });
-window.OrbitaAgenda={decorate,currentWeek,shiftDate,navigateKey,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:menuClose,inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
+window.OrbitaAgenda={decorate,currentWeek,shiftDate,navigateKey,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:menuClose,inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
 C.render();
 })();

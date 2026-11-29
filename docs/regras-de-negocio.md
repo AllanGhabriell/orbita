@@ -47,3 +47,6 @@
 
 
 5.58: manter notas antigas e avaliações; editor rico armazena texto para busca e HTML limitado a formatação segura, sem recursos remotos. Modo livro percorre somente datas com notas, uma data por página rolável. Uso ativo é indicador local desde início da medição, nunca critério do Orientador nem reconstrução retroativa. Nota não selecionada continua ausente. Nenhuma mudança na execução ou snapshots.
+
+
+5.59: paginação é somente apresentação, não altera texto, anexos, notas nem snapshots. Percorrer apenas datas que têm notas, continuar em folhas adicionais do mesmo dia antes de avançar a outra data. Ao voltar de um dia, abrir a última folha do diário anterior. Edição histórica permanece independente da avaliação. Preferências de som e papel são locais.

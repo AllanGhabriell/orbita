@@ -58,3 +58,6 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 
 5.58: Diário não é aba. Acessar pela Agenda e por ícone do caderno nas datas com notas; janela com índice de outros diários e modo livro. Editor rico direto, sem prévia, toolbar compacta, cores e fundo, efeito discreto respeitando redução de movimento. Setas verticais alternam níveis e horizontais navegam seções, períodos ou dias; foco visual discreto. Rotinas recolhidas em Tudo. Nota pessoal por faixa. Mês usa verde conforme utilização ativa observada localmente; distinguir datas desconhecidas.
+
+
+5.59: modo livro com folhas de tamanho uniforme em cada tamanho de tela, sem rolagem interna de leitura. Paginar pelo espaço real; cabeçalho e número de folha discretos. Virada nos dois sentidos, som de papel opcional, tema claro/escuro e acesso discreto à edição do diário da data exibida. Respeitar redução de movimento. Não mudar Agenda, Estudos ou Início fora do livro.

@@ -90,3 +90,6 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 5.58 r2: proteção contra descarte de rascunho do diário, efeito opcional, nota por faixa sem confirmação redundante, rotinas ao fim dos registros diários e testes de conversão de caixa e navegação. Cache renovado.
 
 5.58 r3: desloca aviso discreto de mensagem para não coincidir com a posição padrão do mural; hipótese baseada no timeout de entrega no Chromium e nas coordenadas CSS. Confirmar no teste, não assumir resolução.
+
+
+5.59: testes de transição de páginas em VM e teste Chromium dedicado ao livro, incluindo texto longo sem perda, dimensões, datas esparsas, retorno à edição, preferências e viewport móvel. Validar aparência e áudio perceptivo separadamente; execução automática não comprova som real. Regressões preexistentes permanecem fora do escopo. Atualizar cache e versão visível.

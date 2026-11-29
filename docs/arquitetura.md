@@ -53,3 +53,6 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.58: rota legado diario redireciona para planejamento. Diário abre em modal, notas rich têm html sanitizado, text e background; preservar formatos plain/markdown. Utilização usa localStorage orbita:usage:v1, por aparelho, sem sincronização; intervalos de 15s e ociosidade de 60s, sem histórico inventado. Sem migração SQL.
+
+
+5.59: stage10 mede altura do conteúdo no DOM, segmenta blocos longos com Range preservando marcação sanitizada e quebras; anexos ficam em caixas de altura limitada. Páginas são mantidas em memória apenas para o diário em leitura, recalculadas em resize. Áudio de papel sintetizado por Web Audio, sem dependência externa. Sem alteração do documento sincronizado ou SQL.

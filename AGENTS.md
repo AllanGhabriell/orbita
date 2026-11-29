@@ -33,3 +33,5 @@ Atualize documentação técnica desatualizada, sem expor funcionamento interno 
 - Planejamento é ambiente de decisão, análise e reflexão; Início é execução. Mensagens pessoais programadas são exceção opcional e não modificam layout habitual quando ausentes. Verificar versão visível desktop e mobile com a versão interna; evitar layout legado transitório.
 
 - Diário é recurso integrado à Agenda, não uma aba separada: cada data pode ter título e múltiplas notas; preservar conteúdo legado e avaliações. Ações redundantes de Estudos ficam em menus contextuais, sem eliminar arraste nem acesso por teclado/toque. Rotinas podem ser ocultadas de Tudo, sem modificar execução.
+
+- Modo livro do Diário é somente leitura, com folhas uniformes, paginação automática sem perda de conteúdo, transição e som opcional. Não modificar registros ao paginar; edição de dias antigos continua disponível.
