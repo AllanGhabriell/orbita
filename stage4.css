@@ -325,3 +325,21 @@
 .evo-analysis-items .evo-analysis-fact{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:5px 0;color:var(--text)}
 .evo-analysis-fact strong{font-size:12px;font-weight:650;min-width:0;overflow-wrap:anywhere}
 .evo-analysis-fact span{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;flex:none}
+
+#view[data-area="perfil"] .orb-study-trend{display:block;width:100%;height:auto;min-height:160px;overflow:visible}
+#view[data-area="perfil"] .orb-study-trend text{font:12px system-ui,sans-serif;fill:var(--muted)}
+#view[data-area="perfil"] .orb-chart-grid{stroke:var(--borderStrong);stroke-width:1;opacity:.5}
+#view[data-area="perfil"] .orb-chart-axis{stroke:var(--muted);stroke-width:1;fill:none}
+#view[data-area="perfil"] .orb-chart-line{fill:none;stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}
+#view[data-area="perfil"] .orb-chart-line.actual{stroke:var(--accent)}
+#view[data-area="perfil"] .orb-chart-line.planned{stroke:var(--muted);stroke-dasharray:5 5}
+#view[data-area="perfil"] .orb-chart-point.actual{fill:var(--accent);stroke:var(--surface);stroke-width:1}
+#view[data-area="perfil"] .orb-chart-point.planned{fill:var(--muted);stroke:var(--surface);stroke-width:1}
+.orb-chart-legend{display:flex;justify-content:center;gap:16px;font-size:12px;color:var(--muted)}
+.orb-chart-legend span:before{content:"";display:inline-block;width:16px;margin-right:6px;border-top:3px solid var(--accent);vertical-align:middle}
+.orb-chart-legend .planned:before{border-top:2px dashed var(--muted)}
+#view[data-area="perfil"] .evo-boss-activity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#view[data-area="perfil"] .evo-extra summary{cursor:pointer;font-weight:650;padding:4px 0}
+#view[data-area="perfil"] .evo-rows,#view[data-area="perfil"] .evo-boss-tile-body{max-height:360px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#view[data-area="perfil"] .evo-boss-stat-panel{background:var(--surface);padding:0}
+@media(max-width:600px){#view[data-area="perfil"] .evo-boss-stat-panel .evo-statistics-area{padding:10px}#view[data-area="perfil"] .orb-study-trend text{font-size:16px}}

@@ -266,23 +266,23 @@ function analyzeStudy(reference=C.today()){
  }
  result.sort((a,b)=>a.priority-b.priority||a.group.last.localeCompare(b.group.last));
  if(unknown>=3)result.push({kind:"recording",priority:9,title:"Tempo real não registrado",reason:unknown+" sessões recentes não têm duração efetiva informada. Esses tempos não foram tratados como zero ou estimados."});
- return {sessionCount:recent.length,recommendations:result.slice(0,4)};
+ return {sessionCount:recent.length,recommendations:result.slice(0,30)};
 }
-function studyPanel(){
- const data=analyzeStudy();
+function studyPanel(data=analyzeStudy()){
  if(!data.sessionCount)return "";
  let html='<section class="card s6-recommendations"><div class="card-head"><h2>Orientações de aprendizagem</h2><span class="note">Baseadas nos seus registros</span></div>';
  if(data.sessionCount<3)html+='<p class="note">O histórico ainda é curto; sugestões não são avaliações definitivas da aprendizagem.</p>';
  if(!data.recommendations.length)html+='<p class="note">Nenhuma revisão específica indicada pelos registros disponíveis. Mantenha seu ritmo e registre resultados quando fizer sentido.</p>';
+ html+='<div class="profile-tips-tools field"><input type="search" data-profile-tip-search aria-label="Pesquisar orientações" placeholder="Pesquisar matéria ou assunto"><select data-profile-tip-kind aria-label="Tipo de orientação"><option value="all">Todas</option><option value="review">Revisão</option><option value="practice">Prática</option><option value="reinforcement">Reforço</option><option value="recording">Registros</option></select></div><div class="profile-tip-list">';
  for(const [i,r] of data.recommendations.entries()){
-  html+='<div class="s6-reco"><div><strong>'+E(r.title)+'</strong><p>'+E(r.reason)+'</p></div>'+(r.group?'<button class="btn small" data-s6="planReview" data-index="'+i+'">Agendar</button>':'')+'</div>';
+  html+='<div class="s6-reco" data-reco-kind="'+A(r.kind)+'"><div><strong>'+E(r.title)+'</strong><p>'+E(r.reason)+'</p>'+(r.group?'<small>Último registro: '+E(r.group.last.split("-").reverse().join("/"))+'</small>':'')+'</div>'+(r.group?'<button class="btn small" data-s6="planReview" data-index="'+i+'">Agendar</button>':'')+'</div>';
  }
- return html+'</section>';
+ return html+'</div><p class="note" data-tip-empty hidden>Nenhuma orientação encontrada.</p></section>';
 }
 let pendingRecommendations=[];
 function studyDecor(){
  const report=analyzeStudy();pendingRecommendations=report.recommendations;
- return studyPanel();
+ return studyPanel(report);
 }
 function openStepForm(goalId,id){
  const g=goal(goalId),step=id?steps(g).find(x=>x.id===id):null;
@@ -321,6 +321,7 @@ function decorate(route,base){
  if(route==="disponibilidade")return base+busyPanel();
  if(route==="planejamento")return base+dayBusyPanel(s.date);
  if(route==="evolucao"&&(!window.OrbitaStage4?.section||window.OrbitaStage4.section()==="mentor"))return base+studyDecor();
+ if(route==="estudos"&&window.OrbitaStage3?.area?.()==="perfil")return base+studyDecor();
  return base;
 }
 function onAction(b){

@@ -468,7 +468,7 @@ function periodData(kind,date,preview=true){
     const name=key||"Não informado";group[name]=(group[name]||0)+Number(ss.actualMin);
    }
   }
-  daily.push({date:snap.date,closed:!!snap.confirmed,studyMin:snap.result.actualStudyMin||0,studyKnown:(snap.result.recordedStudies||0)>0||snap.studies.some(v=>v.actualMin!=null),
+  daily.push({date:snap.date,closed:!!snap.confirmed,studyMin:snap.result.actualStudyMin||0,studyKnown:(snap.result.recordedStudies||0)>0||snap.studies.some(v=>v.actualMin!=null),studyPlannedMin:snap.plan.studyMin??snap.studies.reduce((n,v)=>n+Number(v.plannedMin||0),0),
    focus:n.foci,doneFocus:n.doneFocus,rest:!!snap.pause||snap.availability?.mode==="rest",paused:snap.pause?.kind||"",plannedMin:snap.plan.totalMin||0});
  }
  let changes=0;
@@ -1255,35 +1255,38 @@ function mentorActivitySummary(x){
 function timeSeries(x){
  const map=new Map(x.days.map(d=>[d.date,d])),points=[];
  if(x.kind==="year"){
-  for(let m=0;m<12;m++){const key=x.from.slice(0,4)+"-"+String(m+1).padStart(2,"0");if(key>today().slice(0,7))break;const known=x.days.filter(d=>d.date.startsWith(key)&&d.studyKnown);points.push({label:key.slice(5)+"/"+key.slice(0,4),value:known.length?known.reduce((a,d)=>a+d.studyMin,0)/60:null});}
- }else for(let d=x.from;d<=x.to&&d<=today();d=add(d,1)){const v=map.get(d);points.push({label:d.slice(8)+"/"+d.slice(5,7),value:v?.studyKnown?v.studyMin/60:null});}
+  for(let m=0;m<12;m++){const key=x.from.slice(0,4)+"-"+String(m+1).padStart(2,"0");if(key>today().slice(0,7))break;const rows=x.days.filter(d=>d.date.startsWith(key)),known=rows.filter(d=>d.studyKnown);points.push({label:key.slice(5)+"/"+key.slice(0,4),value:known.length?known.reduce((a,d)=>a+d.studyMin,0)/60:null,planned:rows.some(d=>d.studyPlannedMin!=null)?rows.reduce((a,d)=>a+Number(d.studyPlannedMin||0),0)/60:null});}
+ }else for(let d=x.from;d<=x.to&&d<=today();d=add(d,1)){const v=map.get(d);points.push({label:d.slice(8)+"/"+d.slice(5,7),value:v?.studyKnown?v.studyMin/60:null,planned:v?.studyPlannedMin==null?null:v.studyPlannedMin/60});}
  return points;
 }
 function studyTrendChart(x){
- const pts=timeSeries(x);if(!pts.some(p=>p.value!==null))return '<p class="note">Ainda não há tempo de estudo registrado neste período.</p>';
- const max=Math.max(1,Math.ceil(Math.max(...pts.map(p=>p.value??0))/4)*4),w=700,h=210,left=48,right=680,top=16,bottom=172;
+ const pts=timeSeries(x),known=pts.some(p=>p.value!==null),planned=pts.some(p=>p.planned!==null);
+ const max=Math.max(1,Math.ceil(Math.max(0,...pts.flatMap(p=>[p.value??0,p.planned??0]))/4)*4),left=48,right=680,top=16,bottom=172;
  const xpos=i=>pts.length===1?(left+right)/2:left+i*(right-left)/Math.max(1,pts.length-1),ypos=v=>bottom-v/max*(bottom-top);
- let svg='<svg class="orb-study-trend" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Evolução do tempo de estudo registrado em horas">';
+ let svg='<svg class="orb-study-trend" viewBox="0 0 700 210" role="img" aria-label="Evolução do tempo de estudo em horas">';
  for(let i=0;i<=4;i++){const val=max*i/4,y=ypos(val);svg+='<line x1="'+left+'" x2="'+right+'" y1="'+y+'" y2="'+y+'" class="orb-chart-grid"/><text x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end">'+val+'h</text>';}
  svg+='<path d="M'+left+' '+top+'V'+bottom+'H'+right+'" class="orb-chart-axis"/>';
- let path="",connected=false;
- pts.forEach((p,i)=>{if(p.value===null){connected=false;return;}path+=(connected?"L":"M")+xpos(i).toFixed(2)+" "+ypos(p.value).toFixed(2)+" ";connected=true;});
- svg+='<path d="'+path+'" class="orb-chart-line"/>';
- pts.forEach((p,i)=>{const px=xpos(i);if(p.value!==null)svg+='<circle cx="'+px+'" cy="'+ypos(p.value)+'" r="3.4" class="orb-chart-point"><title>'+E(p.label+": "+minutes(Math.round(p.value*60)))+'</title></circle>';if(i===0||i===pts.length-1||i%Math.max(1,Math.ceil(pts.length/7))===0)svg+='<text x="'+px+'" y="194" text-anchor="middle">'+E(p.label)+'</text>';});
- return svg+'</svg><p class="note">Somente durações registradas. Lacunas indicam ausência de tempo informado.</p>';
+ for(const [key,klass,label] of [["planned","planned","Planejado"],["value","actual","Registrado"]]){
+  let path="",connected=false;pts.forEach((p,i)=>{if(p[key]===null){connected=false;return;}path+=(connected?"L":"M")+xpos(i).toFixed(2)+" "+ypos(p[key]).toFixed(2)+" ";connected=true;});
+  svg+='<path d="'+path+'" class="orb-chart-line '+klass+'"/>';
+  pts.forEach((p,i)=>{if(p[key]!==null)svg+='<circle cx="'+xpos(i)+'" cy="'+ypos(p[key])+'" r="3.5" class="orb-chart-point '+klass+'"><title>'+E(p.label+" · "+label+": "+minutes(Math.round(p[key]*60)))+'</title></circle>';});
+ }
+ pts.forEach((p,i)=>{if(i===0||i===pts.length-1||i%Math.max(1,Math.ceil(pts.length/7))===0)svg+='<text x="'+xpos(i)+'" y="194" text-anchor="middle">'+E(p.label)+'</text>';});
+ if(!known&&!planned)svg+='<text x="364" y="92" text-anchor="middle">Sem registros neste período</text>';
+ return svg+'</svg><div class="orb-chart-legend"><span class="actual">Registrado</span><span class="planned">Planejado</span></div><p class="note">'+(!known?"Ainda não há tempo de estudo registrado neste período. ":"")+'Lacunas indicam ausência de registro, não zero.</p>';
 }
 function overviewPeriod(x){
  const n=x.count,rate=focusRate(n),source=x.final?"Relatório definitivo":"Análise provisória";
  let html='<div class="row-between"><div><div class="overline">EVOLUÇÃO · '+E(source.toUpperCase())+'</div><h2 style="margin:7px 0">'+E(fmt(x.from,false))+' — '+E(fmt(x.to,false))+'</h2></div><div class="row">'+C.tag(x.final?"Consolidado":"Provisório",x.final?"good":"warn")+'</div></div>';
  if(!x.final)html+='<p class="note">Parte do período ainda não foi finalizada ou não possui registros. Confira os registros que faltam antes de encerrar o período.</p>';
- html+='<div class="metrics-grid">'+metric("Compromissos",rate==null?"—":rate+"",n.doneFocus+" de "+n.focus+" focos concluídos")+metric("Horas reais de estudo",minutes(n.studyActualMin),n.missingStudyTimes+" sessões sem tempo")+metric("Horas planejadas",minutes(n.plannedMin),"Tarefas e estudos sem dupla contagem")+metric("Descansos",n.rest+" planejado(s)",n.unplannedPauses+" pausa(s) extraordinária(s)")+'</div>';
+ html+='<div class="metrics-grid">'+metric("Compromissos",rate==null?"—":rate+"",n.doneFocus+" de "+n.focus+" focos concluídos")+metric("Horas reais de estudo",n.knownStudyMinutes?minutes(n.studyActualMin):"—",n.missingStudyTimes+" sessões sem tempo")+metric("Horas planejadas",minutes(n.plannedMin),"Tarefas e estudos sem dupla contagem")+metric("Descansos",n.rest+" planejado(s)",n.unplannedPauses+" pausa(s) extraordinária(s)")+'</div>';
  html+=mentorActivitySummary(x);
  html+=previousComparison(x);
  html+='<section class="card evo-period-chart"><div class="card-head"><h2>Evolução do tempo de estudo</h2><span class="note">Horas registradas</span></div>'+studyTrendChart(x)+'</section>';
  
  if(ev.milestones.length)html+='<section class="card"><div class="card-head"><h2>Conquistas reais</h2></div><div class="evo-achievements">'+ev.milestones.slice(-5).reverse().map(m=>'<div class="evo-achievement"><span aria-hidden="true">✦</span><div><strong>'+E(m.title)+'</strong><small>Concedida uma única vez, com base em fechamentos completos de focos.</small></div></div>').join("")+'</div></section>';
 
- html+='<section class="card"><div class="card-head"><h2>Mais indicadores</h2></div><div class="evo-rows">'+
+ html+='<details class="card evo-extra"><summary>Mais indicadores</summary><div class="evo-rows">'+
  reportRow("Sessões concluídas",n.studiesDone+" / "+n.study)+
  reportRow("Sessões parciais",String(n.partial))+
  reportRow("Sessões não realizadas",String(n.studiesNotDone))+
@@ -1297,7 +1300,7 @@ function overviewPeriod(x){
  reportRow("Dias efetivamente fechados",String(n.closed))+
  reportRow("Dias com compromissos abertos",String(n.open))+
  reportRow("Dias sem registros",String(n.unobserved))+
- '</div></section>';
+ '</div></details>';
  const areas=Object.entries(x.byArea).sort((a,b)=>b[1]-a[1]);
  if(areas.length)html+='<section class="card"><div class="card-head"><h2>Horas por área de estudo</h2></div><div class="evo-rows">'+areas.map(([name,num])=>reportRow(E(name),minutes(num))).join("")+'</div><p class="note">Uma matéria pode aparecer em várias áreas; suas horas pertencem apenas à área de cada sessão.</p></section>';
  return html;

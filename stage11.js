@@ -10,7 +10,7 @@ const states={done:"Concluída",notdone:"Não realizada",pending:"Pendente",prog
 const date=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}/.test(x)?x.slice(0,10):"";
 const short=x=>date(x)?date(x).split("-").reverse().join("/"):"—";
 const defaults=()=>({q:"",archive:"active",status:"all",priority:"all",block:"all",goal:"all",dateKind:"created",from:"",to:"",sort:"recent",page:0,filters:false});
-const ui={activity:defaults(),study:defaults(),method:defaults(),block:defaults()};
+const ui={activity:defaults(),study:defaults(),method:defaults(),block:defaults(),goal:{...defaults(),dateKind:"planned"}};
 let category="focus",cycleId="",subjectId="",selection=new Set(),selecting=false,contextTarget=null,viewMode="";
 const byName=(x,y)=>String(x.title||"").localeCompare(String(y.title||""),"pt-BR",{sensitivity:"base"})||String(x.id).localeCompare(String(y.id));
 const dateIn=(x,s)=>!!x&&(!s.from||x>=s.from)&&(!s.to||x<=s.to);
@@ -115,20 +115,21 @@ function studyView(){
 function methodContent(){const s=ui.method,result=queryRows(methodRows(),s);return notice(result)+listPage(result.list,s,x=>row("method",x,primary(x),e(x.description||"")+(x.archived?" · Arquivada":"")));}
 function methodView(){return '<section class="card org-panel"><div class="org-head"><h2>Modalidades</h2><button class="btn primary" data-s3="newMethod">+ Modalidade</button></div>'+toolbar(ui.method,"method")+'<div id="org-results">'+methodContent()+'</div></section>';}
 function decorate(route,base){
- const mode=route==="organizar"?"activity":route==="estudos"&&window.OrbitaStage3.area()==="organizar"?(window.OrbitaStage3.section()==="methods"?"method":window.OrbitaStage3.section()==="cycle"?"":"study"):"";
+ const mode=route==="perfil"?"goal":route==="organizar"?"activity":route==="estudos"&&window.OrbitaStage3.area()==="organizar"?(window.OrbitaStage3.section()==="methods"?"method":window.OrbitaStage3.section()==="cycle"?"":"study"):"";
  activityCache=null;if(!mode){viewMode="";return base;}
  if(viewMode!==mode){selection.clear();selecting=false;}viewMode=mode;
- return mode==="activity"?activityView():mode==="study"?studyView():methodView();
+ return mode==="goal"?base:mode==="activity"?activityView():mode==="study"?studyView():methodView();
 }
 function refresh(){
  const n=document.getElementById("org-results");if(!n)return;
  const scroll=n.querySelector(".org-scroll"),top=scroll?.scrollTop||0;
- n.innerHTML=viewMode==="activity"?activityContent():viewMode==="study"?studyContent():methodContent();
+ n.innerHTML=viewMode==="goal"?goalContent():viewMode==="activity"?activityContent():viewMode==="study"?studyContent():methodContent();
  if(n.querySelector(".org-scroll"))n.querySelector(".org-scroll").scrollTop=top;
 }
 function menuItem(label,module,act,attrs="",danger=false){return '<button type="button" data-'+module+'="'+act+'" '+attrs+(danger?' class="org-danger"':"")+'>'+e(label)+'</button>';}
 function menuMarkup(kind,id){
  const attrs='data-id="'+a(id)+'"',it=(l,m,act,extra="",danger=false)=>menuItem(l,m,act,attrs+" "+extra,danger);
+ if(kind==="goal"){const g=C.state.goals.find(x=>x.id===id);if(!g)return "";return (!g.archived&&C.state.primaryGoalId!==id?it("Definir como principal","action","makePrimary"):"")+it("Editar","action","editGoal")+it("Copiar","action","duplicateGoal")+it(g.archived?"Reativar":"Arquivar","action",g.archived?"restoreGoal":"archiveGoal")+it("Excluir","action","deleteGoal","",true);}
  if(kind==="entry"){
   const x=planner().entries.find(x=>x.id===id);if(!x)return "";
   const dated='data-date="'+a(x.date)+'"';
@@ -203,6 +204,48 @@ document.addEventListener("keydown",ev=>{
  const x=ev.target.closest?.("#org-results [data-kind][data-id]");if(x&&(ev.key==="ContextMenu"||ev.shiftKey&&ev.key==="F10")){ev.preventDefault();openMenu(x.dataset.kind,x.dataset.id,x);}
 },true);
 document.addEventListener("submit",ev=>{if(ev.target?.id!=="org-copy-form")return;ev.preventDefault();try{const fd=new FormData(ev.target);window.OrbitaStage2.inspect.copyToDate(ev.target.dataset.id,String(fd.get("date")),fd.has("repeat"));C.closeModal();C.render();C.notify("Atividade copiada.");}catch(err){C.notify(err.message);}});
-window.OrbitaOrganize={decorate,dismissOverlay:closeMenu,inspect:{queryRows,defaults,studyRows,setPins}};
+
+function goalRows(){return C.state.goals.map(g=>({...g,created:date(g.createdAt),planned:g.deadline||"",completed:date(g.completedAt),completedDates:g.completedAt?[date(g.completedAt)]:[],status:g.completedAt?"done":"pending",searchText:[g.title,g.area,g.description].filter(Boolean).join(" ")}));}
+function goalContent(){const s=ui.goal,result=queryRows(goalRows(),s);return notice(result)+listPage(result.list,s,g=>row("goal",g,primary(g),e([g.area,g.deadline?"Até "+short(g.deadline):"",g.completedAt?"Concluído":"Em andamento",g.archived?"Arquivado":"",C.state.primaryGoalId===g.id?"Principal":""].filter(Boolean).join(" · "))));}
+function profileGoals(){
+ const s=ui.goal,main=C.activeGoal();
+ return '<section class="card org-panel"><div class="org-head"><h2>Objetivo principal</h2></div>'+(main?'<div class="hero-goal profile-primary-goal"><div class="orbital-icon">◎</div><div class="hero-content"><h2>'+e(main.title)+'</h2>'+(main.description?'<p>'+e(main.description)+'</p>':"")+'</div></div>':'<p class="note">Nenhum objetivo principal definido.</p>')+'</section><section class="card org-panel profile-goals"><div class="org-head"><h2>Meus objetivos</h2><button class="btn primary" data-action="addGoal">+ Objetivo</button></div><div class="org-tools"><div class="field org-search"><input id="org-query" type="search" data-org-filter="q" aria-label="Pesquisar objetivos" placeholder="Pesquisar objetivos" value="'+a(s.q)+'"></div>'+icon("filter","Filtros","filters",'aria-expanded="'+s.filters+'"')+'</div><div class="org-filters" id="org-filters" '+(s.filters?"":"hidden")+'>'+select("Arquivo","archive",[["active","Ativos"],["archived","Arquivados"],["all","Todos"]],s)+select("Situação","status",[["all","Todas"],["pending","Em andamento"],["done","Concluídos"]],s)+select("Ordenação","sort",[["recent","Recentes"],["old","Antigos"],["alpha","A–Z"],["completed","Conclusão"]],s)+select("Data","dateKind",[["planned","Prazo"],["created","Criação"],["completed","Conclusão"]],s)+'<div class="field"><label>De</label><input type="date" data-org-filter="from" value="'+a(s.from)+'"></div><div class="field"><label>Até</label><input type="date" data-org-filter="to" value="'+a(s.to)+'"></div>'+btn("Limpar","clearFilters")+'</div><div id="org-results">'+goalContent()+'</div></section>';
+}
+const studyFilter={q:"",group:"disciplines",from:"",to:"",area:"",sort:"minutes",filters:false};
+const timerFilter={q:"",from:"",to:"",cycle:"",discipline:"",limit:40,filters:false};
+const dimensions=[["areas","Áreas"],["disciplines","Matérias"],["topics","Assuntos"],["methods","Modalidades"],["cycles","Ciclos"]];
+function pfield(scope,k,label,choices,s){return '<div class="field"><label>'+e(label)+'</label><select data-profile-scope="'+scope+'" data-profile-filter="'+k+'">'+opts(choices,s[k])+'</select></div>';}
+function pdates(scope,s){return ["from","to"].map((k,i)=>'<div class="field"><label>'+(i?"Até":"De")+'</label><input type="date" data-profile-scope="'+scope+'" data-profile-filter="'+k+'" value="'+a(s[k])+'"></div>').join("");}
+function ptools(scope,s){return '<div class="org-tools"><div class="field org-search"><input type="search" data-profile-scope="'+scope+'" data-profile-filter="q" placeholder="Pesquisar" aria-label="Pesquisar" value="'+a(s.q)+'"></div><button class="btn small ghost org-icon" data-profile-act="filters" data-profile-scope="'+scope+'" aria-label="Filtros" title="Filtros" aria-expanded="'+s.filters+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="var(--surface2)"/><circle cx="15" cy="12" r="2" fill="var(--surface2)"/></svg></button></div>';}
+function profileStudiesResults(){
+ const f=studyFilter,v=S.summarize({from:f.from,to:f.to&&f.to<day()?f.to:day(),area:f.area}),rows=Object.entries(v.groups[f.group]||{}).map(([title,x])=>({title,...x})),result=A.matchTextRows(rows,f.q,x=>x.title);
+ const list=result.list.sort((x,y)=>f.sort==="alpha"?byName(x,y):f.sort==="completed"?y.completed-x.completed:y.minutes-x.minutes);
+ const max=Math.max(1,...list.map(x=>x.minutes)),h=n=>C.hoursLabel(n);
+ return '<div class="study-dashboard-grid">'+[['Horas reais',v.actualRecorded?h(v.actualMin):"—",v.actualRecorded+' sessões com tempo'],['Planejado',h(v.plannedMin),v.sessions+' sessões'],['Concluídas',v.completed+' / '+v.sessions,'']].map(([k,val,d])=>'<div class="study-stat"><span>'+e(k)+'</span><strong>'+e(val)+'</strong><small>'+e(d)+'</small></div>').join("")+'</div>'+notice(result)+'<div class="org-scroll profile-study-list">'+(list.length?list.map(x=>'<div class="org-row profile-study-row"><div class="org-row-main"><strong>'+e(x.title)+'</strong><small>'+x.completed+' / '+x.sessions+' concluídas · '+x.recorded+' com tempo</small><div class="profile-meter"><i style="width:'+Math.min(100,100*x.minutes/max)+'%"></i></div></div><strong>'+e(x.recorded?h(x.minutes):"—")+'</strong></div>').join(""):'<p class="note org-empty">Nenhum registro para os filtros selecionados.</p>')+'</div>';
+}
+function profileStudies(){
+ const s=studyFilter,all=S.summarize({to:day()});
+ return '<section class="card org-panel study-profile-panel"><div class="org-head"><h2>Estatísticas de estudo</h2></div><div class="org-tabs">'+dimensions.map(([k,l])=>'<button class="btn small ghost" data-profile-act="group" data-value="'+k+'" aria-pressed="'+(s.group===k)+'">'+e(l)+'</button>').join("")+'</div>'+ptools("study",s)+'<div class="org-filters" data-profile-panel="study" '+(s.filters?"":"hidden")+'>'+pfield("study","area","Área",[["","Todas"],...Object.keys(all.groups.areas).map(x=>[x,x])],s)+pfield("study","sort","Ordenação",[["minutes","Tempo"],["completed","Conclusões"],["alpha","A–Z"]],s)+pdates("study",s)+'</div><div id="profile-study-results">'+profileStudiesResults()+'</div></section>';
+}
+function profileTimer(){
+ const s=timerFilter,T=window.OrbitaStage7.inspect,rows=T.historyRows(),disc=[...new Set(rows.map(x=>x.x.discipline).filter(Boolean))],cycles=[...new Set(rows.map(x=>x.x.cycleId).filter(Boolean))];
+ return '<div class="org-panel profile-timer"><h3>Histórico</h3>'+ptools("timer",s)+'<div class="org-filters" data-profile-panel="timer" '+(s.filters?"":"hidden")+'>'+pfield("timer","cycle","Ciclo",[["","Todos"],...cycles.map(id=>[id,S.model.cycles.find(c=>c.id===id)?.title||"Ciclo arquivado"])],s)+pfield("timer","discipline","Matéria",[["","Todas"],...disc.map(x=>[x,x])],s)+pdates("timer",s)+'</div><div id="profile-timer-results">'+T.historyHtml(s)+'</div></div>';
+}
+function profileRefresh(scope){const n=document.getElementById("profile-"+scope+"-results");if(n)n.innerHTML=scope==="study"?profileStudiesResults():window.OrbitaStage7.inspect.historyHtml(timerFilter);}
+function profileFilter(ev){
+ const t=ev.target,k=t?.dataset?.profileFilter,scope=t?.dataset?.profileScope,s=scope==="study"?studyFilter:timerFilter;
+ if(k&&k in s&&((k==="q"&&ev.type==="input")||(k!=="q"&&ev.type==="change"))){s[k]=t.value;if(scope==="timer")s.limit=40;profileRefresh(scope);}
+ const panel=t.closest?.(".s6-recommendations");if(!panel||!(t.hasAttribute?.("data-profile-tip-search")||t.hasAttribute?.("data-profile-tip-kind")))return;
+ const q=panel.querySelector("[data-profile-tip-search]").value,kind=panel.querySelector("[data-profile-tip-kind]").value,rows=Array.from(panel.querySelectorAll(".s6-reco")),result=A.matchTextRows(rows.filter(x=>kind==="all"||x.dataset.recoKind===kind),q,x=>x.textContent);
+ for(const row of rows)row.hidden=!result.list.includes(row);const empty=panel.querySelector("[data-tip-empty]");if(empty)empty.hidden=result.list.length>0;
+}
+document.addEventListener("input",profileFilter);
+document.addEventListener("change",profileFilter);
+document.addEventListener("click",ev=>{const b=ev.target.closest?.("[data-profile-act]");if(!b)return;ev.preventDefault();const scope=b.dataset.profileScope,s=scope==="study"?studyFilter:timerFilter;
+ if(b.dataset.profileAct==="filters"){s.filters=!s.filters;const panel=document.querySelector('[data-profile-panel="'+scope+'"]');if(panel)panel.hidden=!s.filters;b.setAttribute("aria-expanded",String(s.filters));}
+ else if(b.dataset.profileAct==="group"){studyFilter.group=b.dataset.value;C.render();}
+ else if(b.dataset.profileAct==="timerMore"){timerFilter.limit+=40;profileRefresh("timer");}
+});
+window.OrbitaOrganize={decorate,profileGoals,profileStudies,profileTimer,dismissOverlay:closeMenu,inspect:{queryRows,defaults,studyRows,setPins,goalRows}};
 C.render();
 })();

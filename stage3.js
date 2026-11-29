@@ -734,6 +734,7 @@ function studyLibraryView(){
  (archived.length?'<details class="card"><summary>Ciclos arquivados · '+archived.length+'</summary><div class="simple-list">'+archived.map(x=>'<div class="list-entry"><div class="list-main"><strong>'+E(x.title)+'</strong><small>'+E(x.area)+'</small></div><button class="btn small" data-s3="restoreCycle" data-id="'+A(x.id)+'">Reativar</button><button class="btn small ghost" data-s3="selectCycle" data-id="'+A(x.id)+'">Consultar</button></div>').join("")+'</div></details>':'');
 }
 function statsView(){
+ if(window.OrbitaOrganize?.profileStudies)return window.OrbitaOrganize.profileStudies();
  const v=summarize(),recent=summarize({from:add(day(),-29),to:day()});
  const sections=[["Áreas de estudo",v.groups.areas],["Matérias (todas as áreas)",v.groups.disciplines],["Assuntos",v.groups.topics],["Modalidades",v.groups.methods],["Ciclos",v.groups.cycles]];
  return '<div class="hero-row"><div><div class="overline">RESULTADOS REGISTRADOS</div><h1>Estatísticas de estudo</h1><p class="kicker">Horas reais são contabilizadas somente quando informadas.</p></div></div>'+
@@ -1378,6 +1379,6 @@ document.addEventListener("pointerup",ev=>{
 document.addEventListener("pointercancel",ev=>{if(homeDrag?.pointer===ev.pointerId)homeDragClear();});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&homeDrag)homeDragClear();});
 window.addEventListener?.("blur",homeDragClear);
-window.OrbitaStage3={release:"20261129-v5-61-carregamento-r2",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
+window.OrbitaStage3={release:"20261129-v5-62-evolucao",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
 render();
 })();

@@ -100,7 +100,7 @@ if(window.OrbitaStage6&&typeof window.OrbitaStage6.decorate==="function")content
  if(window.OrbitaStage8&&typeof window.OrbitaStage8.decorate==="function")content=window.OrbitaStage8.decorate(route,content);
 if(window.OrbitaCouncilExport?.decorate)content=window.OrbitaCouncilExport.decorate(route,content);
  if(window.OrbitaAgenda?.decorate)content=window.OrbitaAgenda.decorate(route,content);
- if(area==="organizar"&&window.OrbitaOrganize?.decorate)content=window.OrbitaOrganize.decorate(route,content);
+ if(window.OrbitaOrganize?.decorate)content=window.OrbitaOrganize.decorate(route,content);
 }
 $("view").dataset.route=route;$("view").dataset.area=area;$("view").innerHTML=page((route==="inicio"?"":sectionNavigation(area))+content);if(route==="inicio")for(const control of document.querySelectorAll('#view [data-action="goToday"]')){control.title="Hoje (H)";control.setAttribute("aria-keyshortcuts","H");}window.OrbitaStage8?.afterRender?.(route);window.OrbitaStage4?.afterRender?.(route);window.OrbitaStage5?.afterRender?.(route);window.OrbitaAgenda?.afterRender?.(route);}
 function dateNavigator(){const current=state.date===today();return '<div class="date-nav"><button type="button" class="btn square" data-action="prevDay" '+(addDays(state.date,-1)<state.firstAccess?"disabled":"")+' aria-label="Dia anterior" title="Dia anterior (←)" aria-keyshortcuts="ArrowLeft">‹</button><button type="button" class="btn date-button" data-action="jumpDate" title="Escolher data · H: hoje"'+(current?' aria-current="date"':'')+'><span class="'+(current?'date-label is-today':'date-label')+'">'+esc(shortDate(state.date))+'</span> ▾</button><button type="button" class="btn square" data-action="nextDay" aria-label="Próximo dia" title="Próximo dia (→)" aria-keyshortcuts="ArrowRight">›</button></div>';}
@@ -181,6 +181,7 @@ out+='<div class="grid-2">';
 blocks.forEach((b,i)=>{out+='<section class="card module"><div class="card-head"><h2>'+b[1]+'</h2><span class="module-icon">'+b[0]+'</span></div><p class="module-empty">'+b[2]+'</p><div class="module-foot">'+tag(b[3],i===3?"good":"")+'<button type="button" class="btn small" data-action="'+(i===3?"openProfile":"moduleHelp")+'"'+(i===3?"":' data-module="'+(i===2?"cycles":i===1?"tasks":"folders")+'"')+'>'+(i===3?"Gerenciar":"Ver detalhes")+'</button></div></section>';});
 out+='</div>';return out;}
 function renderProfile(){
+if(window.OrbitaOrganize?.profileGoals)return window.OrbitaOrganize.profileGoals();
 const primary=activeGoal(),active=state.goals.filter(g=>!g.archived),archived=state.goals.filter(g=>g.archived);
 const hideCompleted=state.settings.hideCompletedGoals===true,visible=active.filter(g=>!hideCompleted||!g.completedAt);
 let out='<section class="hero-row"><div><div class="overline">OBJETIVOS E EVOLUÇÃO</div><h1>Seu perfil</h1><p class="kicker">Resultados só aparecem depois que você tiver registros reais.</p></div>'+btn("+ Novo objetivo","addGoal","primary")+'</section>';
@@ -385,6 +386,6 @@ if(window.matchMedia&&window.matchMedia("(hover:hover) and (pointer:fine)").matc
 document.addEventListener("pointermove",(e)=>{if(state.settings.motion===false)return;glowTarget.x=e.clientX-135;glowTarget.y=e.clientY-135;if(!glowIsActive){glowIsActive=true;$("cursor-glow").classList.add("active");if(!glowFrame)glowFrame=requestAnimationFrame(glowLoop);}},{passive:true});
 document.addEventListener("pointerleave",()=>{$("cursor-glow").classList.remove("active");});
 }
-window.OrbitaCore={release:"20261129-v5-61-carregamento-r2",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
+window.OrbitaCore={release:"20261129-v5-62-evolucao",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
 save();render();
 })();
