@@ -134,6 +134,7 @@ function mergeDocuments(local,remote,base=null,choices={}){
     out[k]=cloneValue(rv===MISSING?lv:rv);
    }return out;
   }
+  if(name==="planner.erasedEntries"||name==="evolution.weekRatings"){const out={};for(const k of new Set([...Object.keys(object(l)?l:{}),...Object.keys(object(r)?r:{})])){if(["__proto__","constructor","prototype"].includes(k))continue;const lv=own(l,k),rv=own(r,k);if(lv!==MISSING&&rv!==MISSING&&!eq(lv,rv))blocked.push("Registro definitivo divergente");out[k]=cloneValue(rv===MISSING?lv:rv);}return out;}
   if(name==="planner.registryArchive"){const out={};for(const k of new Set([...Object.keys(object(l)?l:{}),...Object.keys(object(r)?r:{}),...Object.keys(object(b)?b:{})])){if(["__proto__","constructor","prototype"].includes(k))continue;const v=choose(own(l,k),own(r,k),own(b,k),[...path,k],"Arquivo de registro");if(v!==MISSING)out[k]=v;}return out;}
    if(name==="planner.dayJournal"){const out={};for(const k of new Set([...Object.keys(object(l)?l:{}),...Object.keys(object(r)?r:{}),...Object.keys(object(b)?b:{})])){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const v=choose(own(l,k),own(r,k),own(b,k),[...path,k],"Registro do dia · "+k);if(v!==MISSING)out[k]=v;}return out;}
   if(name==="planner.closedDays")return [...new Set([...(Array.isArray(l)?l:[]),...(Array.isArray(r)?r:[])])].sort();
@@ -168,6 +169,13 @@ function mergeDocuments(local,remote,base=null,choices={}){
   return choose(l,r,b,path,recordNames[name]||("Configuração · "+path.join(" / ")));
  }
  const document=walk(local,remote,base||MISSING,[]);
+ const erased=document.planner?.erasedEntries||{};
+ if(Object.keys(erased).length){
+  const ids=new Set(Object.keys(erased));
+  document.planner.entries=(document.planner.entries||[]).filter(x=>!ids.has(x.id));
+  document.planner.records=Object.fromEntries(Object.entries(document.planner.records||{}).filter(([k])=>!ids.has(k.slice(0,k.lastIndexOf("@")))));
+  document.planner.overrides=Object.fromEntries(Object.entries(document.planner.overrides||{}).filter(([k])=>!ids.has(k.slice(0,k.lastIndexOf("@")))));
+ }
  // Frozen snapshots cannot be removed even when an older base contained them.
  if(!checkFrozenCompatibility(document,local)||!checkFrozenCompatibility(document,remote))blocked.push("O histórico definitivo não pode ser substituído.");
  document.planner||={};document.planner.closedDays=[...new Set([...(document.planner.closedDays||[]),...Object.keys(document.evolution?.closed||{})])].sort();
@@ -360,10 +368,12 @@ function mergeClosures(preferred,other){
  return merged;
 }
 function checkFrozenCompatibility(local,remote){
+ for(const [left,right] of [[local?.planner?.erasedEntries||{},remote?.planner?.erasedEntries||{}],[local?.evolution?.weekRatings||{},remote?.evolution?.weekRatings||{}]])for(const [id,value] of Object.entries(right))if(!Object.hasOwn(left,id)||stringify(left[id])!==stringify(value))return false;
  const left=local?.evolution?.closed||{},right=remote?.evolution?.closed||{};
  for(const [date,record] of Object.entries(right)){
   if(!(date in left)||stringify(left[date])!==stringify(record))return false;
  }
+ if((local?.planner?.entries||[]).some(x=>Object.hasOwn(local?.planner?.erasedEntries||{},x.id)))return false;
  return true;
 }
 function normalizeImportedDoc(doc){

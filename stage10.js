@@ -92,6 +92,74 @@ function calendar(d){
  return '<button type="button" class="'+cls+'" data-agenda="date" data-date="'+a(x)+'" aria-label="'+a(description)+'" title="'+a(description)+'" aria-pressed="'+selected+'" '+(x<C.state.firstAccess?"disabled":"")+'><span class="agenda-date-top">'+(mode!=="month"?'<span class="dow">'+names[C.parse(x).getDay()]+'</span>':"")+'<strong class="day-number">'+Number(x.slice(-2))+'</strong>'+(r.note||r.score!=null?'<span class="agenda-date-note" aria-hidden="true">⌄</span>':"")+'</span><span class="day-meta">'+e(meta||" ")+'</span>'+(prefs.load?'<span class="agenda-track"><i style="width:'+100*l.study/max+'%"></i><b style="width:'+100*l.other/max+'%"></b>'+(l.available!==null?'<em style="left:'+Math.min(100,100*l.available/max)+'%"></em>':"")+'</span>':"")+'</button>';
  }).join("")+'</div>';
 }
+/* Retenção limitada a entradas sem conteúdo em snapshots/vínculos protegidos. */
+function erasedMap(){return C.state.planner?.erasedEntries||{};}
+function containsId(value,id){if(value===id)return true;if(!value||typeof value!=="object")return false;return Object.entries(value).some(([k,v])=>k===id||containsId(v,id));}
+function entryFor(id){return (C.state.planner?.entries||[]).find(x=>x.id===id);}
+function erasureBlock(id){
+ const s=C.state,p=s.planner||{},x=entryFor(id);
+ if(!x||!["task","focus"].includes(x.type)||!id||["@","__proto__","constructor","prototype"].includes(id)||id.includes("@"))return "Registro indisponível.";
+ if(x.recurrence?.kind&&x.recurrence.kind!=="none")return "Use Arquivar para atividades recorrentes.";
+ if(containsId(s.evolution,id)||containsId(p.closedDays,id))return "Registro associado ao histórico definitivo. Use Arquivar.";
+ if(containsId(s.studies,id)||containsId(s.reminders,id)||containsId(s.extension,id)||containsId(s.timing,id))return "Registro vinculado a outro item. Use Arquivar.";
+ if(Object.keys(p.overrides||{}).some(k=>k.startsWith(id+"@")))return "Registro com alterações de ocorrência. Use Arquivar.";
+ if((p.entries||[]).some(y=>y.id!==id&&containsId(y,id)))return "Registro vinculado a outra atividade. Use Arquivar.";
+ if((p.events||[]).some(y=>containsId(y,id)&&!["entry_created","status_change","entry_deleted"].includes(y.kind)))return "Registro com histórico de alterações. Use Arquivar.";
+ if(!validDate(x.date))return "Data do registro inválida.";
+ return "";
+}
+const safeMin=v=>v!=null&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
+function eraseEntry(id){
+ const reason=erasureBlock(id);if(reason)throw Error(reason);
+ const p=C.state.planner,x=entryFor(id),d=day(),at=new Date().toISOString(),records={};
+ for(const [k,r] of Object.entries(p.records||{}))if(k.startsWith(id+"@")){
+  const date=k.slice(id.length+1);if(!validDate(date)||date>d)continue;
+  records[date]={status:["done","notdone","pending","progress","moved"].includes(r.status)?r.status:"pending",actualMin:safeMin(r.actualMin),actualTime:/^\d{2}:\d{2}$/.test(r.actualTime||"")?r.actualTime:"",markedAt:typeof r.markedAt==="string"&&Number.isFinite(+new Date(r.markedAt))?r.markedAt:""};
+ }
+ const fact={id,type:x.type,date:x.date,createdAt:typeof x.createdAt==="string"&&Number.isFinite(+new Date(x.createdAt))?x.createdAt:"",removedDate:d,removedAt:at,priority:["high","medium","low"].includes(x.priority)?x.priority:"medium",dueDate:validDate(x.dueDate)?x.dueDate:"",estimatedMin:safeMin(x.estimatedMin),startTime:/^\d{2}:\d{2}$/.test(x.startTime||"")?x.startTime:"",records};
+ const prior={entries:p.entries,records:p.records,events:p.events,erasedEntries:p.erasedEntries,registryArchive:p.registryArchive};
+ p.entries=p.entries.filter(y=>y.id!==id);
+ p.records=Object.fromEntries(Object.entries(p.records||{}).filter(([k])=>!k.startsWith(id+"@")));
+ p.events=(p.events||[]).filter(y=>!containsId(y,id)).concat({kind:"entry_deleted",id,date:x.date,at,scope:"all"});
+ p.erasedEntries={...erasedMap(),[id]:fact};
+ p.registryArchive=Object.fromEntries(Object.entries(p.registryArchive||{}).filter(([k])=>k!==id));
+ if(C.save()===false){for(const [k,v] of Object.entries(prior)){if(v===undefined)delete p[k];else p[k]=v;}throw Error("Não foi possível salvar.");}
+ return fact;
+}
+function evidenceRows(date){
+ const out=[];
+ for(const x of Object.values(erasedMap())){
+  if(!x||date<x.date||date>x.removedDate||x.type==="focus"&&date!==x.date)continue;
+  const done=Object.keys(x.records||{}).filter(d=>x.records[d]?.status==="done").sort()[0];
+  if(x.type==="task"&&done&&done<date)continue;
+  const r=x.records?.[date]||{};
+  out.push({id:x.id,type:x.type,date:x.date,sourceDate:x.date,displayTitle:"Atividade removida",title:"Atividade removida",priority:x.priority,dueDate:x.dueDate,estimatedMin:x.estimatedMin,startTime:x.startTime,status:r.status||"pending",record:r,recurrence:{kind:"none"},removedEvidence:true});
+ }
+ return out;
+}
+function retentionMonths(){const n=C.state.planner?.retentionMonths;return Number.isInteger(n)&&n>=2&&n<=12?n:0;}
+function setRetention(n){
+ if(n!==0&&(!Number.isInteger(n)||n<2||n>12))return false;
+ const p=C.state.planner,old=p.retentionMonths;p.retentionMonths=n;
+ if(C.save()===false){if(old===undefined)delete p.retentionMonths;else p.retentionMonths=old;return false;}return true;
+}
+function retentionCandidates(reference=day(),months=retentionMonths()){
+ if(!validDate(reference)||!Number.isInteger(months)||months<2||months>12)return [];
+ const cutoff=stepDate(reference,-months,"month"),p=C.state.planner||{};
+ const completed=new Map();for(const [k,r] of Object.entries(p.records||{})){if(r.status!=="done")continue;const i=k.lastIndexOf("@"),id=k.slice(0,i),d=k.slice(i+1);if(validDate(d)&&(!completed.has(id)||completed.get(id)<d))completed.set(id,d);}
+ return (p.entries||[]).filter(x=>x.type==="task"&&completed.has(x.id)&&completed.get(x.id)<=cutoff&&!erasureBlock(x.id)).map(x=>x.id);
+}
+function runRetention(){
+ let count=0;for(const id of retentionCandidates()){try{eraseEntry(id);count++;}catch{break;}}return count;
+}
+function retentionModal(){
+ const n=retentionMonths(),options=[["0","Desativada"],...Array.from({length:11},(_,i)=>[String(i+2),i===10?"1 ano":(i+2)+" meses"])];
+ C.openModal("Retenção",'<div class="section-stack"><div class="field"><label>Secundárias concluídas</label><select id="agenda-retention-months">'+opts(options,String(n))+'</select></div><small>Somente registros elegíveis. Atividades vinculadas ao histórico definitivo são preservadas.</small><div class="modal-footer">'+button("Salvar","saveRetention","","btn primary")+'</div></div>');
+}
+function confirmErasure(id){
+ const x=entryFor(id),why=erasureBlock(id);if(why){C.notify(why);return;}
+ C.openModal("Excluir atividade",'<p>'+e(x.title)+'</p><p class="note">O conteúdo será removido dos registros editáveis. O histórico de execução será preservado.</p><div class="modal-footer"><button class="btn ghost" data-action="closeModal">Cancelar</button>'+button("Excluir","eraseConfirmed",'data-id="'+a(id)+'"',"btn danger")+'</div>');
+}
 function archiveMap(){return C.state.planner?.registryArchive||{};}
 function setArchived(id,value){
  if(typeof id!=="string"||!registry().some(r=>r.id===id))return false;
@@ -142,7 +210,7 @@ function decorate(route,base){
  return '<div class="agenda-shell">'+toolbar(d)+calendar(d)+daily(d)+'</div>';
 }
 function selectDate(d){if(!validDate(d))return false;if(C.state.date!==d){C.state.date=d;C.save();}page=0;scope="all";C.render();return true;}
-function currentWeek(){mode="week";selectDate(day());}
+function currentWeek(){mode="week";runRetention();selectDate(day());}
 function shiftDate(n){return selectDate(C.addDays(C.state.date,n));}
 function menuClose(){const menu=document.getElementById("agenda-context");if(!menu)return false;menu.remove();return true;}
 function actionMarkup(d,onlyAdd=false){
@@ -159,7 +227,7 @@ function openMenu(d,x,y,onlyAdd=false){
 }
 function resultHtml(records,s){
  const list=searchRecords(records,s),pages=Math.max(1,Math.ceil(list.length/10));s.page=Math.max(0,Math.min(s.page,pages-1));
- return '<div class="agenda-results-head"><small>'+list.length+' registros</small><div class="agenda-pager">'+button("‹","searchPage",'data-step="-1" '+(s.page===0?"disabled":""))+'<small>'+(s.page+1)+' / '+pages+'</small>'+button("›","searchPage",'data-step="1" '+(s.page+1===pages?"disabled":""))+'</div></div>'+list.slice(s.page*10,s.page*10+10).map(r=>'<details class="agenda-result"><summary><div><strong>'+e(r.title)+'</strong><small>'+e(labels[r.type]||"Atividade")+' · Criada: '+e(dateText(r.created))+(r.completed?' · Concluída: '+e(dateText(r.completed)):"")+'</small></div><span>›</span></summary><div class="agenda-result-body"><div class="agenda-result-actions">'+button(r.archived?"Desarquivar":"Arquivar","archiveRecord",'data-id="'+a(r.id)+'"')+'</div>'+(r.type==="habit"?'<small>'+r.occurrences.filter(x=>x.status==="done").length+' realizadas · '+r.occurrences.filter(x=>x.status==="notdone").length+' não realizadas</small>':"")+(r.occurrences.length?r.occurrences.slice(0,15).map(x=>'<div class="agenda-detail-line"><span>'+e(dateText(x.date))+'</span><small>'+e(statusLabel[x.status]||"Sem registro")+(x.actualMin!=null?" · "+e(hours(x.actualMin)):"")+'</small></div>').join(""):'<small>Sem registros de execução</small>')+(r.occurrences.length>15?'<button type="button" data-agenda="fullHistory" data-id="'+a(r.id)+'" class="btn small ghost">Histórico completo</button>':"")+'</div></details>').join("")+(!list.length?'<p class="agenda-empty">Nenhum resultado</p>':"");
+ return '<div class="agenda-results-head"><small>'+list.length+' registros</small><div class="agenda-pager">'+button("‹","searchPage",'data-step="-1" '+(s.page===0?"disabled":""))+'<small>'+(s.page+1)+' / '+pages+'</small>'+button("›","searchPage",'data-step="1" '+(s.page+1===pages?"disabled":""))+'</div></div>'+list.slice(s.page*10,s.page*10+10).map(r=>'<details class="agenda-result"><summary><div><strong>'+e(r.title)+'</strong><small>'+e(labels[r.type]||"Atividade")+' · Criada: '+e(dateText(r.created))+(r.completed?' · Concluída: '+e(dateText(r.completed)):"")+'</small></div><span>›</span></summary><div class="agenda-result-body"><div class="agenda-result-actions">'+button(r.archived?"Desarquivar":"Arquivar","archiveRecord",'data-id="'+a(r.id)+'"')+(!erasureBlock(r.id)?button("Excluir","eraseRecord",'data-id="'+a(r.id)+'"',"btn small danger"):"")+'</div>'+(r.type==="habit"?'<small>'+r.occurrences.filter(x=>x.status==="done").length+' realizadas · '+r.occurrences.filter(x=>x.status==="notdone").length+' não realizadas</small>':"")+(r.occurrences.length?r.occurrences.slice(0,15).map(x=>'<div class="agenda-detail-line"><span>'+e(dateText(x.date))+'</span><small>'+e(statusLabel[x.status]||"Sem registro")+(x.actualMin!=null?" · "+e(hours(x.actualMin)):"")+'</small></div>').join(""):'<small>Sem registros de execução</small>')+(r.occurrences.length>15?'<button type="button" data-agenda="fullHistory" data-id="'+a(r.id)+'" class="btn small ghost">Histórico completo</button>':"")+'</div></details>').join("")+(!list.length?'<p class="agenda-empty">Nenhum resultado</p>':"");
 }
 let searchCache=[];
 const opts=(items,sel)=>items.map(([v,l])=>'<option value="'+a(v)+'" '+(v===sel?"selected":"")+'>'+e(l)+'</option>').join("");
@@ -170,7 +238,7 @@ function searchModal(filter="all",date=""){
 }
 function updateSearch(){const r=document.getElementById("agenda-results");if(r)r.innerHTML=resultHtml(searchCache,searchState);}
 function settingsModal(){
- C.openModal("Exibição",'<div class="agenda-settings">'+[["load","Carga no calendário"],["done","Concluídas"],["focus","Focos"],["task","Secundárias"],["habit","Rotinas"]].map(([k,l])=>'<label class="checkline"><span>'+l+'</span><input type="checkbox" data-agenda-pref="'+k+'" '+(prefs[k]?"checked":"")+'></label>').join("")+'</div>');
+ C.openModal("Exibição",'<div class="agenda-settings">'+[["load","Carga no calendário"],["done","Concluídas"],["focus","Focos"],["task","Secundárias"],["habit","Rotinas"]].map(([k,l])=>'<label class="checkline"><span>'+l+'</span><input type="checkbox" data-agenda-pref="'+k+'" '+(prefs[k]?"checked":"")+'></label>').join("")+'</div><div class="modal-footer">'+button("Retenção","retention","","btn ghost")+'</div>');
 }
 function editing(){return document.getElementById("view")?.dataset.route==="planejamento";}
 function modal(kind){
@@ -208,6 +276,10 @@ document.addEventListener("click",ev=>{
  else if(act==="page"){page=Math.max(0,page+Number(b.dataset.step));C.render();}
  else if(act==="search")searchModal();
  else if(act==="daySearch")searchModal(b.dataset.filter||"all",C.state.date);
+ else if(act==="retention")retentionModal();
+ else if(act==="saveRetention"){const n=Number(document.getElementById("agenda-retention-months")?.value);if(setRetention(n)){const count=runRetention();C.closeModal();C.render();C.notify(count?count+" registro(s) removido(s).":"Preferência salva.");}else C.notify("Não foi possível salvar.");}
+ else if(act==="eraseRecord")confirmErasure(b.dataset.id);
+ else if(act==="eraseConfirmed"){try{eraseEntry(b.dataset.id);C.closeModal();C.render();C.notify("Atividade excluída.");}catch(err){C.notify(err.message);}}
  else if(act==="archiveRecord"){const r=searchCache.find(x=>x.id===b.dataset.id);if(r&&setArchived(r.id,!r.archived)){searchCache=registry();updateSearch();}else C.notify("Não foi possível salvar.");}
  else if(act==="searchPage"){searchState.page+=Number(b.dataset.step);updateSearch();}
  else if(act==="fullHistory"){const r=searchCache.find(x=>x.id===b.dataset.id);if(r){C.openModal(r.title,'<div class="agenda-full-history">'+r.occurrences.map(x=>'<div class="agenda-detail-line">'+e(dateText(x.date))+'<small>'+e(statusLabel[x.status]||"Sem registro")+'</small></div>').join("")+'</div><button type="button" class="btn small ghost" data-agenda="backSearch">Voltar</button>');}}
@@ -229,6 +301,6 @@ document.addEventListener("submit",ev=>{
  const data=new FormData(f),raw=String(data.get("score")??"");
  try{put(f.dataset.date,f.dataset.kind==="score"?{score:raw===""?null:Number(raw),comment:String(data.get("text")||"")}:{note:String(data.get("text")||"")});C.closeModal();C.render();}catch(err){C.notify(err.message);}
 });
-window.OrbitaAgenda={decorate,currentWeek,shiftDate,dismissOverlay:menuClose,inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,registry,dayEvents,searchRecords,setArchived}};
+window.OrbitaAgenda={decorate,currentWeek,shiftDate,dismissOverlay:menuClose,inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention}};
 C.render();
 })();

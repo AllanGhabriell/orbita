@@ -56,7 +56,7 @@ try{
  assert.ok(await page.$('[data-home-session="math1"] .s8-linked-pin'));
  const drag=async(from,to,after=false)=>{
   const a=await page.$eval('[data-home-session="'+from+'"] .study-daily-label',el=>{el.scrollIntoView({block:"nearest"});const r=el.getBoundingClientRect();return {x:r.left+15,y:r.top+r.height/2};});
-  const b=await page.$eval('[data-home-session="'+to+'"]',el=>{const r=el.getBoundingClientRect();return {x:r.left+45,y:r.top+r.height*(after?.8:.2)};});
+  const b=await page.$eval('[data-home-session="'+to+'"]',(el,isAfter)=>{const r=el.getBoundingClientRect();return {x:r.left+45,y:r.top+r.height*(isAfter?.8:.2)};},after);
   await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:12});await page.mouse.up();
  };
  await drag("math2","math1");

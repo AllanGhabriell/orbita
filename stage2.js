@@ -398,6 +398,7 @@ function confirmDeleteEntry(id,date){
 }
 function deleteEntry(id,date,scope){
  const x=find(id);if(!x)return;
+ if(planningRoute()&&["task","focus"].includes(x.type)&&(!x.recurrence?.kind||x.recurrence.kind==="none")&&window.OrbitaAgenda?.inspect?.eraseEntry){try{window.OrbitaAgenda.inspect.eraseEntry(id);return;}catch(err){notify(err.message);return false;}}
  if(scope==="one"&&x.recurrence?.kind!=="none"){if(locked(date))return notify("Dia finalizado: ocorrência protegida.");p.overrides[uidKey(id,date)]={removed:true};p.events.push({kind:"entry_deleted",id,date,scope:"one",at:new Date().toISOString()});return;}
  if(scope==="future"&&x.recurrence?.kind!=="none"){if(locked(date))return notify("Dia finalizado: o modelo passado deve ser preservado.");x.recurrence.end=D(date,-1);p.events.push({kind:"entry_deleted",id,date,scope:"future",at:new Date().toISOString()});return;}
  // Não permite apagar registros em dias já fechados, inclusive na série.
@@ -462,7 +463,7 @@ const actions={
  duplicateEntry(b){const x=find(b.dataset.id);if(!x)return;const next=baseEntry({...x,id:undefined,date:D(x.date,1),title:x.title+" (cópia)",recurrence:{kind:"none"},origin:{type:"copied",sourceId:x.id}});p.entries.push(next);save();C.closeModal();render();notify("Atividade copiada para o dia seguinte.")},
  archiveEntry(b){const x=find(b.dataset.id);if(!x)return;x.archivedAt=x.archivedAt?"":day();save();C.closeModal();render();notify(x.archivedAt?"Atividade arquivada.":"Atividade reativada.")},
  deleteEntry(b){confirmDeleteEntry(b.dataset.id,b.dataset.date)},
- confirmDelete(b){const scope=$("s2-delete-scope")?.value||"all";deleteEntry(b.dataset.id,b.dataset.date,scope);save();C.closeModal();render();notify("Exclusão processada.")},
+ confirmDelete(b){const scope=$("s2-delete-scope")?.value||"all";if(deleteEntry(b.dataset.id,b.dataset.date,scope)===false)return;save();C.closeModal();render();notify("Exclusão processada.")},
  moveFocus(b){moveModal(b.dataset.id,b.dataset.date)},
  pause(b){pauseModal(b.dataset.date||s.date)},
  removePause(b){if(!canChange(b.dataset.date))return;const old=p.dayPauses[b.dataset.date];p.events.push({kind:"pause_removed",date:b.dataset.date,before:old?clone(old):null,at:new Date().toISOString()});delete p.dayPauses[b.dataset.date];save();C.closeModal();render();notify("Pausa removida.")},

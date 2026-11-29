@@ -41,3 +41,6 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.54: planner.registryArchive guarda booleano por identidade, sincronizado por merge individual. Não é o arquivamento operacional. A proteção de snapshots de stage5 exige igualdade integral; redigir títulos dentro de snapshots exigiria migração de protocolo e dados. Não há remoção automática nem migração SQL nesta versão.
+
+
+5.55: planner.erasedEntries mantém evidência sem texto; merge monotônico, rejeição de divergências e remoção de duplicata operacional. evolution.weekRatings congela novas notas semanais encerradas. Retenção é local ao fluxo da Agenda, não serviço de segundo plano. A RPC atual protege igualdade integral dos snapshots e limita documento a 5 MB. Não há migração aplicada; para remover conteúdo de snapshots existentes, projetar separação de conteúdo e fatos, redigir também feedbacks e cópias, revisar RPC, tombstones no servidor, backups e clientes legados; testar em projeto de homologação antes de ativar. Motor público permanece no cliente.

@@ -39,8 +39,9 @@ const periodEnd=(kind,date)=>{
 let period="week",referenceDate=today(),showDetails=false;
 function dayAvailability(date){const a=C.resolveAvailability(date);return a?clone(a):null;}
 function pauseInfo(date){const p1=p.dayPauses[date];if(p1)return clone(p1);const a=C.resolveAvailability(date);return a?.mode==="rest"?{kind:"planejado",reason:"Descanso habitual",registeredAt:null}:null;}
+function evaluationRows(date){return [...S2.allOn(date),...(window.OrbitaAgenda?.inspect?.evidenceRows(date)||[])];}
 function rowsToday(date){
- return S2.allOn(date).filter(x=>!(x.type==="task"&&x.sourceDate&&x.sourceDate!==date&&x.status!=="done"&&x.dueDate!==date));
+ return evaluationRows(date).filter(x=>!(x.type==="task"&&x.sourceDate&&x.sourceDate!==date&&x.status!=="done"&&x.dueDate!==date));
 }
 function capture(date){
  const linkedStudy=studies.sessions.filter(x=>x.date===date&&!x.archived).sort((a,b)=>Number(a.planOrder??0)-Number(b.planOrder??0)||(a.startTime||"99:99").localeCompare(b.startTime||"99:99")||String(a.createdAt||"").localeCompare(String(b.createdAt||"")));
@@ -51,7 +52,7 @@ function capture(date){
    type:x.type,priority:x.priority||"medium",
    status:r.status||x.status||"pending",estimatedMin:x.estimatedMin??null,actualMin:r.actualMin??null,
    startTime:x.startTime||"",actualTime:r.actualTime||"",blockTitle:p.blocks.find(b=>b.id===x.blockId)?.title||"",
-   recordedAt:r.markedAt||"",dueDate:x.dueDate||"",recurrence:x.recurrence?.kind||"none"
+   recordedAt:r.markedAt||"",dueDate:x.dueDate||"",recurrence:x.recurrence?.kind||"none",...(x.removedEvidence?{removedEvidence:true}:{})
   };
  });
  const sessions=linkedStudy.map(x=>({
@@ -69,7 +70,7 @@ function capture(date){
  const otherActual=taskRows.filter(x=>!(x.type==="focus"&&attached.has(x.id))).reduce((a,x)=>a+Number(x.actualMin||0),0);
  const availability=dayAvailability(date);
  const pause=pauseInfo(date);
- return {date,createdAt:now(),availability,availableMin:C.availabilityMinutes(availability),pause,activities:taskRows,studies:sessions,taskContext:S2.allOn(date).filter(x=>x.type==="task").map(x=>({id:x.id,title:x.displayTitle||x.title,type:"task",sourceDate:x.sourceDate||x.date,priority:x.priority||"medium",dueDate:x.dueDate||"",status:x.status||"pending",recurrence:x.recurrence?.kind||"none"})),
+ return {date,createdAt:now(),availability,availableMin:C.availabilityMinutes(availability),pause,activities:taskRows,studies:sessions,taskContext:evaluationRows(date).filter(x=>x.type==="task").map(x=>({id:x.id,title:x.displayTitle||x.title,type:"task",sourceDate:x.sourceDate||x.date,priority:x.priority||"medium",dueDate:x.dueDate||"",status:x.status||"pending",recurrence:x.recurrence?.kind||"none"})),
    plan:{studyMin:plannedStudy,otherMin:plannedOther,totalMin:plannedStudy+plannedOther},
    result:{actualStudyMin:actualStudy,actualOtherMin:otherActual,recordedStudies:sessions.filter(x=>x.actualMin!=null).length,
     recordedActivities:taskRows.filter(x=>x.actualMin!=null).length},
@@ -96,7 +97,7 @@ function hasCommitment(date){
  if(p.dayPauses[date])return true;
  if(studies.sessions.some(x=>x.date===date&&!x.archived))return true;
  // Recurring obligations mean this date has a plan, even if never opened.
- return S2.allOn(date).some(x=>x.type!=="task"||x.date===date);
+ return evaluationRows(date).some(x=>x.type!=="task"||x.date===date);
 }
 function pendingDates(until=today()){
  let res=[];
@@ -409,11 +410,15 @@ function finalize(date){
  if(older.length)throw Error("Finalize primeiro "+older.length+" dia(s) anterior(es) pendente(s), começando em "+older[0].split("-").reverse().join("/")+".");
  const snap=capture(date);
  snap.confirmed=now();
- const rating=reviewTone(snap,true); snap.reviewRating=clone({criteriaVersion:"5.54",kind:rating.kind,label:rating.label,description:rating.description,sections:rating.sections||[],rate:rating.rate,quote:rating.quote});
+ const rating=reviewTone(snap,true); snap.reviewRating=clone({criteriaVersion:"5.55",kind:rating.kind,label:rating.label,description:rating.description,sections:rating.sections||[],rate:rating.rate,quote:rating.quote});
  ev.closed[date]=clone(snap);
  if(!p.closedDays.includes(date))p.closedDays.push(date);
  ev.events||=[];ev.events.push({kind:"day_closed",date,at:snap.confirmed});
  awardMilestones();
+ const weekStart=periodStart("week",date),weekEnd=periodEnd("week",date);
+ if(weekEnd<today()&&!pendingDates(add(weekEnd,1)).length&&!ev.weekRatings?.[weekStart]){
+  const w=mentorWeek(date);if(w.score!=null){ev.weekRatings||={};ev.weekRatings[weekStart]={score:w.score,provisional:w.provisional,through:w.through,criteriaVersion:"5.55",confirmed:now()};}
+ }
  C.save();return snap;
 }
 function periodData(kind,date,preview=true){
@@ -654,18 +659,21 @@ function taskHistory(end,live=false,snapshot=null){
    const key=x.id+"@"+end;map.set(key,{...x,key,date:end,occurrence:end});if(x.status==="done")done.set(key,end);
   }
  }
+ for(const x of Object.values(p.erasedEntries||{})){if(x.type!=="task"||x.date>end||x.removedDate>end)continue;const complete=Object.keys(x.records||{}).filter(d=>d<=end&&x.records[d]?.status==="done").sort()[0]||"";map.set(x.id,{id:x.id,key:x.id,type:"task",title:"Atividade removida",date:x.date,priority:x.priority,dueDate:x.dueDate,occurrence:x.removedDate,retiredAt:x.removedDate});if(complete)done.set(x.id,complete);}
  return [...map.values()].map(x=>({...x,completed:done.get(x.key)||""}));
 }
 function assessTasks(rows,from,end,final=true){
  const issues=[],alerts=[],eligible=[];
  for(const x of rows){
+  if(x.retiredAt&&x.retiredAt<from)continue;
   if(x.completed&&x.completed<from)continue;
+  const effectiveEnd=x.retiredAt&&x.retiredAt<end?x.retiredAt:end;
   if(x.key?.includes("@")&&x.occurrence<from)continue;
-  const age=elapsedDays(x.date,end),due=x.dueDate||"",priority=x.priority||"medium",tolerance=profiles.firm[priority],deadline=due&&due<=end;
-  const late=!!due&&(x.completed?x.completed>due:end>due),dueNow=!!due&&due===end&&!x.completed;
-  const overdueAge=late?elapsedDays(due,x.completed||end):0;
-  const ageBreach=(!due||priority==="high"&&elapsedDays(end,due)<=2)&&Number.isFinite(tolerance)&&age>=tolerance&&!x.completed;
-  const near=due&&due>end&&elapsedDays(end,due)<=2&&priority==="high"&&!x.completed;
+  const age=elapsedDays(x.date,effectiveEnd),due=x.dueDate||"",priority=x.priority||"medium",tolerance=profiles.firm[priority],deadline=due&&due<=effectiveEnd;
+  const late=!!due&&(x.completed?x.completed>due:effectiveEnd>due),dueNow=!!due&&due===effectiveEnd&&!x.completed;
+  const overdueAge=late?elapsedDays(due,x.completed||effectiveEnd):0;
+  const ageBreach=(!due||priority==="high"&&elapsedDays(effectiveEnd,due)<=2)&&Number.isFinite(tolerance)&&age>=tolerance&&!x.completed;
+  const near=due&&due>effectiveEnd&&elapsedDays(effectiveEnd,due)<=2&&priority==="high"&&!x.completed;
   const factor=priority==="high"?1:priority==="medium"?.78:.55;
   const breach=late||dueNow&&(final||confirmedMiss(x))||ageBreach;
   if(breach){
@@ -734,7 +742,8 @@ function mentorWeek(date,cutoff=null){
  let score=rows.length&&weight?rate:null;
  if(score!==null&&provisional&&score>=96)score=95;
  if(score!==null&&score===100&&(x.h.miss||x.f.miss||x.st.miss||x.st.partial||tasks.issues.length))score=99;
- return {from,to,through:last,days:rows.length,score,rate:score,provisional,focus:x.f.total,doneFocus:x.f.done,study:x.st.total,studiesDone:x.st.done,studyMin:rows.reduce((n,s)=>n+actualStudy(s),0),plannedStudyMin:rows.reduce((n,s)=>n+(Number(s.plan?.studyMin)||0),0),tasks:tasks.rows.length,tasksDone:tasks.rows.filter(t=>t.completed).length,habits:x.h.total,habitsDone:x.h.done,habitsMiss:x.h.miss,execution:x,load,tasksAssessment:tasks};
+ const saved=!cutoff&&to<today()?ev.weekRatings?.[from]:null;if(saved&&typeof saved.score==="number")score=saved.score;
+ return {from,to,through:last,days:rows.length,score,rate:score,provisional:saved?saved.provisional:provisional,focus:x.f.total,doneFocus:x.f.done,study:x.st.total,studiesDone:x.st.done,studyMin:rows.reduce((n,s)=>n+actualStudy(s),0),plannedStudyMin:rows.reduce((n,s)=>n+(Number(s.plan?.studyMin)||0),0),tasks:tasks.rows.length,tasksDone:tasks.rows.filter(t=>t.completed).length,habits:x.h.total,habitsDone:x.h.done,habitsMiss:x.h.miss,execution:x,load,tasksAssessment:tasks};
 }
 const messages={
  habits:["Vamos ajustar essa rotina para que ela caiba no seu dia.","Você precisa dar às suas rotinas a mesma atenção que dá aos outros compromissos.","Você quer resultados consistentes com hábitos inconsistentes?","Planejamento sem execução é decoração. Sustente as rotinas que você assumiu."],

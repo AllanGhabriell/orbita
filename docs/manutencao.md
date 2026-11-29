@@ -66,3 +66,6 @@ A 5.52 inicia uma Agenda compacta: setas de teclado alternam seções, Estudos a
 
 
 5.54: ergonomia Agenda/Estudos, navegação diária, menu contextual fora do contêiner de rolagem, formulários e arquivo de consulta. Versão de critérios apenas nas novas avaliações definitivas. Pendências: exclusão com anonimização e evidência, retenção automática, versionamento de avaliações agregadas e revisão de armazenamento; não aplicar limpeza destrutiva sem validação.
+
+
+5.55: exclusão de conteúdo editável com evidência, retenção limitada, proteção de merge e notas semanais futuras. Testes anteriores apontam regressões de autenticação, mural, fila, cronômetro, sincronização e Orientador; correção do escopo JS no teste da fila e referência de cache não equivale a corrigir demais falhas. Banco real não alterado. Pendências: migração de snapshots, limpeza global, proteção no servidor, compactação histórica e validação de todos os fluxos.

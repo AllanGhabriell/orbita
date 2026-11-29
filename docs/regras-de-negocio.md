@@ -35,3 +35,6 @@
 
 
 5.54: arquivamento de consulta (planner.registryArchive) é reversível e independente da execução, não altera ocorrências nem avaliações. Novas avaliações definitivas recebem a versão de critérios; não alterar snapshots existentes. Diretriz prospectiva: exclusão definitiva de conteúdo deverá preservar fatos necessários ao histórico e impedir eliminação de falhas; retenção de secundárias encerradas configurável de 2 a 12 meses, sem apagar pendências e sem retroagir notas. Não executar limpeza automática até separar conteúdo dos snapshots, validar sincronização e backups e estabelecer migração segura. Não prometer sigilo de regras no cliente público.
+
+
+5.55: remoção de conteúdo editável não recorrente sem vínculo protegido preserva evidência mínima (tipo, datas, estado e durações), sem título. Considerar a evidência no fechamento e análise até a data de remoção; não criar falha fictícia. Retenção opcional de secundárias concluídas (2–12 meses desde a conclusão), somente candidatas elegíveis; executar ao abrir Agenda ou salvar preferência. Nunca remover pendentes automaticamente. Arquivar registros com snapshots/vínculos protegidos até migração de servidor. Notas semanais futuras consolidadas no último fechamento elegível preservam valor e versão. Sem alteração retroativa de snapshots.
