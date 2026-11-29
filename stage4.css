@@ -377,3 +377,5 @@ body[data-theme="light"] #view[data-area="perfil"] .evo-period-chart{--chart-act
 #view[data-area="perfil"] .orb-chart-bridge{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.78;pointer-events:none}
 #view[data-area="perfil"] .orb-chart-bridge.actual{stroke:var(--chart-actual)}
 #view[data-area="perfil"] .orb-chart-bridge.planned{stroke:var(--chart-planned)}
+
+#view[data-area="perfil"] .profile-study-plan{margin-top:12px;border-top:1px solid var(--border);padding-top:10px} #view[data-area="perfil"] .evo-extra.evo-period-chart .orb-chart-legend{margin-top:14px}

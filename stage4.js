@@ -116,22 +116,21 @@ function dayHasMovement(date){
 }
 
 function reviewStatus(s){return ({done:"Concluída",pending:"Pendente",progress:"Parcial / em andamento",notdone:"Não realizada",moved:"Remanejada"})[s]||"Pendente";}
-// Credit per session: overtime cannot offset a different missed session.
-// Internal model: deterministic, causal by date. Do not surface coefficients in the UI.
-function studyCredit(sessions,goalId="",trend=null){
- let sum=0,weight=0;
- for(const x of sessions||[]){
-  const planned=Math.max(0,Number(x.plannedMin)||0),actual=Math.max(0,Number(x.actualMin)||0);
-  const w=(planned||90)*(goalId&&x.goalId===goalId?1.35:1);
-  const ratio=planned?Math.min(1,actual/planned):null;
-  let credit=0;
-  const durationShare=(trend?.kind==="growth"||trend?.kind==="sustain") ? .08 : .15;
-  if(x.status==="done")credit=ratio===null?1:1-durationShare*(1-ratio);
-  else if(x.status==="progress"&&x.actualMin!=null&&actual>0)credit=ratio===null?.5:.8*ratio;
-  sum+=w*credit;weight+=w;
- }
- return weight?sum/weight:null;
+// Study execution is independent of how many sessions were scheduled.
+function studyEvidence(sessions){
+ const rows=(sessions||[]).filter(x=>x.status!=="notdone"&&x.actualMin!=null&&Number.isFinite(Number(x.actualMin)));
+ const missing=(sessions||[]).some(x=>["done","progress"].includes(x.status)&&x.actualMin==null);
+ return {rows,actual:rows.reduce((n,x)=>n+Math.max(0,Number(x.actualMin)),0),missing,known:rows.length>0&&!missing};
 }
+function studyCredit(snap,trend={},final=false){
+ const e=studyEvidence(snap.studies);
+ if(!e.rows.length)return null;
+ const capacity=studyCapacity(snap),baseline=trend.baseline?.average;
+ if(!final||e.missing||capacity==null||capacity<=0||!(baseline>0))return e.actual>0?1:null;
+ const target=Math.min(capacity,baseline)*.85;
+ return target>0?clamp01(e.actual/target):null;
+}
+function actualGoalLinked(snap){return !!snap.goal?.id&&studyEvidence(snap.studies).rows.some(x=>x.goalId===snap.goal.id&&Number(x.actualMin)>0);}
 function weightedScore(components,profile=cfg()){
  const assessed=components.filter(([,r])=>r!==null&&Number.isFinite(r));
  const weight=assessed.reduce((n,[w])=>n+w,0);
@@ -178,7 +177,7 @@ function habitContext(rows,history=null){
 }
 function studyTrend(snap,history=closedRows(add(snap.date,-90),add(snap.date,-1)),final=false){
  const current=studyDay(snap),cap=current.capacity;
- const prior=history.filter(q=>q.date<snap.date&&q.date>=add(snap.date,-90)).map(q=>studyDay(q)).filter(q=>!q.rest&&q.known&&q.planned>0);
+ const prior=history.filter(q=>q.date<snap.date&&q.date>=add(snap.date,-90)).map(q=>studyDay(q)).filter(q=>!q.rest&&q.known&&q.actual>0);
  const comparable=q=>cap>0&&q.capacity>0&&q.capacity>=cap*.75&&q.capacity<=cap*1.33;
  const sample=prior.filter(comparable),window=n=>sample.filter(q=>q.date>=add(snap.date,-n));
  const stats=n=>{const r=window(n);return {days:r.length,average:r.length?r.reduce((a,q)=>a+q.actual,0)/r.length:0,done:r.length?r.reduce((a,q)=>a+q.done,0)/r.length:0};};
@@ -187,20 +186,13 @@ function studyTrend(snap,history=closedRows(add(snap.date,-90),add(snap.date,-1)
  const weekly=prevWeek.length?{days:prevWeek.length,average:prevWeek.reduce((a,q)=>a+q.actual,0)/prevWeek.length,done:prevWeek.reduce((a,q)=>a+q.done,0)/prevWeek.length}:null;
  const baseline=recent.days>=3?recent:weekly?.days>=3?weekly:fortnight.days>=3?fortnight:month.days>=4?month:long.days>=5?long:null;
  let kind="forming",detail="";
- if(!current.rest&&current.planned>0&&current.done>0){
-  if(baseline&&((current.done>=baseline.done+.65&&current.actual>=baseline.average*.85)||(current.actual>=baseline.average+30&&current.done>=baseline.done))){
-   kind="growth";detail="Você concluiu "+current.done+" sessão(ões) e registrou "+labelMinutes(current.actual)+". Nos dias comparáveis recentes, sua média foi de "+labelMinutes(baseline.average)+".";
-  }else if(previous&&current.done>=2&&current.done===previous.done&&current.actual>=previous.actual*.8){
-   kind="sustain";detail="Ontem e hoje você concluiu "+current.done+" sessões; hoje registrou "+labelMinutes(current.actual)+".";
-  }else if(baseline&&current.done>=baseline.done*.9&&current.actual>=baseline.average*.85){
-   kind="sustain";detail="Você manteve "+current.done+" sessão(ões) concluída(s) e "+labelMinutes(current.actual)+" de estudo, próximo do seu ritmo recente.";
-  }else if(final&&current.known&&baseline&&recent.days>=3&&current.done<current.planned&&current.actual<baseline.average*.7&&current.done<baseline.done){
-   kind="drop";detail="Hoje você concluiu "+current.done+" de "+current.planned+" sessões e registrou "+labelMinutes(current.actual)+", ante uma média recente de "+labelMinutes(baseline.average)+".";
-  }
- }else if(final&&!current.rest&&current.known&&current.planned>0&&baseline&&recent.days>=3&&baseline.done>=1&&current.done===0){
-  kind="drop";detail="Nenhuma das "+current.planned+" sessões foi concluída. Nos dias comparáveis recentes, você vinha estudando "+labelMinutes(baseline.average)+" em média.";
+ if(!current.rest&&current.known&&current.actual>0){
+  if(baseline&&current.actual>=baseline.average+30){kind="growth";detail="Você registrou "+labelMinutes(current.actual)+" de estudo, acima do ritmo recente.";}
+  else if(previous&&current.done>=2&&current.done===previous.done&&current.actual>=previous.actual*.8){kind="sustain";detail="Ontem e hoje você concluiu "+current.done+" sessões; hoje registrou "+labelMinutes(current.actual)+".";}
+  else if(baseline&&current.actual>=baseline.average*.85){kind="sustain";detail="Você manteve um ritmo de estudo próximo do seu histórico recente.";}
  }
- const repeatedDrop=kind==="drop"&&!!previous&&comparable(previous)&&previous.done<previous.planned&&previous.actual<baseline.average*.7;
+ if(final&&!current.rest&&current.known&&baseline&&recent.days>=3&&current.actual<baseline.average*.7){kind="drop";detail="Você registrou "+labelMinutes(current.actual)+" de estudo, ante uma média recente de "+labelMinutes(baseline.average)+".";}
+ const repeatedDrop=kind==="drop"&&!!previous&&comparable(previous)&&previous.known&&previous.actual<baseline.average*.7;
  return {kind,detail,recent,fortnight,month,long,previous,weekly,baseline,repeatedDrop};
 }
 function patternText(p){
@@ -216,12 +208,11 @@ function dailyModel(snap,final=false){
  const n=dailyCounts(snap),history=closedRows(add(snap.date,-90),add(snap.date,-1)),habits=habitContext([snap],history),trend=studyTrend(snap,history,final);
  const focus=(snap.activities||[]).filter(x=>x.type==="focus"),study=snap.studies||[];
  const related=new Set(study.filter(x=>x.focusId).map(x=>x.focusId));
- const distinct=focus.filter(x=>!related.has(x.id)||!study.some(q=>q.focusId===x.id&&q.status===x.status));
+ const distinct=focus.filter(x=>x.status!=="done"||!related.has(x.id)||!study.some(q=>q.focusId===x.id&&q.status===x.status&&q.actualMin!=null));
  const focusRate=distinct.length?distinct.filter(x=>x.status==="done").length/distinct.length:null;
- const linkedGoal=!!snap.goal?.id&&study.some(x=>x.goalId===snap.goal.id);
+ const linkedGoal=actualGoalLinked(snap);
  const tasks=assessTasks(taskHistory(snap.date,false,snap),snap.date,snap.date,final||snap.date<today());
- const rawStudy=studyCredit(study,snap.goal?.id||"",trend);
- const studyRate=rawStudy===null?null:clamp01(rawStudy-(trend.repeatedDrop ? .05 : 0));
+ const studyRate=studyCredit(snap,trend,final);
  const noCommitments=!focus.length&&!study.length&&!habits.patterns.length;
  const resting=!!snap.pause||snap.availability?.mode==="rest";
  const components=[[linkedGoal?55:48,studyRate],[30,focusRate],[habits.weight,habits.rate],[tasks.weight,tasks.rate]];
@@ -239,25 +230,18 @@ function reviewTone(snap,final=false){
  const sections=[],focusGap=n.foci-n.doneFocus,studyGap=n.plannedStudy-n.studiesDone,habitGap=n.habitCount-n.habitDone;
  const addSection=(title,tone,items)=>{const unique=[...new Set(items.filter(Boolean))];if(unique.length)sections.push({title,tone,items:unique});};
  const focusItems=[],studyItems=[],habitItems=[],taskItems=[];
- const allFocus=n.foci>0&&n.doneFocus===n.foci,allStudy=n.plannedStudy>0&&n.studiesDone===n.plannedStudy;
- if(allFocus&&allStudy)focusItems.push("Você concluiu todos os focos e todas as sessões de estudo.");
- else{
-  if(allFocus)focusItems.push("Você entregou todos os focos do dia.");
-  if(allStudy)studyItems.push("Você concluiu todas as sessões planejadas.");
-  if(focusGap)focusItems.push(n.missedFocus?"Há "+n.missedFocus+" foco(s) não realizado(s) ou remanejado(s). Priorize os compromissos que assumiu.":"Ainda falta confirmar a conclusão de "+focusGap+" foco(s).");
-  if(studyGap)studyItems.push(n.studiesNotDone?"Você deixou "+n.studiesNotDone+" sessão(ões) sem realizar. Reveja o que impediu a execução.":n.studiesPartial?"Há estudo parcial registrado. Consolide o que ainda falta.":"Ainda há "+studyGap+" sessão(ões) sem conclusão confirmada.");
- }
- const planned=Number(snap.plan?.studyMin)||0,actual=Number(snap.result?.actualStudyMin)||0,trend=model.trend;
- if(n.plannedStudy&&sessions.some(x=>x.actualMin!=null)){
-  studyItems.push("Tempo registrado: "+minutes(actual)+(planned>0?" de "+minutes(planned)+" previstas.":"."));
-  if(allStudy&&n.missingStudyTimes===0&&planned>0&&actual<planned)studyItems.push("Preserve a qualidade do estudo.");
- }
+ const allFocus=n.foci>0&&n.doneFocus===n.foci;
+ if(allFocus)focusItems.push("Você entregou todos os focos do dia.");
+ if(focusGap)focusItems.push(n.missedFocus?"Há "+n.missedFocus+" foco(s) não realizado(s) ou remanejado(s). Priorize os compromissos que assumiu.":"Ainda falta confirmar a conclusão de "+focusGap+" foco(s).");
+ const evidence=studyEvidence(sessions),trend=model.trend;
+ if(n.studiesDone)studyItems.push("Você concluiu "+n.studiesDone+" sessão(ões) de estudo.");
+ if(evidence.rows.length)studyItems.push("Tempo registrado: "+minutes(evidence.actual)+".");
  if(trend.kind==="growth"&&trend.baseline)studyItems.push("Nos dias comparáveis recentes, sua média foi de "+labelMinutes(trend.baseline.average)+".");
  else if(trend.kind==="sustain"){
   if(trend.detail.startsWith("Ontem e hoje"))studyItems.push("Você manteve o mesmo número de sessões concluídas do dia anterior ("+n.studiesDone+").");
   else studyItems.push("Você manteve um ritmo de estudo próximo do seu histórico recente.");
  }else if(trend.kind==="drop"&&trend.baseline)studyItems.push("Seu ritmo ficou abaixo do recente, cuja média foi de "+labelMinutes(trend.baseline.average)+".");
- if(n.missingStudyTimes)studyItems.push("Confira os tempos de estudo ainda não informados.");
+ if(evidence.missing)studyItems.push("Confira os tempos de estudo ainda não informados.");
  if(habitMiss){
   habitItems.push("Você deixou "+habitMiss+(habitMiss===1?" rotina sem cumprir.":" rotinas sem cumprir."));
   const worst=model.habits.latest.filter(confirmedMiss).sort((a,b)=>b.severity-a.severity).slice(0,2);
@@ -283,13 +267,13 @@ function reviewTone(snap,final=false){
   if(rows.some(line=>line.endsWith(advice)))taskItems.push("Reserve tempo para resolver as tarefas pendentes.");
  }else if(due.length>dueDone)taskItems.push("Há "+(due.length-dueDone)+" tarefa(s) com prazo a conferir.");
  addSection("Compromissos",focusGap?"warning":"good",focusItems);
- addSection("Estudos",studyGap||n.missingStudyTimes?"warning":"good",studyItems);
+ addSection("Estudos",trend.kind==="drop"?"warning":evidence.missing?"neutral":"good",studyItems);
  addSection("Rotinas",habitGap?"warning":"good",habitItems);
  addSection("Tarefas",model.tasks.issues.length||due.length>dueDone?"warning":"neutral",taskItems);
  if(!sections.length&&dueDone)addSection("Tarefas","good",[dueDone+" tarefa(s) com prazo concluída(s)."]);
  if(!sections.length)addSection("Registros","neutral",["Confira os compromissos registrados nesta data."]);
- const confirmedFailure=n.missedFocus||n.studiesNotDone||habitMiss||due.some(a=>["notdone","moved"].includes(a.status));
- const ranked=rate<80&&(final||confirmedFailure)?{key:focusGap?"focus":studyGap?"study":habitGap?"habits":"tasks",action:"Retome os compromissos pendentes."}:null;
+ const confirmedFailure=n.missedFocus||habitMiss||due.some(a=>["notdone","moved"].includes(a.status));
+ const ranked=rate<80&&(final||confirmedFailure)?{key:focusGap?"focus":trend.kind==="drop"?"study":habitGap?"habits":"tasks",action:"Retome os compromissos pendentes."}:null;
  const quote=mentorCommunication(rate,model.trend.kind,null,mentorTone(),ranked,snap.date).quote;
  return {kind,label,description:sections.flatMap(section=>section.items).join(" "),sections,rate,quote,model};
 }
@@ -410,14 +394,14 @@ function finalize(date){
  if(older.length)throw Error("Finalize primeiro "+older.length+" dia(s) anterior(es) pendente(s), começando em "+older[0].split("-").reverse().join("/")+".");
  const snap=capture(date);
  snap.confirmed=now();
- const rating=reviewTone(snap,true); snap.reviewRating=clone({criteriaVersion:"5.55",kind:rating.kind,label:rating.label,description:rating.description,sections:rating.sections||[],rate:rating.rate,quote:rating.quote});
+ const rating=reviewTone(snap,true); snap.reviewRating=clone({criteriaVersion:"5.65",kind:rating.kind,label:rating.label,description:rating.description,sections:rating.sections||[],rate:rating.rate,quote:rating.quote});
  ev.closed[date]=clone(snap);
  if(!p.closedDays.includes(date))p.closedDays.push(date);
  ev.events||=[];ev.events.push({kind:"day_closed",date,at:snap.confirmed});
  awardMilestones();
  const weekStart=periodStart("week",date),weekEnd=periodEnd("week",date);
  if(weekEnd<today()&&!pendingDates(add(weekEnd,1)).length&&!ev.weekRatings?.[weekStart]){
-  const w=mentorWeek(date);if(w.score!=null){ev.weekRatings||={};ev.weekRatings[weekStart]={score:w.score,provisional:w.provisional,through:w.through,criteriaVersion:"5.55",confirmed:now()};}
+  const w=mentorWeek(date);if(w.score!=null){ev.weekRatings||={};ev.weekRatings[weekStart]={score:w.score,provisional:w.provisional,through:w.through,criteriaVersion:"5.65",confirmed:now()};}
  }
  C.save();return snap;
 }
@@ -603,13 +587,13 @@ function studyCapacity(snap){
  return Math.max(0,available*.8-other);
 }
 function studyWindow(from,to){
- const rows=closedRows(from,to).filter(s=>studyCapacity(s)>0&&!(s.studies||[]).some(x=>x.status!=="notdone"&&x.actualMin==null));
+ const rows=closedRows(from,to).filter(s=>studyCapacity(s)>0&&studyEvidence(s.studies).known);
  const sum=rows.reduce((a,s)=>a+actualStudy(s),0),cap=rows.reduce((a,s)=>a+studyCapacity(s),0);
  return {days:rows.length,sum,capacity:cap,average:rows.length?sum/rows.length:0,use:cap?sum/cap:0};
 }
 function loadAssessment(end){
  const recent=studyWindow(add(end,-13),end),prior=studyWindow(add(end,-27),add(end,-14));
- const full=closedRows(add(end,-29),end),known=full.filter(s=>studyCapacity(s)>0&&!(s.studies||[]).some(x=>x.status!=="notdone"&&x.actualMin==null));
+ const full=closedRows(add(end,-29),end),known=full.filter(s=>studyCapacity(s)>0&&studyEvidence(s.studies).known);
  const overload=known.filter(s=>actualStudy(s)>studyCapacity(s)*1.15&&actualStudy(s)>=180).length;
  const age=elapsedDays(first(),end)+1;
  if(known.length<4||recent.days<3)return {kind:"unknown",rate:null,recent,prior,age,overload};
@@ -717,19 +701,18 @@ function executionAssessment(rows){
   for(const a of snap.studies||[]){
    st.total++;if(a.status==="done")st.done++;else if(a.status==="notdone")st.miss++;else if(a.status==="progress"&&a.actualMin!=null)st.partial++;else st.unknown++;
    if(a.actualMin!=null||a.status==="notdone"){st.actual+=Math.max(0,Number(a.actualMin)||0);st.planned+=Math.max(0,Number(a.plannedMin)||0);st.known++;}
-   else st.missing++;
+   else if(["done","progress"].includes(a.status))st.missing++;
   }
  }
- const scoredFocus=rows.flatMap(snap=>{const ss=snap.studies||[];return (snap.activities||[]).filter(x=>x.type==="focus"&&!ss.some(q=>q.focusId===x.id&&q.status===x.status));});
+ const scoredFocus=rows.flatMap(snap=>{const ss=snap.studies||[];return (snap.activities||[]).filter(x=>x.type==="focus"&&(x.status!=="done"||!ss.some(q=>q.focusId===x.id&&q.status===x.status&&q.actualMin!=null)));});
  const focusRate=scoredFocus.length?scoredFocus.filter(x=>x.status==="done").length/scoredFocus.length:null;
  const contextualHabits=habitContext(rows);
  let weighted=0,studyWeight=0,goalLinked=false;
  for(const snap of rows){
-  const ss=snap.studies||[],goalId=snap.goal?.id||"",trend=studyTrend(snap,undefined,true);
-  const w=ss.reduce((a,x)=>a+(Number(x.plannedMin)||90)*(goalId&&x.goalId===goalId?1.35:1),0);
-  if(goalId&&ss.some(x=>x.goalId===goalId))goalLinked=true;
-  const credit=studyCredit(ss,goalId,trend);
-  if(credit!==null){weighted+=w*clamp01(credit-(trend.repeatedDrop ? .05 : 0));studyWeight+=w;}
+  const linked=actualGoalLinked(snap),trend=studyTrend(snap,undefined,true),credit=studyCredit(snap,trend,true);
+  if(linked)goalLinked=true;
+  const w=linked?1.35:1;
+  if(credit!==null){weighted+=w*credit;studyWeight+=w;}
  }
  const studyRate=studyWeight?weighted/studyWeight:null;
  return {h,f,st,focusRate,studyRate,contextualHabits,goalLinked};
@@ -741,7 +724,7 @@ function mentorWeek(date,cutoff=null){
  const provisional=rows.length<5||x.h.unknown>0||x.f.unknown>0||x.st.missing>0||weight<70||load.rate===null||end<to;
  let score=rows.length&&weight?rate:null;
  if(score!==null&&provisional&&score>=96)score=95;
- if(score!==null&&score===100&&(x.h.miss||x.f.miss||x.st.miss||x.st.partial||tasks.issues.length))score=99;
+ if(score!==null&&score===100&&(x.h.miss||x.f.miss||tasks.issues.length))score=99;
  const saved=!cutoff&&to<today()?ev.weekRatings?.[from]:null;if(saved&&typeof saved.score==="number")score=saved.score;
  return {from,to,through:last,days:rows.length,score,rate:score,provisional:saved?saved.provisional:provisional,focus:x.f.total,doneFocus:x.f.done,study:x.st.total,studiesDone:x.st.done,studyMin:rows.reduce((n,s)=>n+actualStudy(s),0),plannedStudyMin:rows.reduce((n,s)=>n+(Number(s.plan?.studyMin)||0),0),tasks:tasks.rows.length,tasksDone:tasks.rows.filter(t=>t.completed).length,habits:x.h.total,habitsDone:x.h.done,habitsMiss:x.h.miss,execution:x,load,tasksAssessment:tasks};
 }
@@ -992,7 +975,7 @@ function voice(key){const list=messages[key]||messages.study;return list[["gentl
 /* Daily observations complement, rather than replace, the longitudinal score. */
 function studyDay(snap,provisional=false){
  const sessions=snap.studies||[],done=sessions.filter(x=>x.status==="done").length;
- const known=sessions.every(x=>x.actualMin!=null||x.status==="notdone");
+ const known=studyEvidence(sessions).known;
  return {date:snap.date,provisional,rest:!!snap.pause||snap.availability?.mode==="rest",capacity:studyCapacity(snap),done,planned:sessions.length,plannedMin:Math.max(0,Number(snap.plan?.studyMin)||0),actual:actualStudy(snap),known};
 }
 function weeklyStudyInsights(from,end=today(),preview=true){
@@ -1030,17 +1013,13 @@ function weeklyStudyInsights(from,end=today(),preview=true){
     addNote("aboveAverage-"+row.date,"good","Acima do seu ritmo recente","Em "+stamp+", você estudou "+labelMinutes(row.actual)+", acima da média dos dias de estudo recentes ("+labelMinutes(avg)+").",labelMinutes(row.actual-avg)+" acima da média",recordAction,row.date,72);
    }
   }
-  // Plans are intentions, not evidence of completed study.
-  if(row.provisional&&row.planned>row.done&&last&&!last.rest&&row.planned>last.planned&&row.plannedMin-last.plannedMin>=30){
-   addNote("planGrowth-"+row.date,"neutral","Mais estudo planejado","Hoje você planejou "+labelMinutes(row.plannedMin)+", "+labelMinutes(row.plannedMin-last.plannedMin)+" a mais que no dia anterior. Ainda falta confirmar quanto foi efetivamente estudado.","+"+labelMinutes(row.plannedMin-last.plannedMin)+" no plano","Execute a carga viável; depois avaliamos o resultado.",row.date,65);
-  }
   // A record does not establish a new minimum. Do not compare an unfinished day, a rest day or reduced availability as a failure.
   if(last&&!last.provisional&&!row.provisional&&!last.rest&&!row.rest&&last.known&&row.known&&last.done>=3&&row.done<last.done&&last.actual-row.actual>=30){
    const comparable=row.capacity!=null&&last.capacity!=null&&last.capacity>0&&row.capacity>=last.capacity*.8;
-   const unfinished=row.planned>row.done;
+   const unfinished=row.actual<(last.actual*.7);
    const text="Em "+fmt(last.date,false)+", você concluiu "+last.done+" sessões; em "+stamp+", "+row.done+".";
    if(comparable&&unfinished){
-    addNote("paceCheck-"+row.date,"attention","Mudança no ritmo diário",text+" Parte do plano ficou sem conclusão. Um dia isolado não confirma perda de constância.",last.done+" → "+row.done+" sessões","O que mudou entre esses dias? Veja se a carga planejada continua viável.",row.date,70);
+    addNote("paceCheck-"+row.date,"attention","Mudança no ritmo diário",text+" O tempo efetivo diminuiu. Um dia isolado não confirma perda de constância.",last.done+" → "+row.done+" sessões","O que mudou entre esses dias? Observe seu ritmo e sua disponibilidade.",row.date,70);
    }else{
     addNote("paceContext-"+row.date,"neutral","Variação natural do ritmo",text+(comparable?" O recorde anterior não precisa se repetir diariamente.":" A disponibilidade é diferente ou não foi confirmada; não vou tratar essa diferença como falha."),last.done+" → "+row.done+" sessões","Observe a regularidade ao longo da semana.",row.date,63);
    }
@@ -1061,8 +1040,6 @@ function mentorIssues(current){
  for(const p of x.contextualHabits.latest.filter(p=>p.recovery>=2&&p.month.miss>=2))addIssue("habit-recovery-"+p.id,77,"good","Retomada de "+p.title,"Você voltou a cumprir «"+p.title+"» por "+p.recovery+" ocorrências registradas consecutivas.",p.recovery+" consecutivas","Prepare a próxima ocorrência.");
  if(x.h.unknown)addIssue("habitRecords",68,"neutral","Rotinas sem confirmação",x.h.unknown+" ocorrência(s) ficaram sem confirmação.",""+x.h.unknown+" sem registro","Confira os registros antes de avaliar a regularidade.");
  if(x.f.miss||x.f.unknown)addIssue("focus",x.f.miss?Math.round(85+14*x.f.miss/Math.max(1,x.f.total)):75,"warning","Focos pendentes ou não realizados",x.f.done+" de "+x.f.total+" focos foram concluídos. "+x.f.miss+" não realizados ou remanejados; "+x.f.unknown+" sem conclusão confirmada.",x.f.done+"/"+x.f.total);
- if(x.st.total>x.st.done)addIssue("study",Math.round(82+17*(x.st.miss+x.st.partial*.5)/Math.max(1,x.st.total)),"warning","Execução dos estudos",x.st.done+" de "+x.st.total+" sessões concluídas. "+x.st.partial+" parciais e "+x.st.miss+" não realizadas.",x.st.done+"/"+x.st.total);
- if(x.st.total&&x.st.done===x.st.total&&!x.st.missing&&x.st.planned>0&&x.st.actual<x.st.planned*.9)addIssue("studyDuration",68,"attention","Tempo de estudo abaixo do previsto","Você concluiu as sessões, mas registrou "+labelMinutes(x.st.actual)+" de "+labelMinutes(x.st.planned)+" previstas. Confira se a diferença reflete uma conclusão antecipada ou uma carga que precisa de ajuste.",labelMinutes(x.st.actual)+" / "+labelMinutes(x.st.planned),"Observe a qualidade e ajuste a previsão quando necessário.");
  if(x.st.missing)addIssue("missing",66,"neutral","Duração sem registro",x.st.missing+" sessão(ões) sem duração confirmada.",x.st.missing+" sem duração");
  if(live.issues.length){
   const first=live.issues[0];
@@ -1121,7 +1098,7 @@ function mentorVisualData(){
  const grade=score===null?"Sem nota ainda":score===100?"Excepcional":score>=90?"Excelente":score>=80?"Muito bom":score>=70?"Bom":score>=60?"Regular":score>=40?"Insatisfatório":"Crítico";
  const stateTone=score===null?"neutral":score>=80?"good":score>=60?"mid":"bad";
  const communication=mentorCommunication(score,current.load.kind,delta,mentorTone(),ranked);
- const slogan=[current.days?current.studiesDone+" de "+current.study+" sessões concluídas · "+labelMinutes(current.studyMin)+" de estudo nesta semana.":"",current.days&&current.focus?current.doneFocus+" de "+current.focus+" focos entregues.":"",ranked?ranked.description:"",weekly.items.filter(i=>i.tone==="good").at(-1)?.body||""].filter(Boolean).join(" ")||communication.summary;
+ const slogan=[current.days?current.studiesDone+" sessões concluídas · "+labelMinutes(current.studyMin)+" de estudo nesta semana.":"",current.days&&current.focus?current.doneFocus+" de "+current.focus+" focos entregues.":"",ranked?ranked.description:"",weekly.items.filter(i=>i.tone==="good").at(-1)?.body||""].filter(Boolean).join(" ")||communication.summary;
  const proposal=previous.score===null?null:Math.min(100,previous.score+(previous.score>=85?3:5));
  return {current,previous,history,known,delta,problems,positives,more,attention,weekly,ranked,grade,stateTone,slogan,proposal,phrase:communication.quote.quote,phraseSource:communication.quote,heading:communication.heading};
 }
@@ -1142,7 +1119,7 @@ function mentorWeeklyPanel(data){
  const total=rows.reduce((n,d)=>n+d.actual,0),done=rows.reduce((n,d)=>n+d.done,0);
  return '<details class="evo-boss-tile evo-mentor-weekly"><summary><span>▥</span><strong>O que você fez nesta semana</strong><small>'+E(labelMinutes(total))+' · '+done+' sessões concluídas</small></summary><div class="evo-boss-tile-body">'+
  (latest?'<div class="evo-mentor-highlight"><strong>'+E(latest.title)+'</strong><p>'+E(latest.body)+'</p><small>'+E(latest.action)+'</small></div>':'')+
- '<div class="evo-mentor-days">'+rows.map(d=>'<div class="evo-mentor-day"><div><strong>'+E(fmt(d.date,false))+'</strong><small>'+E(d.rest?"Descanso":d.provisional?"Em andamento":!d.known?"Registro incompleto":"Finalizado")+'</small></div><div class="evo-mentor-day-meter"><i style="width:'+Math.round(d.actual/peak*100)+'%"></i></div><div class="evo-mentor-day-result"><strong>'+E(labelMinutes(d.actual))+'</strong><small>'+d.done+'/'+d.planned+' sessões</small></div></div>').join("")+'</div>'+
+ '<div class="evo-mentor-days">'+rows.map(d=>'<div class="evo-mentor-day"><div><strong>'+E(fmt(d.date,false))+'</strong><small>'+E(d.rest?"Descanso":d.provisional?"Em andamento":!d.known?"Registro incompleto":"Finalizado")+'</small></div><div class="evo-mentor-day-meter"><i style="width:'+Math.round(d.actual/peak*100)+'%"></i></div><div class="evo-mentor-day-result"><strong>'+E(labelMinutes(d.actual))+'</strong><small>'+d.done+' sessões concluídas</small></div></div>').join("")+'</div>'+
  '<p class="note">Tempo efetivamente registrado. Dias em aberto ainda podem mudar.</p></div></details>';
 }
 function mentorPanel(){
@@ -1157,7 +1134,7 @@ function mentorPanel(){
  const good=(v,i)=>'<details class="evo-boss-detail"><summary><span class="evo-boss-detail-icon">✓</span><span>'+E(v.title)+'</span><strong>'+E(v.value)+'</strong></summary><div><p>'+E(v.description)+'</p>'+(v.action?'<p class="note">'+E(v.action)+'</p>':'')+'</div></details>';
  const target=mentorDraftTarget===null?d.proposal??60:mentorDraftTarget;
  const goal=ev.mentor.goal,finished=goal&&goal.weekEnd<today(),goalResult=goal&&finished?mentorWeek(goal.weekStart):null;
- const oldGoal=goal&&(goal.scoringVersion!==4||goal.profile!==mentorTone());const goalState=oldGoal?"Compromisso da avaliação anterior":goalResult&&goalResult.score!==null&&!goalResult.provisional?(goalResult.score>=goal.target?"Meta cumprida":"Meta não cumprida"):"Ainda sem resultado conclusivo";
+ const oldGoal=goal&&(goal.scoringVersion!==5||goal.profile!==mentorTone());const goalState=oldGoal?"Compromisso da avaliação anterior":goalResult&&goalResult.score!==null&&!goalResult.provisional?(goalResult.score>=goal.target?"Meta cumprida":"Meta não cumprida"):"Ainda sem resultado conclusivo";
  return '<section class="card evo-mentor-section evo-boss"><div class="evo-boss-head"><span class="overline">◉ Meu Orientador · CHEFE DE DESEMPENHO</span><span class="evo-boss-mini">'+E(x.days)+" dia(s) encerrado(s) nesta semana"+'</span></div>'+
  '<div class="evo-boss-diagnosis"><div class="evo-boss-score '+d.stateTone+'"><small>NOTA DE EXECUÇÃO</small><strong>'+display+'<span>/100</span></strong><b>'+E(d.grade)+'</b></div><div class="evo-boss-verdict"><span class="evo-boss-trend '+trendTone+'">'+E(trend)+'</span><h2>'+E(d.heading)+'</h2><p>'+E(critique)+'</p><small>'+E(x.provisional?"Avaliação provisória · "+x.days+" dia(s) finalizado(s)":"Avaliação dos registros disponíveis")+'.</small></div></div>'+
  '<figure class="evo-mentor-phrase"><blockquote>'+E(d.phrase)+'</blockquote><figcaption>'+E(d.phraseSource.author)+(d.phraseSource.translation?' · tradução livre':'')+'</figcaption></figure><div class="evo-boss-priority '+(d.ranked?"bad":"good")+'"><span>MINHA COBRANÇA PRINCIPAL</span><strong>'+E(top)+'</strong><small>'+E(d.ranked?d.ranked.action:"Continue registrando seus resultados reais.")+'</small></div>'+
@@ -1238,10 +1215,11 @@ function previousComparison(x){
 function mentorActivitySummary(x){
  const n=x.count,rows=[
   ["Focos do dia",n.doneFocus,n.focus],
-  ["Sessões de estudo",n.studiesDone,n.study],
+  ["Sessões concluídas",n.studiesDone,null],
   ["Rotinas e hábitos",n.habitDone,n.habits],["Tarefas secundárias",n.tasksDone,n.tasks]
  ];
  const cards=rows.map(([name,done,total])=>{
+  if(total===null)return '<div class="evo-boss-activity"><div><strong>'+E(name)+'</strong><span>'+done+'</span></div><small>'+(n.knownStudyMinutes?minutes(n.studyActualMin)+" de estudo registrado":"Sem duração registrada")+'</small></div>';
   const flexible=name==="Tarefas secundárias",pct=total?Math.round(done/total*100):null;
   const klass=flexible||pct===null?"neutral":pct>=75?"good":pct>=45?"mid":"bad";
   return '<div class="evo-boss-activity"><div><strong>'+E(name)+'</strong><span>'+done+' / '+total+'</span></div><div class="evo-boss-progress" role="img" aria-label="'+E(name+': '+(pct===null?'sem dados':pct+' por cento concluídos'))+'"><i class="'+klass+'" style="width:'+(pct||0)+'%"></i></div><small>'+(pct===null?"Sem compromissos no período":flexible?done+" concluídas · "+(total-done)+" sem conclusão registrada":pct+"% realizados")+'</small></div>';
@@ -1281,16 +1259,16 @@ function studyCurvePaths(pts,key,xpos,ypos){
  }
  return {path,bridge};
 }
-function studyTrendChart(x){
- const pts=timeSeries(x),known=pts.some(p=>p.value!==null),planned=pts.some(p=>p.planned!==null);
- if(!known&&!planned)return '<div class="orb-chart-empty" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4v16h18M7 15l4-4 4 2 5-7"/></svg><strong>Sem registros de estudo neste período</strong><small>Quando houver estudos planejados ou tempo registrado, eles aparecerão aqui.</small></div>';
- const peak=Math.max(0,...pts.flatMap(p=>[p.value??0,p.planned??0])),step=Math.max(.5,Math.ceil(peak/4)),max=step*4,left=47,right=675,top=20,bottom=172;
+function studyTrendChart(x,comparison=false){
+ const pts=timeSeries(x),known=pts.some(p=>p.value!==null),planned=comparison&&pts.some(p=>p.planned!==null);
+ if(!known&&!planned)return '<div class="orb-chart-empty" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4v16h18M7 15l4-4 4 2 5-7"/></svg><strong>Sem registros de estudo neste período</strong><small>Quando houver tempo de estudo registrado, ele aparecerá aqui.</small></div>';
+ const peak=Math.max(0,...pts.flatMap(p=>[p.value??0,comparison?(p.planned??0):0])),step=Math.max(.5,Math.ceil(peak/4)),max=step*4,left=47,right=675,top=20,bottom=172;
  const xpos=i=>pts.length===1?(left+right)/2:left+i*(right-left)/Math.max(1,pts.length-1),ypos=v=>bottom-v/max*(bottom-top);
  const labelHours=v=>v===null?"Sem registro":minutes(Math.round(v*60));
- let svg='<svg class="orb-study-trend" viewBox="0 0 700 210" role="img" aria-label="Evolução do tempo de estudo: realizado e planejado">';
+ let svg='<svg class="orb-study-trend" viewBox="0 0 700 210" role="img" aria-label="Evolução do tempo de estudo">';
  for(let i=0;i<=4;i++){const val=step*i,y=ypos(val);svg+='<line x1="'+left+'" x2="'+right+'" y1="'+y+'" y2="'+y+'" class="orb-chart-grid"/><text x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end">'+E(String(val).replace(".",","))+'h</text>';}
  svg+='<path d="M'+left+' '+top+'V'+bottom+'H'+right+'" class="orb-chart-axis"/>';
- for(const [key,klass] of [["planned","planned"],["value","actual"]]){
+ for(const [key,klass] of (comparison?[["planned","planned"],["value","actual"]]:[["value","actual"]])){
   const {path,bridge}=studyCurvePaths(pts,key,xpos,ypos);
   if(bridge)svg+='<path d="'+bridge+'" class="orb-chart-bridge '+klass+'" aria-hidden="true"/>';
   if(path)svg+='<path d="'+path+'" class="orb-chart-line '+klass+'"/>';
@@ -1301,17 +1279,17 @@ function studyTrendChart(x){
  const span=pts.length>1?(right-left)/(pts.length-1):right-left;
  pts.forEach((p,i)=>{
   const px=xpos(i),start=pts.length===1?left:Math.max(left,px-span/2),end=pts.length===1?right:Math.min(right,px+span/2),tx=Math.max(left,Math.min(right-185,px-92));
-  const desc=p.label+" · Realizado: "+labelHours(p.value)+" · Planejado: "+labelHours(p.planned);
-  svg+='<g class="orb-chart-hit" tabindex="0" role="img" aria-label="'+E(desc)+'"><rect class="orb-chart-hitbox" x="'+start+'" y="'+top+'" width="'+Math.max(1,end-start)+'" height="'+(bottom-top)+'"/><g class="orb-chart-tooltip" pointer-events="none"><line x1="'+px+'" x2="'+px+'" y1="'+top+'" y2="'+bottom+'" class="orb-chart-crosshair"/><rect x="'+tx+'" y="24" width="185" height="64" rx="8"/><text x="'+(tx+10)+'" y="40">'+E(p.label)+'</text><text class="actual" x="'+(tx+10)+'" y="59">Realizado: '+E(labelHours(p.value))+'</text><text class="planned" x="'+(tx+10)+'" y="77">Planejado: '+E(labelHours(p.planned))+'</text></g></g>';
+  const desc=p.label+" · Realizado: "+labelHours(p.value)+(comparison?" · Planejado: "+labelHours(p.planned):"");
+  svg+='<g class="orb-chart-hit" tabindex="0" role="img" aria-label="'+E(desc)+'"><rect class="orb-chart-hitbox" x="'+start+'" y="'+top+'" width="'+Math.max(1,end-start)+'" height="'+(bottom-top)+'"/><g class="orb-chart-tooltip" pointer-events="none"><line x1="'+px+'" x2="'+px+'" y1="'+top+'" y2="'+bottom+'" class="orb-chart-crosshair"/><rect x="'+tx+'" y="24" width="185" height="64" rx="8"/><text x="'+(tx+10)+'" y="40">'+E(p.label)+'</text><text class="actual" x="'+(tx+10)+'" y="59">Realizado: '+E(labelHours(p.value))+'</text>'+(comparison?'<text class="planned" x="'+(tx+10)+'" y="77">Planejado: '+E(labelHours(p.planned))+'</text>':"")+'</g></g>';
  });
- return '<div class="orb-chart-legend"><span class="actual">Realizado</span><span class="planned">Planejado</span></div>'+svg+'</svg><p class="note">'+(!known?"Ainda não há tempo de estudo registrado. ":"")+'Traços suaves e finos ligam registros separados por dias sem dados; não representam horas registradas.</p>';
+ return '<div class="orb-chart-legend"><span class="actual">Realizado</span>'+(comparison?'<span class="planned">Planejado</span>':"")+'</div>'+svg+'</svg><p class="note">'+(!known?"Ainda não há tempo de estudo registrado. ":"")+'Traços suaves e finos ligam registros separados por dias sem dados; não representam horas registradas.</p>';
 }
 function overviewPeriod(x){
  const n=x.count,rate=focusRate(n),source=x.final?"Relatório definitivo":"Análise provisória",noData=x.days.length===0;
  let html='<div class="row-between"><div><div class="overline">EVOLUÇÃO · '+E(source.toUpperCase())+'</div><h2 style="margin:7px 0">'+E(fmt(x.from,false))+' — '+E(fmt(x.to,false))+'</h2></div><div class="row">'+C.tag(x.final?"Consolidado":"Provisório",x.final?"good":"warn")+'</div></div>';
  if(noData)return html+'<section class="card orb-chart-empty" role="status"><strong>Sem registros neste período</strong><small>Selecione outro período para consultar seu histórico.</small></section>';
  if(!x.final)html+='<p class="note">Período em andamento ou com registros ainda não finalizados.</p>';
- html+='<div class="metrics-grid">'+metric("Compromissos",rate==null?"—":rate+"",n.doneFocus+" de "+n.focus+" focos concluídos")+metric("Horas reais de estudo",n.knownStudyMinutes?minutes(n.studyActualMin):"—",n.missingStudyTimes+" sessões sem tempo")+metric("Horas planejadas",minutes(n.plannedMin),"Tarefas e estudos sem dupla contagem")+metric("Descansos",n.rest+" planejado(s)",n.unplannedPauses+" pausa(s) extraordinária(s)")+'</div>';
+ html+='<div class="metrics-grid">'+metric("Compromissos",rate==null?"—":rate+"",n.doneFocus+" de "+n.focus+" focos concluídos")+metric("Horas reais de estudo",n.knownStudyMinutes?minutes(n.studyActualMin):"—",n.missingStudyTimes+" sessões sem tempo")+metric("Sessões concluídas",String(n.studiesDone),n.daysWithStudy+" dias com tempo registrado")+metric("Descansos",n.rest+" planejado(s)",n.unplannedPauses+" pausa(s) extraordinária(s)")+'</div>';
  html+=mentorActivitySummary(x);
  html+=previousComparison(x);
  html+='<section class="card evo-period-chart"><div class="card-head"><h2>Evolução do tempo de estudo</h2></div>'+studyTrendChart(x)+'</section>';
@@ -1319,10 +1297,9 @@ function overviewPeriod(x){
  if(ev.milestones.length)html+='<section class="card"><div class="card-head"><h2>Conquistas reais</h2></div><div class="evo-achievements">'+ev.milestones.slice(-5).reverse().map(m=>'<div class="evo-achievement"><span aria-hidden="true">✦</span><div><strong>'+E(m.title)+'</strong><small>Concedida uma única vez, com base em fechamentos completos de focos.</small></div></div>').join("")+'</div></section>';
 
  html+='<details class="card evo-extra"><summary>Mais indicadores</summary><div class="evo-rows">'+
- reportRow("Sessões concluídas",n.studiesDone+" / "+n.study)+
- reportRow("Sessões parciais",String(n.partial))+
- reportRow("Sessões não realizadas",String(n.studiesNotDone))+
- reportRow("Sessões planejadas",String(n.study))+
+ reportRow("Sessões concluídas",String(n.studiesDone))+
+ reportRow("Média por dia com tempo registrado",n.daysWithStudy?minutes(n.studyActualMin/n.daysWithStudy):"—")+
+ reportRow("Horas previstas de outras atividades",minutes(Math.max(0,n.plannedMin-x.days.reduce((sum,d)=>sum+Number(d.studyPlannedMin||0),0))))+
  reportRow("Rotinas concluídas",n.habitDone+" / "+n.habits)+
  reportRow("Pontualidade registrada",n.habitRecordedTimes?n.habitOnTime+"/"+n.habitRecordedTimes:"Não avaliada")+
  reportRow("Tarefas secundárias concluídas",String(n.tasksDone))+
@@ -1333,7 +1310,10 @@ function overviewPeriod(x){
  reportRow("Dias com compromissos abertos",String(n.open))+
  reportRow("Dias sem registros",String(n.unobserved))+
  '</div></details>';
+ html+='<details class="card evo-extra evo-period-chart"><summary>Planejamento de estudos</summary><div class="evo-rows">'+reportRow("Horas previstas",minutes(x.days.reduce((sum,d)=>sum+Number(d.studyPlannedMin||0),0)))+reportRow("Sessões concluídas / previstas",n.studiesDone+" / "+n.study)+reportRow("Sessões não realizadas",String(n.studiesNotDone))+reportRow("Sessões parciais",String(n.partial))+'</div>'+studyTrendChart(x,true)+'</details>';
  const areas=Object.entries(x.byArea).sort((a,b)=>b[1]-a[1]);
+ const subjects=Object.entries(x.byDiscipline).sort((a,b)=>b[1]-a[1]);
+ if(subjects.length)html+='<section class="card"><div class="card-head"><h2>Horas por matéria</h2></div><div class="evo-rows">'+subjects.map(([name,num])=>reportRow(E(name),minutes(num))).join("")+'</div></section>';
  if(areas.length)html+='<section class="card"><div class="card-head"><h2>Horas por área de estudo</h2></div><div class="evo-rows">'+areas.map(([name,num])=>reportRow(E(name),minutes(num))).join("")+'</div><p class="note">Uma matéria pode aparecer em várias áreas; suas horas pertencem apenas à área de cada sessão.</p></section>';
  return html;
 }
@@ -1459,7 +1439,7 @@ const actions={
   markViewed();C.render();C.openModal("Conversar com Orientador",'<div id="s4-mentor-quick">'+mentorPanel()+'</div>');
  },
  mentorStats(){if(document.getElementById?.("s4-mentor-quick"))C.closeModal();goView("stats");},
- mentorAcceptGoal(){const d=mentorVisualData(),target=Number(mentorDraftTarget===null?d.proposal??60:mentorDraftTarget);if(!Number.isInteger(target)||target<0||target>100)return C.notify("Meta inválida.");const start=add(periodStart("week",today()),7);ev.mentor.goal={target,weekStart:start,weekEnd:add(start,6),createdAt:now(),suggested:d.proposal,baseline:d.previous.score,scoringVersion:4,profile:mentorTone()};mentorDraftTarget=target;C.save();C.render();C.notify("Compromisso semanal registrado. O Orientador vai cobrar o resultado.");const quick=document.getElementById?.("s4-mentor-quick");if(quick)quick.innerHTML=mentorPanel();},
+ mentorAcceptGoal(){const d=mentorVisualData(),target=Number(mentorDraftTarget===null?d.proposal??60:mentorDraftTarget);if(!Number.isInteger(target)||target<0||target>100)return C.notify("Meta inválida.");const start=add(periodStart("week",today()),7);ev.mentor.goal={target,weekStart:start,weekEnd:add(start,6),createdAt:now(),suggested:d.proposal,baseline:d.previous.score,scoringVersion:5,profile:mentorTone()};mentorDraftTarget=target;C.save();C.render();C.notify("Compromisso semanal registrado. O Orientador vai cobrar o resultado.");const quick=document.getElementById?.("s4-mentor-quick");if(quick)quick.innerHTML=mentorPanel();},
  mentorOptions(){mentorOptionsOpen=!mentorOptionsOpen;C.render()},
  mentorSnooze(b){const min=Number(b.dataset.min);if(![10,15,1440].includes(min))return;const until=min===1440?new Date(new Date().setHours(23,59,59,999)):new Date(Date.now()+min*60000);ev.mentor.snoozeUntil=until.toISOString();ev.mentor.lastDelivery=now();mentorOptionsOpen=false;C.save();C.render()},
  mentorDismiss(){ev.mentor.lastDelivery=now();mentorOptionsOpen=false;C.save();C.render()},
