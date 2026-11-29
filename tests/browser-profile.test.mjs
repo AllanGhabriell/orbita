@@ -29,7 +29,7 @@ try{
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
 
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>window.ORBITA_VERSION==="5.62"&&window.OrbitaBootState==="ready",{timeout:20000});
+ await page.waitForFunction(()=>window.ORBITA_VERSION==="5.63"&&window.OrbitaBootState==="ready",{timeout:20000});
  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.state.goals.push(...Array.from({length:55},(_,i)=>({id:"testgoal-"+i,title:i===0?"Revisar eletrônica":"Objetivo "+i,area:"Estudos",description:"",deadline:"",archived:i===54,createdAt:C.today()+"T12:00:00Z"})));C.save();C.go("perfil");});
  const click=async sel=>{await page.waitForSelector(sel,{visible:true});await page.click(sel);};
  assert.equal(await page.$$eval(".profile-goals .org-row",n=>n.length),40);
@@ -37,7 +37,10 @@ try{
  await page.type("#org-query","eletronica");assert.equal(await page.$$eval(".profile-goals .org-row",n=>n.length),1);
  await page.click(".profile-goals .org-row",{button:"right"});assert.ok(await page.$('#org-context [data-action="editGoal"]'));await page.keyboard.press("Escape");
  await click('.orb-area-tabs [data-s4="viewStats"]');
- assert.ok(await page.$(".orb-study-trend"));assert.equal(await page.$eval(".orb-chart-line.actual",n=>getComputedStyle(n).fill),"none");assert.notEqual(await page.$eval(".orb-chart-line.actual",n=>getComputedStyle(n).stroke),"none");
+ assert.ok(await page.$(".orb-chart-empty"));assert.equal(await page.$(".orb-study-trend"),null);
+ await page.evaluate(()=>{const C=window.OrbitaCore,V=window.OrbitaStage4.inspect;const host=document.querySelector(".orb-chart-empty");host.outerHTML='<section class="evo-period-chart">'+V.studyTrendChart({kind:"day",from:C.today(),to:C.today(),days:[{date:C.today(),studyKnown:true,studyMin:60,studyPlannedMin:90}]})+'</section>';});
+ assert.equal(await page.$eval(".orb-chart-line.actual",n=>getComputedStyle(n).fill),"none");assert.equal(await page.$eval(".orb-chart-line.planned",n=>getComputedStyle(n).strokeDasharray),"none");assert.notEqual(await page.$eval(".orb-chart-line.actual",n=>getComputedStyle(n).stroke),await page.$eval(".orb-chart-line.planned",n=>getComputedStyle(n).stroke));await page.focus(".orb-chart-hit");assert.equal(await page.$eval(".orb-chart-tooltip",n=>getComputedStyle(n).display),"block");
+ assert.deepEqual(await page.evaluate(()=>[2244,3150,0,90].map(window.OrbitaOrganize.inspect.studyDuration)),["37h24","52h30","0h","1h30"]);
  await click('.orb-area-tabs [data-s3="studyStats"]');assert.ok(await page.$(".study-profile-panel"));await click('[data-profile-act="group"][data-value="topics"]');
  await click('[data-profile-act="filters"][data-profile-scope="study"]');assert.equal(await page.$eval('[data-profile-panel="study"]',n=>n.hidden),false);
  await click('.orb-area-tabs [data-s4="viewTiming"]');assert.ok(await page.$(".profile-timer"));await click('[data-profile-act="filters"][data-profile-scope="timer"]');assert.equal(await page.$eval('[data-profile-panel="timer"]',n=>n.hidden),false);

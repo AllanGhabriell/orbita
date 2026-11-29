@@ -343,3 +343,31 @@
 #view[data-area="perfil"] .evo-rows,#view[data-area="perfil"] .evo-boss-tile-body{max-height:360px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
 #view[data-area="perfil"] .evo-boss-stat-panel{background:var(--surface);padding:0}
 @media(max-width:600px){#view[data-area="perfil"] .evo-boss-stat-panel .evo-statistics-area{padding:10px}#view[data-area="perfil"] .orb-study-trend text{font-size:16px}}
+
+/* 5.63 — gráfico de tempo contínuo, cores distintas e inspeção por data. */
+#view[data-area="perfil"] .evo-period-chart{--chart-actual:#60d4a7;--chart-planned:#ae99ff}
+body[data-theme="light"] #view[data-area="perfil"] .evo-period-chart{--chart-actual:#087e5c;--chart-planned:#7150c5}
+#view[data-area="perfil"] .orb-study-trend{min-height:0;max-height:280px}
+#view[data-area="perfil"] .orb-study-trend text{font-family:inherit;font-size:12px}
+#view[data-area="perfil"] .orb-chart-grid{stroke-dasharray:none;opacity:.3}
+#view[data-area="perfil"] .orb-chart-axis{opacity:.55}
+#view[data-area="perfil"] .orb-chart-line.actual,#view[data-area="perfil"] .orb-chart-line.planned{stroke-dasharray:none;stroke-width:2.5}
+#view[data-area="perfil"] .orb-chart-line.actual{stroke:var(--chart-actual)}
+#view[data-area="perfil"] .orb-chart-line.planned{stroke:var(--chart-planned)}
+#view[data-area="perfil"] .orb-chart-point.actual{fill:var(--chart-actual)}
+#view[data-area="perfil"] .orb-chart-point.planned{fill:var(--chart-planned)}
+#view[data-area="perfil"] .orb-chart-legend{justify-content:flex-end;gap:18px;flex-wrap:wrap;margin:4px 0 10px}
+#view[data-area="perfil"] .orb-chart-legend .actual:before{border-top:3px solid var(--chart-actual)}
+#view[data-area="perfil"] .orb-chart-legend .planned:before{border-top:3px solid var(--chart-planned)}
+.orb-chart-hitbox{fill:transparent;pointer-events:all}
+.orb-chart-tooltip{display:none}
+.orb-chart-hit:hover .orb-chart-tooltip,.orb-chart-hit:focus .orb-chart-tooltip{display:block}
+.orb-chart-tooltip rect{fill:var(--surface3);stroke:var(--borderStrong)}
+#view[data-area="perfil"] .orb-chart-tooltip text{fill:var(--text);font-size:12px}
+#view[data-area="perfil"] .orb-chart-tooltip text.actual{fill:var(--chart-actual)}
+#view[data-area="perfil"] .orb-chart-tooltip text.planned{fill:var(--chart-planned)}
+.orb-chart-crosshair{stroke:var(--muted);stroke-width:1;opacity:.6}
+.orb-chart-empty{min-height:120px;display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;padding:20px;color:var(--muted)}
+.orb-chart-empty svg{width:29px;height:29px}
+.orb-chart-empty strong{color:var(--text);font-size:15px}
+.orb-chart-empty small{font-size:12px;max-width:340px;line-height:1.5}
