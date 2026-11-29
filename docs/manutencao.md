@@ -88,3 +88,5 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 5.58: verificar seleção e comandos de editor no Chromium, escape de HTML, preservação de notas, modo livro e lacunas, navegação em três níveis, controle de nota e rotinas recolhidas. Medição local prospectiva, livro usa páginas por data roláveis e não paginação tipográfica automática. Editor usa comandos nativos do navegador; compatibilidade precisa de teste. Sem alterar Início ou critérios. Pendências de retenção/backend permanecem.
 
 5.58 r2: proteção contra descarte de rascunho do diário, efeito opcional, nota por faixa sem confirmação redundante, rotinas ao fim dos registros diários e testes de conversão de caixa e navegação. Cache renovado.
+
+5.58 r3: desloca aviso discreto de mensagem para não coincidir com a posição padrão do mural; hipótese baseada no timeout de entrega no Chromium e nas coordenadas CSS. Confirmar no teste, não assumir resolução.

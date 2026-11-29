@@ -242,3 +242,7 @@
 
 .rich-tools [aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 #view[data-route="planejamento"] .agenda-calendar .month-day.usage-0{background:color-mix(in srgb,#30865a 7%,var(--surface))}#view[data-route="planejamento"] .agenda-calendar .month-day.usage-1{background:color-mix(in srgb,#30865a 22%,var(--surface))}#view[data-route="planejamento"] .agenda-calendar .month-day.usage-2{background:color-mix(in srgb,#30865a 38%,var(--surface))}#view[data-route="planejamento"] .agenda-calendar .month-day.usage-3{background:color-mix(in srgb,#30865a 57%,var(--surface))}#view[data-route="planejamento"] .agenda-calendar .month-day.usage-4{background:color-mix(in srgb,#30865a 78%,var(--surface))}
+
+/* Keep the optional delivery icon clear of the default floating reminder. */
+.agenda-delivery:has(>.agenda-message-alert:only-child){right:84px;bottom:22px}
+@media(max-width:760px){.agenda-delivery:has(>.agenda-message-alert:only-child){right:84px;bottom:70px}}
