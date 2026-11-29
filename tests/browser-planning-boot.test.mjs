@@ -61,7 +61,7 @@ try{
  await page.click('.orb-area-tabs [data-section-route="planejamento"]');await page.waitForSelector(".agenda-shell");
  // Also enter the route from Início before all modules are ready.
  delay=true;held=null;
- await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"domcontentloaded"});
+ await page.goto("http://127.0.0.1:"+address.port+"/index.html?reload=1#inicio",{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>!!window.OrbitaCore,{timeout:20000});
  await page.click('.sidebar [data-nav="planejamento"]');
  assert.equal(await page.$eval("#view",n=>n.dataset.planningLoad),"loading");

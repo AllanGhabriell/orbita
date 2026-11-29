@@ -1,12 +1,20 @@
 /* Órbita service worker: arquivos do app em cache; nunca intercepta dados da API Supabase. */
-const CACHE="orbita-app-20261129-v5-61-carregamento";
-const RELEASE="20261129-v5-61-carregamento";
-const CORE=["./","./index.html","./boot.js?v=20261129-v5-61-carregamento","./config.js?v=20261129-v5-61-carregamento","./smart-date.js?v=20261129-v5-61-carregamento","./app.js?v=20261129-v5-61-carregamento","./stage2.js?v=20261129-v5-61-carregamento","./stage3.js?v=20261129-v5-61-carregamento","./stage4.js?v=20261129-v5-61-carregamento","./stage5.js?v=20261129-v5-61-carregamento","./stage6.js?v=20261129-v5-61-carregamento","./stage7.js?v=20261129-v5-61-carregamento","./stage8.js?v=20261129-v5-61-carregamento","./stage9.js?v=20261129-v5-61-carregamento","./stage10.js?v=20261129-v5-61-carregamento","./stage11.js?v=20261129-v5-61-carregamento","./styles.css?v=20261129-v5-61-carregamento","./stage2.css?v=20261129-v5-61-carregamento","./stage3.css?v=20261129-v5-61-carregamento","./stage4.css?v=20261129-v5-61-carregamento","./stage5.css?v=20261129-v5-61-carregamento","./stage6.css?v=20261129-v5-61-carregamento","./stage7.css?v=20261129-v5-61-carregamento","./stage8.css?v=20261129-v5-61-carregamento","./stage10.css?v=20261129-v5-61-carregamento","./stage11.css?v=20261129-v5-61-carregamento","./manifest.webmanifest?v=20261129-v5-61-carregamento","./assets/orbita.svg","./assets/orbita-alarm.wav","./assets/icon-192.png","./assets/icon-512.png"];
+const CACHE="orbita-app-20261129-v5-61-carregamento-r2";
+const RELEASE="20261129-v5-61-carregamento-r2";
+const CORE=["./","./index.html","./boot.js?v=20261129-v5-61-carregamento-r2","./config.js?v=20261129-v5-61-carregamento-r2","./smart-date.js?v=20261129-v5-61-carregamento-r2","./app.js?v=20261129-v5-61-carregamento-r2","./stage2.js?v=20261129-v5-61-carregamento-r2","./stage3.js?v=20261129-v5-61-carregamento-r2","./stage4.js?v=20261129-v5-61-carregamento-r2","./stage5.js?v=20261129-v5-61-carregamento-r2","./stage6.js?v=20261129-v5-61-carregamento-r2","./stage7.js?v=20261129-v5-61-carregamento-r2","./stage8.js?v=20261129-v5-61-carregamento-r2","./stage9.js?v=20261129-v5-61-carregamento-r2","./stage10.js?v=20261129-v5-61-carregamento-r2","./stage11.js?v=20261129-v5-61-carregamento-r2","./styles.css?v=20261129-v5-61-carregamento-r2","./stage2.css?v=20261129-v5-61-carregamento-r2","./stage3.css?v=20261129-v5-61-carregamento-r2","./stage4.css?v=20261129-v5-61-carregamento-r2","./stage5.css?v=20261129-v5-61-carregamento-r2","./stage6.css?v=20261129-v5-61-carregamento-r2","./stage7.css?v=20261129-v5-61-carregamento-r2","./stage8.css?v=20261129-v5-61-carregamento-r2","./stage10.css?v=20261129-v5-61-carregamento-r2","./stage11.css?v=20261129-v5-61-carregamento-r2","./manifest.webmanifest?v=20261129-v5-61-carregamento-r2","./assets/orbita.svg","./assets/orbita-alarm.wav","./assets/icon-192.png","./assets/icon-512.png"];
 const codePaths=new Set(CORE.filter(x=>x.includes("?v=")).map(x=>new URL(x,self.registration.scope).href));
 const shellPaths=new Set(["./","./index.html"].map(x=>new URL(x,self.registration.scope).pathname));
 self.addEventListener("install",event=>{
  // Reload bypasses the HTTP cache. Do not activate an incomplete release.
- event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE.map(x=>new Request(new URL(x,self.registration.scope),{cache:"reload"})))).then(()=>self.skipWaiting()));
+ event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE),scope=new URL(self.registration.scope);
+  await cache.addAll(CORE.map(x=>new Request(new URL(x,scope),{cache:"reload"})));
+  const shell=await cache.match(new URL("./index.html",scope));
+  if(!shell||!(await shell.text()).includes("boot.js?v="+RELEASE)){
+   await caches.delete(CACHE);throw Error("HTML incompatível com a versão instalada.");
+  }
+  await self.skipWaiting();
+ })());
 });
 self.addEventListener("activate",event=>{
  // Preserve the immediate predecessor for open tabs, but never substitute a different release.
