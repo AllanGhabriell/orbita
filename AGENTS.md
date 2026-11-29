@@ -41,3 +41,5 @@ Atualize documentação técnica desatualizada, sem expor funcionamento interno 
 - Planejamento em produção só renderiza com bootstrap pronto e módulos da mesma release. Manter cache versionado exato, sem fallback para layout antigo. Testar com módulo atrasado; nunca apagar dados do usuário para atualizar cache.
 
 - Perfil e Evolução é consulta e análise; limitar listas, preservar avaliações e fatos, distinguir ausência de registro de zero, manter dicas pedagógicas separadas da cobrança e relatório do Conselho no fim.
+
+- Gráfico de tempo permanece em linhas contínuas de cores distintas; não converter lacunas em zero. Durações de estudos são minutos, C.hoursLabel recebe horas; testar unidade de exibição sem modificar dados.

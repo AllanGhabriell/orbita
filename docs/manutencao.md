@@ -108,3 +108,6 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 
 
 5.62: testar gráficos com e sem dados, consulta de objetivos, agrupamentos de estudo, histórico de cronômetro e orientações. Manter relatório do Conselho ao fim. Testes dedicados profile-chart e browser-profile; não declarar aprovação antes do CI. Renovar release e confirmar CI.
+
+
+5.63: testar minutos/horas com valores sintéticos, zero, duração fracionada, total acima de 24 horas, gráfico com lacunas e estado vazio, contraste/linhas sólidas e detalhe ao focar. Validar CSS no Chromium. Renovar release e acompanhar regressões.

@@ -56,3 +56,6 @@
 
 
 5.62: filtros são exclusivamente de consulta; ausência de tempo registrado não equivale a zero. Dicas são sugestões baseadas em registros, não avaliação da aprendizagem nem obrigação. Nenhuma mudança nas regras do Orientador ou snapshots.
+
+
+5.63: não modificar durações armazenadas para corrigir unidade de exibição. Não unir lacunas de tempo desconhecido nem preencher com zero. Período sem sessões pode ter rotinas ou outras atividades; manter indicadores desses registros. Sem mudança na avaliação.

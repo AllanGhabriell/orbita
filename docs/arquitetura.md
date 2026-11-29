@@ -65,3 +65,6 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.62: stage11 fornece consultas de objetivos, estudos e cronômetro; stage3.summarize conserva snapshots. stage4.timeSeries acrescenta planejamento aos pontos. stage6 reaproveita relatório de dicas no agendamento. stage7 expõe histórico filtrável. Sem mudanças SQL.
+
+
+5.63: estudo armazena minutos; stage11.studyDuration converte para horas somente ao passar ao formatador C.hoursLabel. stage4 separa ausência de estudo planejado de zero registrado; gráfico usa dados originais sem interpolação. Alterações somente de consulta e apresentação.

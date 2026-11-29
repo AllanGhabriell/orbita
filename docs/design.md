@@ -70,3 +70,6 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 
 5.62: Perfil e Evolução mantém Objetivos, Orientador, Estatísticas, Estudos e Cronômetro. Listas limitadas, filtros recolhíveis, menu contextual para objetivos, gráficos legíveis e lacunas explícitas. Dicas de aprendizagem pesquisáveis no Orientador e Estudos. Início protegido.
+
+
+5.63: manter gráfico de linhas de evolução do tempo, duas séries contínuas de cores contrastantes, pontos discretos, grade leve e detalhe por data ao passar o mouse ou focar. Lacunas não são zeros. Períodos vazios têm estado compacto; restaurar classe kicker da descrição do objetivo principal. Sem alteração no Início.
