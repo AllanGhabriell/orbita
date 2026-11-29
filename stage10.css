@@ -239,3 +239,6 @@
 @keyframes bookTurn{from{opacity:.4;transform:perspective(900px) rotateY(-5deg) translateX(5px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.book-page,.rich-paper.writing{animation:none}.rich-paper{transition:none}}
 @media(max-width:600px){.rich-paper{padding:14px;min-height:230px}.book-page{padding:20px 15px}.diary-book{padding:8px}.agenda-date-cell>.agenda-icon{width:18px;height:18px;right:2px;top:2px}}
+
+.rich-tools [aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+#view[data-route="planejamento"] .agenda-calendar .month-day.usage-0{background:color-mix(in srgb,#30865a 7%,var(--surface))}#view[data-route="planejamento"] .agenda-calendar .month-day.usage-1{background:color-mix(in srgb,#30865a 22%,var(--surface))}#view[data-route="planejamento"] .agenda-calendar .month-day.usage-2{background:color-mix(in srgb,#30865a 38%,var(--surface))}#view[data-route="planejamento"] .agenda-calendar .month-day.usage-3{background:color-mix(in srgb,#30865a 57%,var(--surface))}#view[data-route="planejamento"] .agenda-calendar .month-day.usage-4{background:color-mix(in srgb,#30865a 78%,var(--surface))}

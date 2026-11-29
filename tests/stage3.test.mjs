@@ -299,7 +299,7 @@ assert.throws(()=>T.planCopyOne(pastSession.id,copyOldInvalidDate()),/dia atual 
 function copyOldInvalidDate(){return "2001-01-01";}
 T.actions.planPrevWeek();
 assert.match(element("view").innerHTML,/study-plan-day is-past/,"semana anterior fica acinzentada");
-assert.match(element("view").innerHTML,/Copiar para outro dia/,"sessão passada continua copiável pelo botão");
+assert.match(element("view").innerHTML,/data-s3="planContext"/,"sessão passada oferece menu de contexto");assert.match(read("stage3.js"),/item\("Copiar para outra data","planCopyOne"\)/,"menu mantém cópia de sessão");
 assert.doesNotMatch(element("view").innerHTML,/study-plan-day is-today/,"dia selecionado no passado não vira hoje");
 assert.match(read("stage3.css"),/\.study-plan-day\.is-today[\s\S]*#bc913c/,"dia de hoje recebe dourado");
 assert.match(read("stage3.css"),/\.study-plan-day\.is-past/,"dia anterior recebe tema cinza");
