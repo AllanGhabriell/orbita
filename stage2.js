@@ -42,6 +42,7 @@ function baseEntry(b){return {id:ID(),type:b.type||"focus",title:b.title||"",dat
 function occDate(entry,date){
  if(date<entry.date)return false;
  if(entry.archivedAt&&date>=entry.archivedAt)return false;
+ if(entry.type==="habit"&&!p.records[uidKey(entry.id,date)]&&(p.routineExceptions?.[entry.id]||[]).some(r=>date>=r.from&&date<=r.to))return false;
  let r=entry.recurrence||{kind:"none"};
  if(r.end&&date>r.end)return false;
  if(r.kind==="none")return entry.date===date;
@@ -252,6 +253,17 @@ function readForm(formData,old){
  }
  return {type,title,date,blockId:String(formData.get("blockId")||""),goalId:String(formData.get("goalId")||""),priority:String(formData.get("priority")||"medium"),startTime:String(formData.get("startTime")||""),estimatedMin:minutes,dueDate:ds(formData.get("dueDate")||""),recurrence};
 }
+function copyToDate(id,date,repeat=false){
+ if(!validDate(date)||date<day()||date<firstUse()||locked(date)||!C.availabilityReady())throw Error("Escolha uma data disponível a partir de hoje.");
+ if(p.erasedEntries?.[id])throw Error("Registro indisponível.");
+ const source=find(id)||Object.values(s.evolution?.closed||{}).flatMap(x=>x.activities||[]).find(x=>x.id===id&&!x.removedEvidence);
+ if(!source||!["task","habit","focus"].includes(source.type)||!source.title)throw Error("Registro indisponível.");
+ const recurrence=repeat&&source.type==="habit"&&source.recurrence&&typeof source.recurrence==="object"?clone(source.recurrence):{kind:source.type==="habit"&&repeat?"daily":"none"};
+ if(recurrence.end)delete recurrence.end;
+ const next=baseEntry({type:source.type,title:source.title,date,priority:source.priority,startTime:source.startTime,estimatedMin:source.estimatedMin,blockId:block(source.blockId)?source.blockId:"",goalId:s.goals.some(g=>g.id===source.goalId&&!g.archived)?source.goalId:"",recurrence,origin:{type:"copied",sourceId:id}});
+ const before=p.entries,events=p.events;p.entries=[...p.entries,next];p.events=[...p.events,{kind:"entry_created",id:next.id,date,at:next.createdAt}];
+ if(C.save()===false){p.entries=before;p.events=events;throw Error("Não foi possível salvar.");}return next;
+}
 function preserveRecord(id,date){return !!p.records[uidKey(id,date)]||locked(date)}
 function updateEntry(data,original,editDate,scope){
  if(!original){p.entries.push(baseEntry(data));return}
@@ -398,6 +410,7 @@ function confirmDeleteEntry(id,date){
 }
 function deleteEntry(id,date,scope){
  const x=find(id);if(!x)return;
+ if(p.registryPinned?.[id]===true){notify("Retire o destaque antes de excluir.");return false;}
  if(["task","focus"].includes(x.type)&&(!x.recurrence?.kind||x.recurrence.kind==="none")&&window.OrbitaAgenda?.inspect?.eraseEntry){try{window.OrbitaAgenda.inspect.eraseEntry(id);return;}catch(err){notify(err.message);return false;}}
  if(scope==="one"&&x.recurrence?.kind!=="none"){if(locked(date))return notify("Dia finalizado: ocorrência protegida.");p.overrides[uidKey(id,date)]={removed:true};p.events.push({kind:"entry_deleted",id,date,scope:"one",at:new Date().toISOString()});return;}
  if(scope==="future"&&x.recurrence?.kind!=="none"){if(locked(date))return notify("Dia finalizado: o modelo passado deve ser preservado.");x.recurrence.end=D(date,-1);p.events.push({kind:"entry_deleted",id,date,scope:"future",at:new Date().toISOString()});return;}
@@ -589,6 +602,6 @@ window.OrbitaStage2={dismissOverlay(){if(!$('s2-status-menu'))return false;close
  if(route==="planejamento")return decoratePlan();
  if(route==="organizar")return decorateOrganize();
  return base;
-},inspect:{get model(){return p},occurrence,allOn,kindOn,hoursFor,copyPlanDraft,performCopy,quickRecord,quickStatusMenu,updateEntry,deleteEntry,convertEntry,submission}};
+},inspect:{get model(){return p},occurrence,allOn,kindOn,hoursFor,copyPlanDraft,performCopy,quickRecord,quickStatusMenu,updateEntry,deleteEntry,convertEntry,copyToDate,submission}};
 render();
 })();

@@ -49,3 +49,6 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 
 5.54: Início é a referência visual, sem mudanças na sua interface. Usar escala e componentes equivalentes, não reduzir fonte para compactar. Agenda separa atividades e registros em painéis responsivos; setas físicas selecionam datas. Estudos rola suavemente após renderização, respeitando redução de movimento. Menu de data ancorado no viewport; formulários e checkboxes seguem componentes existentes.
+
+
+5.56: Planejamento é ambiente de análise e decisão, Início de execução. Agenda não gera layout legado durante boot. Estudos: grade de quatro dias e três na linha seguinte em desktop, cartões uniformes com rolagem interna; responsividade em larguras menores. Busca e exibição por ícones com rótulos acessíveis; filtros sob demanda. Diário e mensagens em janelas, sem modificar o Início quando não houver mensagens.

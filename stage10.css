@@ -108,3 +108,34 @@
 #view[data-area="planejamento"][data-route="estudos"] .study-plan-item-actions>.btn,#view[data-area="planejamento"][data-route="estudos"] .study-plan-history-actions .btn{padding:5px 7px}
 @media(max-width:1100px){#view[data-area="planejamento"][data-route="estudos"] .study-plan-week{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.agenda-day-layout{grid-template-columns:1fr}.agenda-day-panel,.agenda-side{padding:13px}#view[data-area="planejamento"][data-route="estudos"] .study-plan-week{grid-template-columns:1fr}#view[data-route="planejamento"] .agenda-calendar .day-tile,#view[data-route="planejamento"] .agenda-calendar .month-day{min-height:65px;padding:5px 3px;gap:4px}#view[data-route="planejamento"] .agenda-calendar .day-number{font-size:18px}#view[data-route="planejamento"] .agenda-calendar .day-meta{font-size:9px}.agenda-toolbar .date-nav .date-button{font-size:12px}}
+
+/* 5.56: grade uniforme e conteúdo interno rolável. */
+#view[data-area="planejamento"][data-route="estudos"] .study-plan-week{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;grid-auto-rows:288px;gap:10px}
+#view[data-area="planejamento"][data-route="estudos"] .study-plan-day{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+#view[data-area="planejamento"][data-route="estudos"] .study-plan-day-head,#view[data-area="planejamento"][data-route="estudos"] .study-plan-day-footer{flex:none}
+#view[data-area="planejamento"][data-route="estudos"] .study-plan-day-items{flex:1 1 0;min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding-right:3px}
+#view[data-area="planejamento"][data-route="estudos"] .study-plan-item{flex:none;min-width:0}
+#view[data-area="planejamento"][data-route="estudos"] .study-plan-item-body>strong{font-size:12px}
+#view[data-area="planejamento"][data-route="estudos"] .study-plan-history-actions .btn{font-size:11px}
+#view[data-area="planejamento"][data-route="estudos"] .study-plan-day-footer .btn{padding:5px 6px;min-width:0;white-space:normal}
+.agenda-day-layout{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}
+.agenda-side-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.agenda-side-head:not(:first-child){border-top:1px solid var(--border);padding-top:10px}
+.agenda-icon svg{width:17px;height:17px;display:block}
+.agenda-tools .agenda-icon,.agenda-side .agenda-icon,.agenda-search-bar .agenda-icon{min-width:36px;width:36px;min-height:36px;padding:0;display:inline-grid;place-items:center}
+.agenda-search-bar{display:flex;align-items:center;gap:8px}
+.agenda-search-bar input{flex:1}
+#agenda-search-controls:not([hidden]){display:grid;gap:8px;padding:10px;border:1px solid var(--border);border-radius:12px}
+.agenda-diary{display:grid;gap:12px}
+.agenda-diary-navigation{display:grid;grid-template-columns:1fr 1.2fr;gap:10px}
+.agenda-diary-dates{display:flex;gap:5px;flex-wrap:wrap}
+.agenda-diary-dates [aria-pressed="true"]{border-color:var(--accent);background:var(--surface3)}
+.agenda-diary-entry{border-top:1px solid var(--border);padding-top:12px}
+.agenda-diary-entry h3{margin:0 0 12px}
+.agenda-delivery{display:grid;gap:8px}
+.agenda-message-card{display:grid;gap:8px}
+.agenda-message-alert{display:flex;align-items:center;gap:8px;justify-content:flex-end;color:var(--muted);font-size:12px}
+.agenda-balance{min-width:0}
+@media(max-width:1050px){#view[data-area="planejamento"][data-route="estudos"] .study-plan-week{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:288px}}
+@media(max-width:760px){#view[data-area="planejamento"][data-route="estudos"] .study-plan-week{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:275px}.agenda-day-layout{grid-template-columns:1fr}.agenda-diary-navigation{grid-template-columns:1fr}}
+@media(max-width:420px){#view[data-area="planejamento"][data-route="estudos"] .study-plan-week{grid-template-columns:1fr;grid-auto-rows:260px}}

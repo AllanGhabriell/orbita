@@ -69,6 +69,9 @@ function go(name){if(!PAGES[name])return;window.OrbitaAgenda?.dismissOverlay?.()
 function updateDate(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(parse(date).getTime()))return notify("Data inválida.");if(date<state.firstAccess)return notify("Você só pode voltar até o primeiro acesso.");state.date=date;save();render();}
 function render(){if(route!=="inicio"){stopDatePress();stopKeyDatePress();}applyTheme();const area=activeArea();document.querySelectorAll("[data-nav]").forEach(x=>{x.classList.toggle("active",x.dataset.nav===area);if(x.dataset.nav===area)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");});$("top-eyebrow").textContent=PAGES[area][0];$("top-title").textContent=PAGES[area][1];
 let content="";
+if(route==="planejamento"&&(window.OrbitaAgenda||window.OrbitaBootReady)){
+ content=window.OrbitaAgenda?window.OrbitaAgenda.decorate(route,""):'<section class="card"><p class="note" role="status">Carregando agenda…</p></section>';
+}else{
 if(route==="inicio")content=renderHome();
 else if(route==="planejamento")content=renderWeek();
 else if(route==="organizar")content=renderOrganize();
@@ -84,7 +87,8 @@ if(window.OrbitaStage6&&typeof window.OrbitaStage6.decorate==="function")content
  if(window.OrbitaStage8&&typeof window.OrbitaStage8.decorate==="function")content=window.OrbitaStage8.decorate(route,content);
 if(window.OrbitaCouncilExport?.decorate)content=window.OrbitaCouncilExport.decorate(route,content);
  if(window.OrbitaAgenda?.decorate)content=window.OrbitaAgenda.decorate(route,content);
-$("view").dataset.route=route;$("view").dataset.area=area;$("view").innerHTML=page((route==="inicio"?"":sectionNavigation(area))+content);if(route==="inicio")for(const control of document.querySelectorAll('#view [data-action="goToday"]')){control.title="Hoje (H)";control.setAttribute("aria-keyshortcuts","H");}window.OrbitaStage8?.afterRender?.(route);window.OrbitaStage4?.afterRender?.(route);window.OrbitaStage5?.afterRender?.(route);}
+}
+$("view").dataset.route=route;$("view").dataset.area=area;$("view").innerHTML=page((route==="inicio"?"":sectionNavigation(area))+content);if(route==="inicio")for(const control of document.querySelectorAll('#view [data-action="goToday"]')){control.title="Hoje (H)";control.setAttribute("aria-keyshortcuts","H");}window.OrbitaStage8?.afterRender?.(route);window.OrbitaStage4?.afterRender?.(route);window.OrbitaStage5?.afterRender?.(route);window.OrbitaAgenda?.afterRender?.(route);}
 function dateNavigator(){const current=state.date===today();return '<div class="date-nav"><button type="button" class="btn square" data-action="prevDay" '+(addDays(state.date,-1)<state.firstAccess?"disabled":"")+' aria-label="Dia anterior" title="Dia anterior (←)" aria-keyshortcuts="ArrowLeft">‹</button><button type="button" class="btn date-button" data-action="jumpDate" title="Escolher data · H: hoje"'+(current?' aria-current="date"':'')+'><span class="'+(current?'date-label is-today':'date-label')+'">'+esc(shortDate(state.date))+'</span> ▾</button><button type="button" class="btn square" data-action="nextDay" aria-label="Próximo dia" title="Próximo dia (→)" aria-keyshortcuts="ArrowRight">›</button></div>';}
 /* Keep capture on the stable view, never on a button removed by render(). */
 function stopDatePress(pointerId){
@@ -240,7 +244,7 @@ case "addSlot":{const list=$("slot-list");if(list&&list.children.length<8)list.i
 case "removeSlot":{const row=button.closest(".slot-row");if(row&&row.parentElement.children.length>1)row.remove();else notify("Mantenha pelo menos um intervalo.");break;}
 case "moduleHelp":moduleModal(button.dataset.module);break;
 }}
-document.addEventListener("click",(event)=>{if(suppressDateClick&&event.detail!==0){suppressDateClick=false;event.preventDefault?.();event.stopImmediatePropagation?.();return;}const section=event.target.closest("[data-section-route]");if(section){go(section.dataset.sectionRoute);return;}const pref=event.target.closest("[data-pref-section]");if(pref){openPreferences(pref.dataset.prefSection);return;}const nav=event.target.closest("[data-nav]");if(nav){if(nav.dataset.nav==="planejamento"&&window.OrbitaAgenda){go("planejamento");window.OrbitaAgenda.currentWeek();}else go(nav.dataset.nav);return;}const act=event.target.closest("[data-action]");if(act)handleAction(act.dataset.action,act);});
+document.addEventListener("click",(event)=>{if(suppressDateClick&&event.detail!==0){suppressDateClick=false;event.preventDefault?.();event.stopImmediatePropagation?.();return;}const section=event.target.closest("[data-section-route]");if(section){go(section.dataset.sectionRoute);return;}const pref=event.target.closest("[data-pref-section]");if(pref){openPreferences(pref.dataset.prefSection);return;}const nav=event.target.closest("[data-nav]");if(nav){if(nav.dataset.nav==="planejamento"&&window.OrbitaAgenda){window.OrbitaAgenda.currentWeek(false);go("planejamento");}else go(nav.dataset.nav);return;}const act=event.target.closest("[data-action]");if(act)handleAction(act.dataset.action,act);});
 document.addEventListener("submit",(event)=>{
 const form=event.target;
 const formId=form?.getAttribute?.("id")||form?.id;

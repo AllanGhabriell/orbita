@@ -44,3 +44,6 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.55: planner.erasedEntries mantém evidência sem texto; merge monotônico, rejeição de divergências e remoção de duplicata operacional. evolution.weekRatings congela novas notas semanais encerradas. Retenção é local ao fluxo da Agenda, não serviço de segundo plano. A RPC atual protege igualdade integral dos snapshots e limita documento a 5 MB. Não há migração aplicada; para remover conteúdo de snapshots existentes, projetar separação de conteúdo e fatos, redigir também feedbacks e cópias, revisar RPC, tombstones no servidor, backups e clientes legados; testar em projeto de homologação antes de ativar. Motor público permanece no cliente.
+
+
+5.56: app.js encaminha Agenda diretamente a OrbitaAgenda e mostra estado neutro até carregamento; boot.js atualiza os dois indicadores visuais de versão. Novos mapas opcionais planner.registryPinned, routineExceptions, futureMessages, merge por identidade no stage5. Sem alteração SQL. Diário usa mapa existente; mensagens e exceções não são entradas do motor de avaliação. Rotinas consultam exceções em occDate preservando registros. Limitações anteriores de retenção e backend permanecem.
