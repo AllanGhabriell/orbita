@@ -63,3 +63,8 @@
 .agenda-settings label{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px}
 .agenda-full-history{max-height:55vh;overflow:auto}
 @media(max-width:600px){.agenda-shell{gap:7px}.agenda-toolbar h1{font-size:16px}.agenda-tools{width:100%}.agenda-day-panel{padding:10px}.agenda-metrics{gap:7px}.agenda-date-top{flex-wrap:wrap;gap:2px}.agenda-date-top .dow{font-size:9px!important}#view[data-route="planejamento"] .agenda-calendar .day-tile,#view[data-route="planejamento"] .agenda-calendar .month-day{min-height:54px;padding:4px 3px}#view[data-route="planejamento"] .agenda-calendar .day-meta{font-size:8px}.agenda-search-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Preserve 5.52 historical comparison styling on Início. */
+.agenda-compare{padding:14px}
+.agenda-compare h2{font-size:1rem;margin:0}
+@media(max-width:520px){.agenda-compare{padding:10px}}
