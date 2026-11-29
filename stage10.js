@@ -212,6 +212,7 @@ function diaryList(){
  const dates=journalDates(diaryQuery),pages=Math.max(1,Math.ceil(dates.length/12));diaryPage=Math.min(diaryPage,pages-1);
  return '<div class="agenda-diary-dates">'+dates.slice(diaryPage*12,diaryPage*12+12).map(d=>button(dateText(d),"diaryDate",'data-date="'+a(d)+'" aria-pressed="'+(d===diaryDate)+'"')).join("")+'</div>'+(dates.length?"":'<p class="note">Nenhum registro.</p>')+(pages>1?'<div class="agenda-pager">'+button("‹","diaryPage",'data-step="-1" '+(diaryPage===0?"disabled":""))+'<small>'+(diaryPage+1)+' / '+pages+'</small>'+button("›","diaryPage",'data-step="1" '+(diaryPage+1===pages?"disabled":""))+'</div>':"");
 }
+function diaryCanLeave(){const field=document.getElementById("agenda-diary-note");return !field||field.value===(record(diaryDate).note||"")||window.confirm("Descartar a anotação não salva?");}
 function diaryModal(d=C.state.date,reset=false){
  if(reset){diaryQuery="";diaryOnly=true;diaryPage=0;}
  diaryDate=validDate(d)?d:day();const r=record(diaryDate),snap=C.state.evolution?.closed?.[diaryDate];
@@ -245,7 +246,7 @@ function routineModal(id){
 }
 function copyModal(id){
  const r=registry().find(x=>x.id===id);if(!r)return;
- C.openModal("Copiar atividade",'<form id="agenda-copy-form" data-id="'+a(id)+'" class="section-stack"><strong>'+e(r.title)+'</strong><div class="field"><label>Data de destino</label><input type="date" name="date" min="'+a(day())+'" value="'+a(C.state.date>=day()?C.state.date:C.addDays(day(),1))+'" required></div>'+(r.type==="habit"?'<label class="checkline"><input type="checkbox" name="repeat" checked> Manter repetição</label>':"")+'<div class="modal-footer"><button class="btn primary" type="submit">Copiar</button></div></form>');
+ C.openModal("Copiar atividade",'<form id="agenda-copy-form" data-id="'+a(id)+'" class="section-stack"><strong>'+e(r.title)+'</strong><div class="field"><label>Data de destino</label><input type="date" name="date" min="'+a(day())+'" value="'+a(C.state.date>=day()?C.state.date:C.addDays(day(),1))+'" required></div>'+(r.type==="habit"&&entryFor(id)?.recurrence?.kind&&entryFor(id).recurrence.kind!=="none"?'<label class="checkline"><input type="checkbox" name="repeat" checked> Manter repetição</label>':"")+'<div class="modal-footer"><button class="btn primary" type="submit">Copiar</button></div></form>');
 }
 const messages=()=>C.state.planner?.futureMessages||{};
 function saveMessage(data,id=""){
@@ -303,7 +304,7 @@ function daily(d){
  const filtered=all.filter(x=>prefs[x.type]!==false&&(prefs.done||x.status!=="done")&&(scope==="all"||x.type===scope));
  const ordered=[...filtered].sort((x,y)=>(x.startTime||"99:99").localeCompare(y.startTime||"99:99")||({focus:0,habit:1,task:2}[x.type]??3)-({focus:0,habit:1,task:2}[y.type]??3)||String(x.title||"").localeCompare(String(y.title||""),"pt-BR"));
  const total=ordered.length,pages=Math.max(1,Math.ceil(total/8));page=Math.min(page,pages-1);
- const rows=ordered.slice(page*8,page*8+8).map(x=>'<div class="agenda-task"><div><strong>'+e(x.displayTitle||x.title||"Sem título")+'</strong><small>'+e([labels[x.type],x.startTime,x.estimatedMin!=null?hours(x.estimatedMin):"",statusLabel[x.status]||"Pendente"].filter(Boolean).join(" · "))+'</small></div>'+(!closed?'<button type="button" class="btn small ghost" data-s2="moreEntry" data-id="'+a(x.id)+'" data-date="'+a(d)+'" aria-label="Gerenciar '+a(x.displayTitle||x.title)+'">⋯</button>':"")+'</div>').join("");
+ const rows=ordered.slice(page*8,page*8+8).map(x=>'<div class="agenda-task"><div><strong>'+(pinned(x.id)?'★ ':"")+e(x.displayTitle||x.title||"Sem título")+'</strong><small>'+e([labels[x.type],x.startTime,x.estimatedMin!=null?hours(x.estimatedMin):"",statusLabel[x.status]||"Pendente"].filter(Boolean).join(" · "))+'</small></div>'+button("⋯","recordMenu",'data-id="'+a(x.id)+'" aria-label="Opções de '+a(x.displayTitle||x.title)+'"')+'</div>').join("");
  const ss=C.state.evolution?.closed?.[d]?.studies||(C.state.studies?.sessions||[]).filter(x=>x.date===d&&!x.archived);
  const busy=window.OrbitaStage6?.inspect?.occupied?.(d)||[];
  return '<div class="agenda-day-layout"><section class="card agenda-day-panel"><div class="agenda-day-head"><div><h2>'+e(C.dateLabel(d,true))+'</h2><small>'+e(l.rest?"Descanso":l.available==null?"Disponibilidade —":hours(l.available)+" livres")+(l.conflicts?' · '+l.conflicts+' conflitos':'')+'</small></div>'+button("⋯","menu",'aria-label="Opções do dia" data-date="'+a(d)+'"')+'</div><div class="agenda-metrics agenda-load"><span>Estudos <b>'+e(hours(l.study))+'</b></span><span>Atividades <b>'+e(hours(l.other))+'</b></span><span>Disponível <b>'+e(l.rest?"Descanso":l.available==null?"—":hours(l.available))+'</b></span></div>'+'<div class="agenda-list-head"><div class="agenda-filters">'+["all","focus","task","habit"].map(t=>button(t==="all"?"Tudo":labels[t],"scope",'data-type="'+t+'" aria-pressed="'+(scope===t)+'"')).join("")+'</div>'+(!closed?button("+ Adicionar","addMenu"):"")+'</div><div class="agenda-tasks">'+(rows||'<p class="agenda-empty">Sem atividades</p>')+'</div>'+(pages>1?'<div class="agenda-pager">'+button("‹","page",'data-step="-1" '+(page===0?"disabled":""))+'<small>'+(page+1)+' / '+pages+'</small>'+button("›","page",'data-step="1" '+(page+1>=pages?"disabled":""))+'</div>':"")+(ss.length?'<details class="agenda-day-detail"><summary>Estudos <small>'+ss.length+' · '+e(hours(l.study))+'</small></summary>'+ss.map(x=>'<div class="agenda-detail-line">'+e(x.discipline||window.OrbitaStage3?.inspect?.plannerLabel?.(x)||"Sessão")+'<small>'+e(hours(x.plannedMin))+'</small></div>').join("")+'</details>':"")+(busy.length?'<details class="agenda-day-detail"><summary>Compromissos <small>'+busy.length+'</small></summary>'+busy.map(x=>'<div class="agenda-detail-line">'+e(x.title)+'<small>'+e(x.start+"–"+x.end)+'</small></div>').join("")+'</details>':"")+'</section><section class="card agenda-side"><div class="agenda-side-head"><h2>Diário</h2>'+iconBtn("book","Abrir diário","diary")+'</div>'+journalInline(d)+(C.state.evolution?.closed?.[d]?button("Balanço do dia","balance",'data-date="'+a(d)+'"'):"")+'<div class="agenda-record-links">'+button("Criadas "+ev.created.length,"daySearch",'data-filter="created"')+button("Concluídas "+ev.completed.length,"daySearch",'data-filter="completed"')+'</div>'+button("Consultar registros","search")+'<div class="agenda-side-head"><h2>Futuro</h2>'+iconBtn("mail","Mensagens para o futuro","messages")+'</div>'+button("+ Mensagem","newMessage")+'</section></div>';
@@ -347,7 +348,7 @@ function searchModal(filter="all",date="",keep=false){
 function recordMenu(id){
  const r=registry().find(x=>x.id===id);if(!r)return;
  const attrs='data-id="'+a(id)+'"';
- C.openModal(r.title,'<div class="section-stack">'+button("Histórico","fullHistory",attrs,"btn ghost")+button("Copiar","copyRecord",attrs,"btn ghost")+(entryFor(id)?.type==="habit"?button("Configurar rotina","routine",attrs,"btn ghost"):"")+button(r.pinned?"Retirar destaque":"Destacar","pinRecord",attrs,"btn ghost")+button(r.archived?"Desarquivar":"Arquivar","archiveRecord",attrs,"btn ghost")+(entryFor(id)?button("Excluir","eraseRecord",attrs,"btn danger"):"")+button("Voltar","backSearch")+'</div>');
+ C.openModal(r.title,'<div class="section-stack">'+button("Histórico","fullHistory",attrs,"btn ghost")+(entryFor(id)&&!C.state.evolution?.closed?.[C.state.date]?'<button class="btn ghost" data-s2="moreEntry" data-id="'+a(id)+'" data-date="'+a(C.state.date)+'">Gerenciar atividade</button>':"")+button("Copiar","copyRecord",attrs,"btn ghost")+(entryFor(id)?.type==="habit"?button("Configurar rotina","routine",attrs,"btn ghost"):"")+button(r.pinned?"Retirar destaque":"Destacar","pinRecord",attrs,"btn ghost")+button(r.archived?"Desarquivar":"Arquivar","archiveRecord",attrs,"btn ghost")+(entryFor(id)?button("Excluir","eraseRecord",attrs,"btn danger"):"")+button("Voltar","backSearch")+'</div>');
 }
 function updateSearch(){const r=document.getElementById("agenda-results");if(r)r.innerHTML=resultHtml(searchCache,searchState);}
 function settingsModal(){
@@ -382,7 +383,7 @@ document.addEventListener("click",ev=>{
  const act=b.dataset.agenda;
  if(!editing()){
   if(document.getElementById("view")?.dataset.route!=="inicio"||!["openDelivery","ackMessage","keepMessage"].includes(act))return;
-  ev.preventDefault();try{if(act==="openDelivery")deliveryModal();else if(acknowledge(b.dataset.id,act==="keepMessage")){C.closeModal();C.render();}}catch(err){C.notify(err.message);}return;
+  ev.preventDefault();try{if(act==="openDelivery")deliveryModal(dueMessages().find(m=>m.display!=="fixed")?.id||"");else if(acknowledge(b.dataset.id,act==="keepMessage")){C.closeModal();C.render();}}catch(err){C.notify(err.message);}return;
  }
  if(act==="menu"||act==="addMenu"){ev.preventDefault();const rect=b.getBoundingClientRect();openMenu(C.state.date,rect.left,rect.bottom,act==="addMenu");return;}
  menuClose();ev.preventDefault();
@@ -399,10 +400,10 @@ document.addEventListener("click",ev=>{
  else if(act==="routine")routineModal(b.dataset.id);
  else if(act==="releaseException"){try{removeException(b.dataset.id,b.dataset.from,b.dataset.to);routineModal(b.dataset.id);C.render();}catch(err){C.notify(err.message);}}
  else if(act==="diary")diaryModal(C.state.date,true);
- else if(act==="diaryDate"){if(document.getElementById("agenda-journal-form")&&window.confirm&&!window.confirm("Trocar de data sem salvar alterações?"))return;diaryModal(b.dataset.date);}
+ else if(act==="diaryDate"){if(diaryCanLeave())diaryModal(b.dataset.date);}
  else if(act==="diaryPage"){diaryPage=Math.max(0,diaryPage+Number(b.dataset.step));const n=document.getElementById("agenda-diary-list");if(n)n.innerHTML=diaryList();}
- else if(act==="diaryScore")modal("score",b.dataset.date,true);
- else if(act==="balance")balanceModal(b.dataset.date);
+ else if(act==="diaryScore"){if(diaryCanLeave())modal("score",b.dataset.date,true);}
+ else if(act==="balance"){if(diaryCanLeave())balanceModal(b.dataset.date);}
  else if(act==="messages")messagesModal();
  else if(act==="messagePage"){messagePage=Math.max(0,messagePage+Number(b.dataset.step));messagesModal();}
  else if(act==="newMessage")messageEditor();
@@ -413,9 +414,9 @@ document.addEventListener("click",ev=>{
  else if(act==="saveRetention"){const n=Number(document.getElementById("agenda-retention-months")?.value);if(setRetention(n)){const count=runRetention();C.closeModal();C.render();C.notify(count?count+" registro(s) removido(s).":"Preferência salva.");}else C.notify("Não foi possível salvar.");}
  else if(act==="eraseRecord")confirmErasure(b.dataset.id);
  else if(act==="eraseConfirmed"){try{eraseEntry(b.dataset.id);C.closeModal();C.render();C.notify("Atividade excluída.");}catch(err){C.notify(err.message);}}
- else if(act==="archiveRecord"){const r=searchCache.find(x=>x.id===b.dataset.id);if(r&&setArchived(r.id,!r.archived)){searchModal("all","",true);}else C.notify("Não foi possível salvar.");}
+ else if(act==="archiveRecord"){const r=registry().find(x=>x.id===b.dataset.id);if(r&&setArchived(r.id,!r.archived)){searchModal("all","",true);}else C.notify("Não foi possível salvar.");}
  else if(act==="searchPage"){searchState.page+=Number(b.dataset.step);updateSearch();}
- else if(act==="fullHistory"){const r=searchCache.find(x=>x.id===b.dataset.id);if(r){C.openModal(r.title,'<div class="agenda-full-history">'+r.occurrences.map(x=>'<div class="agenda-detail-line">'+e(dateText(x.date))+'<small>'+e(statusLabel[x.status]||"Sem registro")+'</small></div>').join("")+'</div><button type="button" class="btn small ghost" data-agenda="backSearch">Voltar</button>');}}
+ else if(act==="fullHistory"){const r=registry().find(x=>x.id===b.dataset.id);if(r){C.openModal(r.title,'<div class="agenda-full-history">'+r.occurrences.map(x=>'<div class="agenda-detail-line">'+e(dateText(x.date))+'<small>'+e(statusLabel[x.status]||"Sem registro")+'</small></div>').join("")+'</div><button type="button" class="btn small ghost" data-agenda="backSearch">Voltar</button>');}}
  else if(act==="backSearch"){searchModal("all","",true);}
  else if(act==="settings")settingsModal();
  else if(act==="note"||act==="score")modal(act);
@@ -424,7 +425,7 @@ document.addEventListener("click",ev=>{
 document.addEventListener("input",ev=>{if(!editing())return;if(ev.target?.id==="agenda-diary-query"){diaryQuery=ev.target.value;diaryPage=0;const n=document.getElementById("agenda-diary-list");if(n)n.innerHTML=diaryList();return;}const k=ev.target?.dataset?.search;if(k==="q"){searchState.q=ev.target.value;searchState.page=0;updateSearch();}});
 document.addEventListener("change",ev=>{
  if(!editing())return;const t=ev.target,k=t?.dataset?.search,p=t?.dataset?.agendaPref;
- if(t?.id==="agenda-diary-date"){if(validDate(t.value))diaryModal(t.value);return;}
+ if(t?.id==="agenda-diary-date"){if(validDate(t.value)&&diaryCanLeave())diaryModal(t.value);else t.value=diaryDate;return;}
  else if(t?.id==="agenda-diary-only"){diaryOnly=t.checked;const n=document.getElementById("agenda-diary-list");if(n)n.hidden=!diaryOnly;return;}
  else if(t?.id==="agenda-pinned-only"){searchState.pinnedOnly=t.checked;searchState.page=0;updateSearch();return;}
  else if(t?.hasAttribute?.("data-agenda-view")&&["day","week","month"].includes(t.value)){mode=t.value;page=0;C.render();}

@@ -74,3 +74,5 @@ Refinamento 5.55: a retenção usa o último estado registrado, protege itens re
 
 
 5.56: versionamento visível usa ORBITA_VERSION, HTML inicial também atualizado. Verificar igualdade dos cartões e scroll interno em Chromium, ausência de layout legado com módulo atrasado, pesquisa aproximada, destaque, exceções futuras, diário, mensagem agendada e snapshot imutável. Não declarar regressão ou deploy aprovado sem resultados. Sem migração SQL.
+
+Refinamento 5.56: cópia preserva duração de sequência quando conhecida e não inventa recorrência histórica; exceções futuras migram ao novo modelo de rotina, destaque impede substituição por cópia, registros têm menu também na Agenda. Teste Chromium acrescenta verificação de quatro colunas, dimensões uniformes, filtros, diário e entrega de mensagem.

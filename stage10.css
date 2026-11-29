@@ -139,3 +139,8 @@
 @media(max-width:1050px){#view[data-area="planejamento"][data-route="estudos"] .study-plan-week{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:288px}}
 @media(max-width:760px){#view[data-area="planejamento"][data-route="estudos"] .study-plan-week{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:275px}.agenda-day-layout{grid-template-columns:1fr}.agenda-diary-navigation{grid-template-columns:1fr}}
 @media(max-width:420px){#view[data-area="planejamento"][data-route="estudos"] .study-plan-week{grid-template-columns:1fr;grid-auto-rows:260px}}
+
+/* Desktop: preserve readable cards when the sidebar reduces available space. */
+@media(min-width:761px) and (max-width:940px){#view[data-area="planejamento"][data-route="estudos"] .study-plan-week{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#view[data-area="planejamento"][data-route="estudos"] .study-plan-item-top{grid-template-columns:12px minmax(0,1fr);gap:5px}
+#view[data-area="planejamento"][data-route="estudos"] .study-plan-item-top .study-plan-status{grid-column:2;justify-self:start;max-width:100%;white-space:normal}

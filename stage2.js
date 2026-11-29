@@ -258,11 +258,18 @@ function copyToDate(id,date,repeat=false){
  if(p.erasedEntries?.[id])throw Error("Registro indisponível.");
  const source=find(id)||Object.values(s.evolution?.closed||{}).flatMap(x=>x.activities||[]).find(x=>x.id===id&&!x.removedEvidence);
  if(!source||!["task","habit","focus"].includes(source.type)||!source.title)throw Error("Registro indisponível.");
- const recurrence=repeat&&source.type==="habit"&&source.recurrence&&typeof source.recurrence==="object"?clone(source.recurrence):{kind:source.type==="habit"&&repeat?"daily":"none"};
- if(recurrence.end)delete recurrence.end;
+ const recurrence=repeat&&source.type==="habit"&&source.recurrence&&typeof source.recurrence==="object"?clone(source.recurrence):{kind:"none"};
+ if(repeat&&source.type==="habit"&&typeof source.recurrence!=="object")throw Error("A repetição original não está disponível. Copie somente a ocorrência.");
+ if(recurrence.end){const duration=Math.max(0,Math.round((C.parse(recurrence.end)-C.parse(source.date))/86400000));recurrence.end=D(date,duration);}
  const next=baseEntry({type:source.type,title:source.title,date,priority:source.priority,startTime:source.startTime,estimatedMin:source.estimatedMin,blockId:block(source.blockId)?source.blockId:"",goalId:s.goals.some(g=>g.id===source.goalId&&!g.archived)?source.goalId:"",recurrence,origin:{type:"copied",sourceId:id}});
  const before=p.entries,events=p.events;p.entries=[...p.entries,next];p.events=[...p.events,{kind:"entry_created",id:next.id,date,at:next.createdAt}];
  if(C.save()===false){p.entries=before;p.events=events;throw Error("Não foi possível salvar.");}return next;
+}
+function transferExceptions(original,next,effective){
+ if(!p.routineExceptions?.[original.id])return;
+ const before=[],after=[];
+ for(const r of p.routineExceptions[original.id]){if(r.from<effective)before.push({from:r.from,to:r.to<effective?r.to:D(effective,-1)});if(r.to>=effective)after.push({from:r.from>effective?r.from:effective,to:r.to});}
+ p.routineExceptions={...p.routineExceptions,[original.id]:before,[next.id]:after};
 }
 function preserveRecord(id,date){return !!p.records[uidKey(id,date)]||locked(date)}
 function updateEntry(data,original,editDate,scope){
@@ -278,13 +285,13 @@ function updateEntry(data,original,editDate,scope){
   // Mantém o modelo anterior e seus registros, criando outro modelo apenas para a nova sequência.
   original.recurrence.end=D(effective,-1);
   const next=baseEntry({...data,date:effective,origin:{type:"template_revision",fromId:original.id}});
-  p.entries.push(next);
+  p.entries.push(next);transferExceptions(original,next,effective);
   return;
  }
  // Edição simples ou no início de uma sequência, preservando registros na etapa 2.
  if(Object.keys(p.records).some(k=>k.startsWith(original.id+"@"))&&original.recurrence?.kind!=="none"&&scope==="future"){
   original.recurrence.end=D(effective,-1);
-  p.entries.push(baseEntry({...data,date:effective,origin:{type:"template_revision",fromId:original.id}}));return;
+  const next=baseEntry({...data,date:effective,origin:{type:"template_revision",fromId:original.id}});p.entries.push(next);transferExceptions(original,next,effective);return;
  }
  Object.assign(original,data);
 }
@@ -393,7 +400,7 @@ function performCopy(){
   if(x.duplicateIds.length){
    if(copyDraft.conflict==="skip"){skipped++;continue;}
    // Conserva qualquer atividade com registros, por segurança.
-   const removing=x.duplicateIds.filter(id=>!Object.keys(p.records).some(k=>k.startsWith(id+"@"))&&find(id)?.recurrence?.kind==="none");
+   const removing=x.duplicateIds.filter(id=>p.registryPinned?.[id]!==true&&!Object.keys(p.records).some(k=>k.startsWith(id+"@"))&&find(id)?.recurrence?.kind==="none");
    if(removing.length!==x.duplicateIds.length){skipped++;continue;}
    p.entries=p.entries.filter(e=>!removing.includes(e.id));
   }
