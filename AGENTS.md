@@ -43,3 +43,5 @@ Atualize documentação técnica desatualizada, sem expor funcionamento interno 
 - Perfil e Evolução é consulta e análise; limitar listas, preservar avaliações e fatos, distinguir ausência de registro de zero, manter dicas pedagógicas separadas da cobrança e relatório do Conselho no fim.
 
 - Gráfico de tempo permanece em linhas contínuas de cores distintas; não converter lacunas em zero. Durações de estudos são minutos, C.hoursLabel recebe horas; testar unidade de exibição sem modificar dados.
+
+- Na 5.64, continuidade visual do gráfico é permitida por curvas suaves entre pontos conhecidos, com pontes sólidas mais finas para lacunas; não estimar, armazenar ou exibir valores fictícios nem extrapolar além dos registros.

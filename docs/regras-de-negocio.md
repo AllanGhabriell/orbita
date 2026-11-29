@@ -59,3 +59,6 @@
 
 
 5.63: não modificar durações armazenadas para corrigir unidade de exibição. Não unir lacunas de tempo desconhecido nem preencher com zero. Período sem sessões pode ter rotinas ou outras atividades; manter indicadores desses registros. Sem mudança na avaliação.
+
+
+5.64: ligação visual de pontos conhecidos através de lacunas é autorizada no gráfico de tempo; a ausência continua nula e sem valor no detalhe, sem ponto fictício, extrapolação ou efeito nas estatísticas e avaliações. Esta exceção é somente visual e não muda a regra de registros históricos.

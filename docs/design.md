@@ -73,3 +73,6 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 
 5.63: manter gráfico de linhas de evolução do tempo, duas séries contínuas de cores contrastantes, pontos discretos, grade leve e detalhe por data ao passar o mouse ou focar. Lacunas não são zeros. Períodos vazios têm estado compacto; restaurar classe kicker da descrição do objetivo principal. Sem alteração no Início.
+
+
+5.64 (substitui a apresentação de lacunas da 5.63): gráfico temporal de linhas suaves, com curvas cúbicas que passam pelos pontos reais, ligações sólidas mais finas entre dias sem dados, verde para realizado e violeta para planejado. Pontos discretos somente em datas com dados; explicar a ligação e manter detalhe por data como sem registro quando ausente. Sem alterar Início.

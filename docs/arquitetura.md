@@ -68,3 +68,6 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.63: estudo armazena minutos; stage11.studyDuration converte para horas somente ao passar ao formatador C.hoursLabel. stage4 separa ausência de estudo planejado de zero registrado; gráfico usa dados originais sem interpolação. Alterações somente de consulta e apresentação.
+
+
+5.64: studyCurvePaths em stage4 gera curvas cúbicas com controles limitados ao intervalo dos extremos, separa segmentos adjacentes de pontes sobre lacunas e não extrapola. timeSeries permanece intacta; interpolação é exclusivamente geométrica, sem novos dados ou alteração de cálculos.

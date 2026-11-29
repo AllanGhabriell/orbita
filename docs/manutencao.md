@@ -113,3 +113,6 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 5.63: testar minutos/horas com valores sintéticos, zero, duração fracionada, total acima de 24 horas, gráfico com lacunas e estado vazio, contraste/linhas sólidas e detalhe ao focar. Validar CSS no Chromium. Renovar release e acompanhar regressões.
 
 5.63: teste Chromium usa foco nativo do SVG em vez do helper Puppeteer restrito a HTMLElement. O teste de lógica do gráfico passou na primeira CI; o teste de interface precisa de nova execução.
+
+
+5.64: testar curvas de um ponto, lacunas, zero real, ausência total, extremos, limites dos controles cúbicos, ausência de extrapolação, contagem de pontos e legibilidade no Chromium. Renovar release e conferir publicação separadamente dos testes.
