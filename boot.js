@@ -87,7 +87,7 @@ function load(src){
  });
 }
 for(const file of ["config.js","smart-date.js","app.js","stage2.js","stage3.js","stage4.js","stage5.js","stage6.js","stage7.js","stage8.js","stage9.js","stage10.js"]){
- try{await load("./"+file+(file==="smart-date.js"?"?v=20261128-v5-57-diario":file==="stage2.js"?"?v=20261128-v5-57-diario":file==="stage3.js"?"?v=20261128-v5-57-diario":file==="stage4.js"?"?v=20261128-v5-57-diario":file==="stage7.js"?"?v=20261128-v5-57-diario":file==="stage8.js"?"?v=20261128-v5-57-diario":file==="app.js"?"?v=20261128-v5-57-diario":file==="stage5.js"?"?v=20261128-v5-57-diario":file==="stage10.js"?"?v=20261128-v5-57-diario":file==="stage9.js"?"?v=20261121-daily-review-v5-14b":""));}catch(err){
+ try{await load("./"+file+(file==="smart-date.js"?"?v=20261128-v5-57-diario-r2":file==="stage2.js"?"?v=20261128-v5-57-diario-r2":file==="stage3.js"?"?v=20261128-v5-57-diario-r2":file==="stage4.js"?"?v=20261128-v5-57-diario-r2":file==="stage7.js"?"?v=20261128-v5-57-diario-r2":file==="stage8.js"?"?v=20261128-v5-57-diario-r2":file==="app.js"?"?v=20261128-v5-57-diario-r2":file==="stage5.js"?"?v=20261128-v5-57-diario-r2":file==="stage10.js"?"?v=20261128-v5-57-diario-r2":file==="stage9.js"?"?v=20261121-daily-review-v5-14b":""));}catch(err){
   console.error(err);
   const view=document.getElementById("view");if(view)view.textContent="Não foi possível carregar o aplicativo. Verifique a conexão e atualize a página.";
   return;

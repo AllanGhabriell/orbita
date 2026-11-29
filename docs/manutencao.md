@@ -79,3 +79,5 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 
 
 5.57: diário estruturado, controles contextuais e refinamento visual. Testar preservação de notas anteriores, múltiplas notas, rollback de gravação, anexos, modo de mensagem e menu de cópia. Limitações: sem editor WYSIWYG integral, imagens ainda no documento sincronizado; pendências de backend/retenção anteriores permanecem. Não declarar testes de navegação aprovados até verificar CI.
+
+5.57 refinamento: sem duplicação das sessões na Agenda, filtro de rotinas por ícone, edição de nota preserva posição, teste Chromium verifica menu de cópia do dia por botão direito. Identificador de cache renovado após ajuste.
