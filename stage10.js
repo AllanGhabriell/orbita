@@ -447,7 +447,7 @@ function diaryTitleModal(d){
  C.openModal("Título do diário",'<form id="agenda-diary-title-form" data-date="'+a(d)+'" class="section-stack"><div class="field"><label>Título</label><input name="title" maxlength="120" value="'+a(record(d).title||"")+'" placeholder="Diário do dia"></div><button type="submit" class="btn primary">Salvar</button></form>');
 }
 function diaryNoteMenu(d,id){
- C.openModal("Nota",'<div class="section-stack">'+button("Editar","diaryEdit",'data-date="'+a(d)+'" data-id="'+a(id)+'"',"btn ghost")+button("Excluir","diaryDelete",'data-date="'+a(d)+'" data-id="'+a(id)+'"',"btn danger")+'</div>');
+ C.openModal("Nota",'<div class="orb-menu-modal" data-orb-compact>'+button("Editar","diaryEdit",'data-date="'+a(d)+'" data-id="'+a(id)+'"',"orb-menu-action")+button("Excluir","diaryDelete",'data-date="'+a(d)+'" data-id="'+a(id)+'"',"orb-menu-action orb-menu-danger")+'</div>');
 }
 function draftImages(){
  return (diaryDraft?.images||[]).map((x,i)=>'<div><img src="'+a(x.src)+'" alt="'+a(x.name||"Imagem")+'">'+button("×","diaryRemoveImage",'data-index="'+i+'" aria-label="Remover imagem"')+'</div>').join("");
@@ -641,9 +641,13 @@ function searchModal(filter="all",date="",keep=false){
 }
 function recordMenu(id){
  const r=registry().find(x=>x.id===id);if(!r)return;
- const attrs='data-id="'+a(id)+'"';
- C.openModal(r.title,'<div class="section-stack">'+button("Histórico","fullHistory",attrs,"btn ghost")+(entryFor(id)&&!C.state.evolution?.closed?.[C.state.date]?'<button class="btn ghost" data-s2="moreEntry" data-id="'+a(id)+'" data-date="'+a(C.state.date)+'">Gerenciar atividade</button>':"")+button("Copiar","copyRecord",attrs,"btn ghost")+(entryFor(id)?.type==="habit"?button("Configurar rotina","routine",attrs,"btn ghost"):"")+button(r.pinned?"Retirar destaque":"Destacar","pinRecord",attrs,"btn ghost")+button(r.archived?"Desarquivar":"Arquivar","archiveRecord",attrs,"btn ghost")+(entryFor(id)?button("Excluir","eraseRecord",attrs,"btn danger"):"")+button("Voltar","backSearch")+'</div>');
+ const attrs='data-id="'+a(id)+'"',item=(label,act,tone="")=>button(label,act,attrs,"orb-menu-action "+tone),group=C.compactGroup||((l,h)=>h);
+ C.openModal(r.title,'<div class="orb-menu-modal" data-orb-compact>'+
+ (entryFor(id)&&!C.state.evolution?.closed?.[C.state.date]?'<button type="button" class="orb-menu-action" data-s2="moreEntry" data-id="'+a(id)+'" data-date="'+a(C.state.date)+'">Gerenciar atividade</button>':"")+
+ item("Histórico","fullHistory")+item("Copiar","copyRecord")+item(r.archived?"Desarquivar":"Arquivar","archiveRecord")+(entryFor(id)?item("Excluir","eraseRecord","orb-menu-danger"):"")+
+ group("Organizar",item(r.pinned?"Retirar destaque":"Destacar","pinRecord")+(entryFor(id)?.type==="habit"?item("Configurar rotina","routine"):""))+item("Voltar","backSearch")+'</div>');
 }
+
 function updateSearch(){const r=document.getElementById("agenda-results");if(r)r.innerHTML=resultHtml(searchCache,searchState);}
 function settingsModal(){
  C.openModal("Exibição",'<div class="agenda-settings">'+[["load","Carga no calendário"],["done","Concluídas"],["focus","Focos"],["task","Secundárias"],["habit","Rotinas"],["habitsInAll","Expandir rotinas em Tudo"]].map(([k,l])=>'<label class="checkline"><span>'+l+'</span><input type="checkbox" data-agenda-pref="'+k+'" '+(prefs[k]?"checked":"")+'></label>').join("")+'</div><div class="modal-footer">'+button("Retenção","retention","","btn ghost")+'</div>');

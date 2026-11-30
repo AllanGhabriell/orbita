@@ -519,26 +519,27 @@ function bulkEditMenu(){
 
 
 function closeContext(){const node=document.querySelector?.("#s8-context");node?.remove();contextAnchor=null;}
-function showContext(anchor,html){
+function showContext(anchor,html,compact=false){
  closeContext();if(!anchor?.getBoundingClientRect||!document.createElement)return;
- const menu=document.createElement("div");menu.id="s8-context";menu.className="s8-context orb-manage";menu.setAttribute("role","group");menu.setAttribute("aria-label","Opções do mural");menu.innerHTML=html;document.body.appendChild(menu);
+ const menu=document.createElement("div");menu.id="s8-context";menu.className="s8-context"+(compact?" orb-menu-popup":" orb-manage");if(compact)menu.setAttribute("data-orb-compact","");menu.setAttribute("role","group");menu.setAttribute("aria-label","Opções do mural");menu.innerHTML=html;document.body.appendChild(menu);
  const r=anchor.getBoundingClientRect(),b=bounds(),w=menu.offsetWidth,h=menu.offsetHeight;
  menu.style.left=clamp(r.right-w,8,Math.max(8,b.width-w-8))+"px";
  menu.style.top=clamp(r.bottom+h+5<=b.height-8?r.bottom+5:r.top-h-5,8,Math.max(8,b.height-h-8))+"px";
  contextAnchor=anchor;menu.querySelector("button")?.focus({preventScroll:true});
 }
-function contextItem(act,ic,label,idValue="",tone=""){return '<button type="button" class="orb-manage-item '+tone+'" data-s8="'+act+'" data-id="'+A(idValue)+'"><span class="orb-manage-icon">'+glyph(ic)+'</span><span><strong>'+E(label)+'</strong></span><span aria-hidden="true">›</span></button>';}
+function contextItem(act,ic,label,idValue="",tone=""){return '<button type="button" class="orb-menu-action '+tone+'" data-s8="'+act+'" data-id="'+A(idValue)+'">'+E(label)+'</button>';}
 function noteMenu(idValue,anchor){
- const n=note(idValue);if(!n)return;
- showContext(anchor||$("s8-note-"+idValue),'<div class="orb-manage-group">'+
- (n.description?contextItem("observation","note",expandedNotes.has(n.id)?"Recolher observação":"Abrir observação",n.id):"")+
- contextItem("edit","edit","Editar lembrete",n.id)+contextItem("quickColor","edit","Alterar cor",n.id)+contextItem("toggleImportant","sort",important(n)?"Retirar importância":"Marcar como importante",n.id)+contextItem("pinNote","pin",n.pinned?"Desafixar":"Fixar no topo",n.id)+contextItem("convert","arrow","Transformar em atividade",n.id)+contextItem("remove","trash","Excluir",n.id,"orb-risk")+'</div>');
+ const n=note(idValue);if(!n)return;const group=C.compactGroup||((label,items)=>items);
+ showContext(anchor||$("s8-note-"+idValue),
+ contextItem("edit","edit","Editar",n.id)+(n.description?contextItem("observation","note",expandedNotes.has(n.id)?"Recolher observação":"Abrir observação",n.id):"")+
+ contextItem("convert","arrow","Transformar em atividade",n.id)+contextItem("remove","trash","Excluir",n.id,"orb-menu-danger")+
+ group("Organizar",contextItem("toggleImportant","sort",important(n)?"Retirar importância":"Marcar como importante",n.id)+contextItem("pinNote","pin",n.pinned?"Desafixar":"Fixar no topo",n.id))+contextItem("quickColor","edit","Alterar cor",n.id),true);
 }
 function quickNoteOptions(idValue,kind){
  const n=note(idValue),anchor=$("s8-note-"+idValue);if(!n)return;
  showContext(anchor,'<div class="s8-quick-colors"><div class="s8-swatches">'+swatches.map(color=>'<button type="button" class="s8-swatch" data-s8="quickPreset" data-id="'+A(idValue)+'" data-color="'+color+'" style="--swatch:'+color+'" aria-label="Cor '+color+'"></button>').join("")+'<input type="color" data-s8-color="'+A(idValue)+'" value="'+noteColor(n)+'" aria-label="Outra cor"></div><button type="button" class="btn small ghost" data-s8="autoNoteColor" data-id="'+A(idValue)+'">Cor automática</button></div>');
 }
-function selectionMenu(anchor){showContext(anchor,'<div class="orb-manage-group">'+contextItem("selectAllContext","all","Selecionar visíveis · Ctrl+A")+contextItem("clearSelection","select","Desmarcar todos · Esc")+contextItem("invertSelection","sort","Inverter seleção · Ctrl+Shift+A")+contextItem("exitSelection","close","Sair da seleção")+'</div>');}
+function selectionMenu(anchor){showContext(anchor,'<div class="orb-manage-group">'+contextItem("selectAllContext","all","Selecionar visíveis · Ctrl+A")+contextItem("clearSelection","select","Desmarcar todos · Esc")+contextItem("invertSelection","sort","Inverter seleção · Ctrl+Shift+A")+contextItem("exitSelection","close","Sair da seleção")+'</div>',true);}
 const appearanceKeys=["opacity","blur","background","backgroundColor","paperOpacity","spacing","radius","cardWidth","columns","layoutMode","fontSize","fontWeight","textAlign","shadow","showPriority","showAge","showDate","showLinks","showObservations"];
 const ranges={opacity:[0,100],blur:[0,25],paperOpacity:[55,100],spacing:[2,24],radius:[0,20],cardWidth:[120,360],fontSize:[10,22],fontWeight:[400,800],columns:[0,6]};
 const choices={background:["glass","transparent","solid","original"],layoutMode:["masonry","uniform","list"],textAlign:["left","center","right"]};

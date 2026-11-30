@@ -619,3 +619,5 @@ body.motion-off .home-visibility-eye,body.motion-off .home-visibility-eye svg,bo
 .orb-menu-modal{display:grid;gap:2px}.orb-menu-modal .orb-manage-context,.orb-menu-modal .s7-manage-totals{margin-bottom:6px}.orb-menu-modal .note{margin:5px 0;font-size:12px}
 @media(max-width:759px),(hover:none),(pointer:coarse){[data-orb-compact]{--orb-menu-row:42px;--orb-menu-font:14px}.orb-menu-popup[data-orb-compact]{overflow:auto;max-width:calc(100vw - 16px)}.orb-menu-sub.orb-menu-side{position:static;width:auto;margin-left:10px;box-shadow:none}}
 @media(max-height:420px){.orb-menu-popup[data-orb-compact]{overflow:auto}}
+
+.orb-menu-timer[data-orb-compact]{width:min(240px,calc(100vw - 16px));gap:1px;padding:5px}.orb-menu-timer[data-orb-compact]>.orb-menu-action{min-height:var(--orb-menu-row)}
