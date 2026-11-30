@@ -32,14 +32,15 @@ assert.equal(V.mentorWeek(today,null,true).score,null,"planejamento sozinho não
 V.model.closed[previous]={date:previous,availability:{mode:"hours",hours:8},availableMin:480,pause:null,activities:[],studies:[{id:"old",status:"done",actualMin:120,plannedMin:90}],plan:{studyMin:90,otherMin:0,totalMin:90},result:{actualStudyMin:120,actualOtherMin:0}};
 const before=JSON.stringify(V.model.closed),previousScore=V.mentorWeek(previous).score;
 assert.notEqual(previousScore,null);
-assert.equal(V.mentorVisualData().lastRated.score,previousScore);
-assert.match(V.mentorPanel(),/ÚLTIMA NOTA DE EXECUÇÃO/);
+assert.notEqual(V.mentorVisualData().current.score,null);
+assert.equal(V.mentorVisualData().current.from,previous);
+assert.match(V.mentorPanel(),/NOTA GERAL/);
 T.setSessionStatus(plan.id,"done",45,"");
 const live=V.mentorWeek(today,null,true);
 assert.equal(live.days,0);assert.equal(live.live,true);assert.equal(live.provisional,true);
 assert.notEqual(live.score,null);assert.equal(live.studyMin,45);
 assert.equal(V.mentorWeek(today).score,null);
-assert.match(V.mentorPanel(),/inclui registros de hoje/);
+assert.match(V.mentorPanel(),/inclui registros em aberto/);
 assert.equal(JSON.stringify(V.model.closed),before,"consultar não altera os snapshots");
 C.state.date=C.addDays(today,7);
 T.actions.configureTodayStudies();assert.equal(el("view").dataset.area,"planejamento");assert.match(el("view").innerHTML,new RegExp('data-plan-date="'+C.state.date+'"'));

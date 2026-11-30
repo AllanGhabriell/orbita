@@ -9,3 +9,5 @@ O Orientador apresenta fatos e propostas de ação, sem explicar a lógica de po
 O proprietário autoriza alterações; discussões e simulações não são publicação. Preferir melhorias incrementais, preservando dados e decisões anteriores.
 
 Planejamento de sessões de estudo organiza intenções; estatísticas e Orientador priorizam execução efetiva e progresso sustentável. Cadastrar mais ou menos sessões previstas não deve beneficiar nem prejudicar a avaliação acadêmica por si só.
+
+O Orientador interpreta a trajetória inteira; os períodos são consultas e instrumentos de comparação. A frequência de descansos e pausas deve ser contextualizada por resultados e circunstâncias, sem negar descanso necessário ou presumir intenção. A nota geral é fruto dos fatos e da análise, não uma média de notas periódicas.

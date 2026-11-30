@@ -709,7 +709,7 @@ function executionAssessment(rows,previewDate=null){
  const contextualHabits=habitContext(rows);
  let weighted=0,studyWeight=0,goalLinked=false;
  for(const snap of rows){
-  const final=snap.date!==previewDate,linked=actualGoalLinked(snap),trend=studyTrend(snap,undefined,final),credit=studyCredit(snap,trend,final);
+  const final=previewDate instanceof Set?!previewDate.has(snap.date):snap.date!==previewDate,linked=actualGoalLinked(snap),trend=studyTrend(snap,undefined,final),credit=studyCredit(snap,trend,final);
   if(linked)goalLinked=true;
   const w=linked?1.35:1;
   if(credit!==null){weighted+=w*credit;studyWeight+=w;}
@@ -1037,7 +1037,7 @@ function weeklyStudyInsights(from,end=today(),preview=true){
  return {rows,items:items.sort((a,b)=>b.date.localeCompare(a.date)||b.score-a.score)};
 }
 function mentorIssues(current){
- const issues=[],x=current.execution,load=current.load,live=taskAssessment(current.from,today(),true),rolling=habitAssessment(closedRows(add(today(),-29),today()));
+ const issues=[],x=current.execution,load=current.load,live=current.tasksAssessment||taskAssessment(current.from,today(),true);
  const addIssue=(key,score,tone,title,body,evidence,action)=>issues.push({key,score,tone,title,body,evidence,action:action||voice(key)});
  if(x.h.miss){
   const bad=x.contextualHabits.latest.filter(p=>p.month.miss>0&&p.recovery<2).sort((a,b)=>b.severity-a.severity||b.streak-a.streak||b.month.miss-a.month.miss);
@@ -1065,9 +1065,9 @@ function mentorIssues(current){
  if(x.h.done&&x.h.miss===0&&x.h.unknown===0)addIssue("habitGood",72,"good","Rotinas consistentes",x.h.done+" ocorrências cumpridas.",""+x.h.done+" realizadas","Continue sustentando seus hábitos.");
  if(x.f.done)addIssue("focusGood",60,"good","Focos entregues",x.f.done+" compromissos concluídos.",String(x.f.done),"Mantenha a qualidade.");
  if(x.st.done)addIssue("studyGood",60,"good","Sessões concluídas",x.st.done+" sessões concluídas nos dias analisados.",String(x.st.done),"Continue registrando os resultados reais.");
- for(const a of legacyMentorAnalysis().items.filter(i=>["deleted","late","pauses"].includes(i.key)))issues.push(a);
+ for(const a of legacyMentorAnalysis().items.filter(i=>["deleted","late"].includes(i.key)))issues.push(a);
  if(!issues.length)addIssue("forming",10,"neutral","Acompanhamento em formação","Ainda preciso de mais registros para avaliar sua trajetória.","Histórico em formação","Continue registrando seus compromissos.");
- issues.push(...weeklyStudyInsights(current.from,today(),true).items);
+ issues.push(...weeklyStudyInsights(current.from>add(today(),-29)?current.from:add(today(),-29),today(),true).items.slice(0,12));
  const memory=ev.mentor.issueHistory||{};
  for(const i of issues){
   const old=memory[i.key];
@@ -1080,8 +1080,72 @@ function mentorIssues(current){
  }
  return issues.sort((a,b)=>b.score-a.score);
 }
+// 5.67: longitudinal evaluation, separate from periodic grades.
+function mentorRows(from=first(),end=today()){
+ const dates=new Set(Object.keys(ev.closed).filter(d=>d>=from&&d<=end));
+ for(const x of studies.sessions||[])if(!x.archived&&x.date>=from&&x.date<=end&&(x.status!=="pending"||x.actualMin!=null))dates.add(x.date);
+ for(const key of Object.keys(p.records||{})){const d=key.slice(-10);if(validDate(d)&&d>=from&&d<=end)dates.add(d);}
+ for(const d of Object.keys(p.dayPauses||{}))if(validDate(d)&&d>=from&&d<=end)dates.add(d);
+ const rows=[],open=new Set();
+ for(const d of [...dates].sort()){
+  if(ev.closed[d]){rows.push(ev.closed[d]);continue;}
+  if(isClosed(d))continue;
+  const snap=capture(d);
+  snap.activities=snap.activities.filter(a=>["done","notdone","moved"].includes(a.status)||(a.actualMin!=null&&a.recordedAt));
+  snap.studies=snap.studies.filter(a=>a.actualMin!=null||["done","notdone","progress"].includes(a.status));
+  // Do not infer historical availability or goal from current settings.
+  if(d<today()){snap.availability=null;snap.availableMin=null;snap.goal=null;snap.pause=p.dayPauses[d]?clone(p.dayPauses[d]):null;}
+  snap.result.actualStudyMin=studyEvidence(snap.studies).actual;
+  if(snap.activities.length||snap.studies.length||snap.pause){rows.push(snap);open.add(d);}
+ }
+ return {rows,open};
+}
+function mentorExecution(rows,open){
+ const known=rows.map(s=>({...s,activities:(s.activities||[]).filter(a=>["done","notdone","moved"].includes(a.status))}));
+ return executionAssessment(known,open);
+}
+function restContext(rows,open,end){
+ const observed=rows.filter(s=>!open.has(s.date)||s.date<today());
+ const recent=observed.filter(s=>s.date>=add(end,-13)),prior=observed.filter(s=>s.date>=add(end,-41)&&s.date<add(end,-13));
+ const summarise=list=>{
+  const rest=list.filter(s=>s.pause||s.availability?.mode==="rest"),extra=rest.filter(s=>s.pause&&s.pause.kind!=="planejado"),noReason=extra.filter(s=>!String(s.pause.reason||"").trim());
+  const known=list.filter(s=>studyEvidence(s.studies).known||s.pause||s.availability?.mode==="rest");
+  const active=list.filter(s=>!s.pause&&s.availability?.mode!=="rest"&&s.availableMin!=null&&Number.isFinite(Number(s.availableMin)));
+  const misses=rest.reduce((n,s)=>n+(s.activities||[]).filter(a=>a.type==="focus"&&confirmedMiss(a)).length,0);
+  return {days:list.length,rest:rest.length,extra:extra.length,noReason:noReason.length,misses,ratio:list.length?rest.length/list.length:0,mean:known.length?known.reduce((n,s)=>n+actualStudy(s),0)/known.length:null,known:known.length,capacity:active.length?active.reduce((n,s)=>n+Number(s.availableMin),0)/active.length:null,records:rest};
+ };
+ const all=summarise(rows),r=summarise(recent),q=summarise(prior);
+ const frequent=r.days>=5&&(r.extra>=3||r.rest>=4&&r.ratio>=.5);
+ const changed=q.days>=5&&r.ratio>=q.ratio+.2;
+ const comparable=r.capacity!=null&&q.capacity>0&&r.capacity>=q.capacity*.8;
+ const falling=comparable&&r.known>=4&&q.known>=4&&q.mean>0&&r.mean<q.mean*.75;
+ const impact=frequent&&(r.misses>=2||changed&&falling);
+ const longPattern=all.days>=14&&(all.extra>=5||all.ratio>=.5&&all.rest>=7),longImpact=longPattern&&all.misses>=3;
+ const recentRate=impact?clamp01(1-Math.min(.6,.12+r.misses*.07+(falling?.18:0))):null,historyRate=longImpact?clamp01(1-Math.min(.4,.1+all.misses/all.days)):null;
+ return {all,recent:r,prior:q,frequent,changed,falling,impact,longPattern,longImpact,rate:recentRate==null?historyRate==null?null:historyRate*.4+.6:historyRate==null?recentRate:historyRate*.4+recentRate*.6};
+}
+function mentorOverall(end=today(),from=first()){
+ end=end>today()?today():end;from=from<first()?first():from;
+ const {rows,open}=mentorRows(from,end),last=rows.at(-1)?.date||end;
+ const x=mentorExecution(rows,open),recentRows=rows.filter(s=>s.date>=add(last,-29)),recent=mentorExecution(recentRows,open),load=loadAssessment(last),tasks=taskAssessment(from,end,end===today()),recentTasks=taskAssessment(from>add(last,-29)?from:add(last,-29),end,end===today()),rest=restContext(rows,open,last);
+ const mix=(a,b)=>a==null?b:b==null?a:a*.4+b*.6;
+ const studyRate=mix(x.studyRate,recent.studyRate),focusRate=mix(x.focusRate,recent.focusRate),habitRate=mix(x.contextualHabits.rate,recent.contextualHabits.rate);
+ const {rate,weight}=weightedScore([[x.goalLinked?50:43,studyRate],[28,focusRate],[recent.contextualHabits.weight,habitRate],[8,load.rate],[recentTasks.weight,mix(tasks.rate,recentTasks.rate)],[12,rest.rate]]);
+ const evidence=rows.some(s=>(s.activities||[]).some(a=>["done","notdone","moved"].includes(a.status))||studyEvidence(s.studies).rows.length)||tasks.rate!==null;
+ return {from,to:end,through:last,rows,open,days:rows.length-open.size,live:open.size>0,score:evidence&&weight?rate:null,provisional:open.size>0||rows.length<5||x.st.missing>0,execution:x,recent,load,rest,tasksAssessment:recentTasks,allTasksAssessment:tasks,focus:x.f.total,doneFocus:x.f.done,study:x.st.total,studiesDone:x.st.done,studyMin:rows.reduce((n,s)=>n+actualStudy(s),0),habits:x.h.total,habitsDone:x.h.done};
+}
+function longitudinalIssues(current){
+ const issues=mentorIssues(current),rest=current.rest,r=rest.recent,x=current.execution,rx=current.recent;
+ const addIssue=(key,score,tone,title,body,evidence,action)=>issues.push({key,score,tone,title,body,evidence,action});
+ if(rest.frequent)addIssue("rest-pattern",rest.impact?89:72,rest.impact?"warning":"attention","Frequência de descansos e pausas",r.rest+" descansos em "+r.days+" dias observados recentemente, incluindo "+r.extra+" pausas excepcionais"+(r.noReason?", "+r.noReason+" sem motivo informado":"")+". "+(rest.impact?"Há também "+(r.misses>=2?r.misses+" focos não realizados nesses dias":"redução de estudo em condições comparáveis")+".":"Ainda não há evidência suficiente para tratar a frequência como falha."),r.rest+" descansos","Confira a distribuição dos compromissos e a necessidade das pausas; preserve a recuperação necessária.");
+ else if(rest.longPattern||rest.all.extra)addIssue("rest-history",rest.longImpact?74:45,rest.longImpact?"attention":"neutral","Pausas no histórico",rest.all.rest+" descansos em "+rest.all.days+" dias observados, incluindo "+rest.all.extra+" pausas excepcionais e "+rest.all.noReason+" sem motivo informado. "+(rest.longImpact?"Há focos não realizados em dias de pausa; confira o contexto e a recuperação.":"A frequência, por si só, não demonstra falta de disciplina."),rest.all.rest+" descansos","Observe a recorrência e o impacto na rotina.");
+ if(rx.h.total>=3&&rx.h.miss===0&&x.h.miss>0&&rx.h.done>=3)addIssue("habit-trajectory",85,"good","Recuperação nas rotinas","Houve falhas no histórico, mas as ocorrências recentes confirmadas foram cumpridas.",rx.h.done+" recentes","Sustente a regularidade.");
+ if(current.allTasksAssessment.issues.length&&!current.tasksAssessment.issues.length)addIssue("task-trajectory",75,"good","Gestão de pendências em recuperação","O histórico contém atrasos, mas não há atrasos identificados no recorte recente avaliado.","Histórico de tarefas","Mantenha os prazos sob controle.");
+ if(x.studyRate!==null&&rx.studyRate!==null&&rx.studyRate>x.studyRate+.12)addIssue("study-trajectory",82,"good","Recuperação nos estudos","O ritmo recente, considerado junto à disponibilidade, melhorou em relação à trajetória.",labelMinutes(current.studyMin)+" no histórico","Mantenha um ritmo sustentável.");
+ return issues.sort((a,b)=>b.score-a.score);
+}
 function mentorAnalysis(){
- const current=mentorWeek(today(),null,true),items=mentorIssues(current);
+ const current=mentorOverall(),items=longitudinalIssues(current);
  return {items,digest:items.map(x=>x.key+":"+x.evidence).join("|"),important:items.some(x=>x.tone==="warning"),closed:current.days,days:current.days};
 }
 function mentorNoticeEligible(){
@@ -1098,20 +1162,21 @@ function mentorNotice(){
  return '<aside class="card evo-mentor-message evo-mentor-note" aria-label="Lembrete do Orientador"><div class="evo-mentor-copy"><strong>Há algum tempo não conversamos.</strong><p>Quando puder, vamos rever seu desempenho.</p><div class="row"><button class="btn small ghost" data-s4="mentorOpen">Consultar</button><button class="btn small ghost" data-s4="mentorDismiss">Agora não</button></div></div></aside>';
 }
 function mentorVisualData(){
- const current=mentorWeek(today(),null,true),previous=mentorWeek(add(today(),-7)),history=[];
- for(let k=5;k>0;k--)history.push(mentorWeek(add(today(),-k*7)));
- history.push(current);
- const lastRated=history.slice(0,-1).reverse().find(w=>w.score!==null)||null;
- const comparableEnd=add(current.through||today(),-7),matchedPrevious=mentorWeek(comparableEnd,comparableEnd);
- const known=history.filter(x=>x.score!==null),delta=current.score!==null&&matchedPrevious.score!==null?current.score-matchedPrevious.score:null;
- const all=mentorAnalysis(),problems=all.items.filter(i=>i.tone==="warning").map(i=>({...i,value:i.evidence,description:i.body})),positives=all.items.filter(i=>i.tone==="good").map(i=>({...i,value:i.evidence,description:i.body})),more=all.items.filter(i=>i.tone==="neutral"),attention=all.items.filter(i=>i.tone==="attention").map(i=>({...i,value:i.evidence,description:i.body}));
- const ranked=problems[0],score=current.score,weekly=weeklyStudyInsights(current.from,today(),true);
+ const current=mentorOverall(),previous=mentorWeek(add(today(),-7)),history=[];
+ for(let k=5;k>=0;k--)history.push(mentorWeek(add(today(),-k*7),null,k===0));
+ const comparableEnd=add(today(),-7),matchedPrevious=mentorWeek(comparableEnd,comparableEnd),currentWeek=history.at(-1);
+ const known=history.filter(w=>w.score!==null),delta=currentWeek.score!==null&&matchedPrevious.score!==null?currentWeek.score-matchedPrevious.score:null;
+ const items=longitudinalIssues(current),problems=items.filter(i=>i.tone==="warning").map(i=>({...i,value:i.evidence,description:i.body})),positives=items.filter(i=>i.tone==="good").map(i=>({...i,value:i.evidence,description:i.body})),more=items.filter(i=>i.tone==="neutral"),attention=items.filter(i=>i.tone==="attention").map(i=>({...i,value:i.evidence,description:i.body}));
+ if(delta!==null&&Math.abs(delta)>=5)attention.push({title:"Comparação semanal",value:(delta>0?"+":"")+delta+" p.p.",description:"A avaliação da semana está "+(delta>0?"acima":"abaixo")+" da semana anterior até a mesma data. É um sinal para investigar, não a nota geral.",action:"Compare os acontecimentos e as condições dos períodos."});
+ const completedWeeks=history.slice(0,-1).filter(w=>w.score!==null&&!w.provisional);
+ if(completedWeeks.length>=3){const a=completedWeeks.at(-3),b=completedWeeks.at(-2),c=completedWeeks.at(-1);if((a.score<b.score&&b.score<c.score)||(a.score>b.score&&b.score>c.score)){const up=c.score>a.score,entry={title:up?"Evolução nas últimas semanas":"Redução nas últimas semanas",value:a.score+" → "+b.score+" → "+c.score,description:"As três últimas avaliações semanais consolidadas disponíveis mostram "+(up?"uma evolução":"uma redução")+". Esse histórico complementa os registros de execução.",action:"Revise o contexto dos períodos e preserve um ritmo sustentável."};(up?positives:attention).push(entry);}}
+ const ranked=problems[0],score=current.score,weekly=weeklyStudyInsights(periodStart("week",today()),today(),true);
  const grade=score===null?"Sem nota ainda":score===100?"Excepcional":score>=90?"Excelente":score>=80?"Muito bom":score>=70?"Bom":score>=60?"Regular":score>=40?"Insatisfatório":"Crítico";
  const stateTone=score===null?"neutral":score>=80?"good":score>=60?"mid":"bad";
  const communication=mentorCommunication(score,current.load.kind,delta,mentorTone(),ranked);
- const slogan=[(current.days||current.live)?current.studiesDone+" sessões concluídas · "+labelMinutes(current.studyMin)+" de estudo nesta semana.":"",(current.days||current.live)&&current.focus?current.doneFocus+" de "+current.focus+" focos entregues.":"",ranked?ranked.description:"",weekly.items.filter(i=>i.tone==="good").at(-1)?.body||""].filter(Boolean).join(" ")||communication.summary;
+ const slogan=[communication.summary,current.rows.length?current.studiesDone+" sessões concluídas · "+labelMinutes(current.studyMin)+" de estudo no histórico.":"",ranked?ranked.description:""].filter(Boolean).join(" ");
  const proposal=previous.score===null?null:Math.min(100,previous.score+(previous.score>=85?3:5));
- return {current,previous,lastRated,history,known,delta,problems,positives,more,attention,weekly,ranked,grade,stateTone,slogan,proposal,phrase:communication.quote.quote,phraseSource:communication.quote,heading:communication.heading};
+ return {current,previous,history,known,delta,problems,positives,more,attention,weekly,ranked,grade,stateTone,slogan,proposal,phrase:communication.quote.quote,phraseSource:communication.quote,heading:communication.heading};
 }
 function mentorTrendGraph(data){
  const weeks=data.history,valid=weeks.filter(w=>w.score!==null);
@@ -1133,27 +1198,64 @@ function mentorWeeklyPanel(data){
  '<div class="evo-mentor-days">'+rows.map(d=>'<div class="evo-mentor-day"><div><strong>'+E(fmt(d.date,false))+'</strong><small>'+E(d.rest?"Descanso":d.provisional?"Em andamento":!d.known?"Registro incompleto":"Finalizado")+'</small></div><div class="evo-mentor-day-meter"><i style="width:'+Math.round(d.actual/peak*100)+'%"></i></div><div class="evo-mentor-day-result"><strong>'+E(labelMinutes(d.actual))+'</strong><small>'+d.done+' sessões concluídas</small></div></div>').join("")+'</div>'+
  '<p class="note">Tempo efetivamente registrado. Dias em aberto ainda podem mudar.</p></div></details>';
 }
+let mentorConsult=null;
+function storedDailyGrade(s){return s.reviewRating&&Object.hasOwn(s.reviewRating,"rate")?s.reviewRating.rate:reviewTone(s,true).rate;}
+function periodGrade(from,to,rows,open,kind=""){
+ if(kind==="week"||periodStart("week",from)===from&&periodEnd("week",from)===to)return mentorWeek(from,to<periodEnd("week",from)&&to!==today()?to:null,to===today()).score;
+ if(from===to&&open.has(from)){const day=rows.find(s=>s.date===from);return day?reviewTone(day,false).rate:null;}
+ const rated=rows.filter(s=>!open.has(s.date)).map(s=>storedDailyGrade(s)).filter(Number.isFinite);
+ return rated.length?Math.round(rated.reduce((a,b)=>a+b,0)/rated.length):null;
+}
+function mentorPeriod(from,to,kind=""){
+ if(!validDate(from)||!validDate(to)||from>to||to>today()||from<first())throw Error("Selecione datas válidas do histórico.");
+ const {rows,open}=mentorRows(from,to),x=mentorExecution(rows,open),rest=restContext(rows,open,to);
+ const grades=rows.filter(s=>!open.has(s.date)).map(s=>({date:s.date,score:storedDailyGrade(s),snap:s})).filter(s=>Number.isFinite(s.score)).sort((a,b)=>b.score-a.score||a.date.localeCompare(b.date));
+ const prevTo=add(from,-1),prevFrom=add(prevTo,-elapsedDays(from,to));
+ const prior=prevTo>=first()?mentorRows(prevFrom<first()?first():prevFrom,prevTo).rows:[];
+ const avg=list=>{const known=list.filter(s=>studyEvidence(s.studies).known);return known.length>=2?known.reduce((n,s)=>n+actualStudy(s),0)/known.length:null;};
+ const before=avg(prior),after=avg(rows),tasks=taskAssessment(from,to,to===today());
+ return {from,to,rows,open,execution:x,tasks,grade:periodGrade(from,to,rows,open,kind),best:grades[0]||null,worst:grades.at(-1)||null,rest,comparison:before!=null&&after!=null?{before,after}:null,studyMin:rows.reduce((n,s)=>n+actualStudy(s),0)};
+}
+function mentorConsultPanel(){
+ const c=mentorConsult,report=c?mentorPeriod(c.from,c.to,c.kind):null;
+ const line=(label,value)=>'<div class="row-between evo-row"><span>'+E(label)+'</span><strong>'+E(value)+'</strong></div>';
+ const dayLabel=d=>d?fmt(d.date,false)+" · "+d.score+"/100":"Sem nota confirmada";
+ const facts=d=>{if(!d)return "";const s=d.snap,n=dailyCounts(s);return '<p class="note">'+E(labelMinutes(actualStudy(s))+" de estudo registrado · "+n.doneFocus+"/"+n.foci+" focos · "+n.habitDone+"/"+n.habitCount+" rotinas"+(s.pause?" · pausa: "+(s.pause.reason||"sem motivo informado"):""))+'</p>';};
+ let result="";
+ if(report){
+  const x=report.execution,r=report.rest.all;
+  const narrative=report.rows.length?x.st.done+" sessões concluídas e "+labelMinutes(report.studyMin)+" de estudo registrado. "+x.f.done+" de "+x.f.total+" focos com resultado registrado foram cumpridos; "+x.h.done+" de "+x.h.total+" rotinas.":"Não há resultados registrados neste período.";
+  result='<div class="evo-mentor-consult-result"><h3>'+E(fmt(c.from,false)+" — "+fmt(c.to,false))+'</h3><p>'+E(narrative)+'</p>'+line(c.kind==="week"?"Nota semanal":c.from===c.to?(report.open.has(c.from)?"Nota diária provisória":"Nota diária"):"Média das notas diárias",report.grade==null?"—":report.grade+"/100")+line("Melhor dia avaliado",dayLabel(report.best))+facts(report.best)+line("Pior dia avaliado",dayLabel(report.worst))+facts(report.worst)+line("Descansos / pausas",r.rest+" / "+r.extra)+line("Pausas sem motivo",String(r.noReason))+
+  (report.comparison?'<p>'+E("Média de estudo por dia com tempo conhecido: "+labelMinutes(report.comparison.before)+" no intervalo anterior e "+labelMinutes(report.comparison.after)+" neste. Verifique também a disponibilidade dos períodos.")+'</p>':"")+
+  (report.rest.frequent?'<p>'+E(report.rest.impact?"As pausas frequentes coincidem com dificuldades de execução ou redução em condições comparáveis. É necessário investigar o contexto.":"A frequência merece atenção, mas por si só não confirma falta de disciplina.")+'</p>':"")+
+  (report.tasks.issues.length?'<p>'+E(report.tasks.issues.slice(0,3).map(taskIssueText).join(" "))+'</p>':"")+
+  (r.records.length?'<details><summary>Descansos e justificativas</summary>'+r.records.map(s=>'<p>'+E(fmt(s.date,false)+" · "+(s.pause?.kind==="planejado"||!s.pause?"Descanso programado":"Pausa excepcional")+" · "+(s.pause?.reason||"Sem motivo informado"))+'</p>').join("")+'</details>':"")+
+  '<p class="note">Consulta independente da nota geral. Dias sem confirmação não recebem classificação definitiva; notas antigas sem avaliação armazenada são retrospectivas.</p></div>';
+ }
+ return '<details class="evo-boss-tile evo-mentor-consult" '+(c?"open":"")+'><summary><span>▤</span><strong>Consultar período</strong><small>Dia, semana, mês ou ano</small></summary><div class="evo-boss-tile-body"><div class="row">'+[["day","Hoje"],["week","Semana"],["month","Mês"],["year","Ano"],["all","Histórico completo"]].map(([k,l])=>'<button type="button" class="btn small ghost" data-s4="mentorConsult" data-period="'+k+'">'+l+'</button>').join("")+'</div><form id="s4-consult-form" class="row"><label class="field">De<input type="date" name="from" min="'+A(first())+'" max="'+A(today())+'" value="'+A(c?.from||first())+'" required></label><label class="field">Até<input type="date" name="to" min="'+A(first())+'" max="'+A(today())+'" value="'+A(c?.to||today())+'" required></label><button type="submit" class="btn small">Consultar</button></form>'+result+'</div></details>';
+}
+function renderMentorConsult(){const quick=document.getElementById?.("s4-mentor-quick");if(quick)quick.innerHTML=mentorPanel();else C.render();}
 function mentorPanel(){
  if(ev.settings.mentorEnabled===false)return '<section class="card"><h2>Orientador desativado</h2><p class="note">Suas estatísticas continuam disponíveis. Você pode reativar a análise nas preferências abaixo.</p></section>';
  const d=mentorVisualData(),x=d.current,tone=ev.settings.strictness||"firm",score=x.score;
- const historical=score===null?d.lastRated:null,display=score===null?(historical?String(historical.score):"—"):String(score),delta=d.delta;
- const trend=historical?"Nova semana":delta===null?"Sem comparação":delta>0?"▲ +"+delta+" p.p.":delta<0?"▼ "+delta+" p.p.":"● Estável";
- const trendTone=delta===null?"neutral":delta>0?"good":delta<0?"bad":"mid";
- const critique=historical?"Ainda não há nota para esta semana. A última avaliação continua disponível.":d.slogan;
+ const display=score===null?"—":String(score),delta=d.delta;
+ const trend=x.load.kind==="growth"?"Ritmo em evolução":x.load.kind==="drop"?"Ritmo em redução":x.load.kind==="sustain"?"Ritmo estável":"Histórico completo";
+ const trendTone=x.load.kind==="growth"?"good":x.load.kind==="drop"?"bad":"neutral";
+ const critique=d.slogan;
  const top=d.ranked?d.ranked.title+" · "+d.ranked.value:(score===null?"Ainda não há desempenho confirmado para cobrar.":"Mantenha o que está funcionando e cuide dos próximos compromissos.");
  const issue=(v,i)=>'<details class="evo-boss-detail"><summary><span class="evo-boss-detail-icon">!</span><span>'+E(v.title)+'</span><strong>'+E(v.value)+'</strong></summary><div><p>'+E(v.description)+'</p><p><strong>Próximo passo:</strong> '+E(v.action)+'</p></div></details>';
  const good=(v,i)=>'<details class="evo-boss-detail"><summary><span class="evo-boss-detail-icon">✓</span><span>'+E(v.title)+'</span><strong>'+E(v.value)+'</strong></summary><div><p>'+E(v.description)+'</p>'+(v.action?'<p class="note">'+E(v.action)+'</p>':'')+'</div></details>';
  const target=mentorDraftTarget===null?d.proposal??60:mentorDraftTarget;
  const goal=ev.mentor.goal,finished=goal&&goal.weekEnd<today(),goalResult=goal&&finished?mentorWeek(goal.weekStart):null;
  const oldGoal=goal&&(goal.scoringVersion!==5||goal.profile!==mentorTone());const goalState=oldGoal?"Compromisso da avaliação anterior":goalResult&&goalResult.score!==null&&!goalResult.provisional?(goalResult.score>=goal.target?"Meta cumprida":"Meta não cumprida"):"Ainda sem resultado conclusivo";
- return '<section class="card evo-mentor-section evo-boss"><div class="evo-boss-head"><span class="overline">◉ Meu Orientador · CHEFE DE DESEMPENHO</span><span class="evo-boss-mini">'+E(x.days)+" dia(s) encerrado(s) nesta semana"+'</span></div>'+
- '<div class="evo-boss-diagnosis"><div class="evo-boss-score '+d.stateTone+'"><small>'+(historical?"ÚLTIMA NOTA DE EXECUÇÃO":"NOTA DE EXECUÇÃO")+'</small><strong>'+display+'<span>/100</span></strong><b>'+E(historical?"Semana de "+fmt(historical.from,false)+" a "+fmt(historical.to,false)+(historical.provisional?" · Provisória":""):d.grade)+'</b></div><div class="evo-boss-verdict"><span class="evo-boss-trend '+trendTone+'">'+E(trend)+'</span><h2>'+E(d.heading)+'</h2><p>'+E(critique)+'</p><small>'+E(x.live?"Avaliação provisória · inclui registros de hoje":x.provisional?"Avaliação provisória · "+x.days+" dia(s) finalizado(s)":"Avaliação dos registros disponíveis")+'.</small></div></div>'+
+ return '<section class="card evo-mentor-section evo-boss"><div class="evo-boss-head"><span class="overline">◉ Meu Orientador · CHEFE DE DESEMPENHO</span><span class="evo-boss-mini">'+E(x.rows.length)+" dia(s) com registros no histórico"+'</span></div>'+
+ '<div class="evo-boss-diagnosis"><div class="evo-boss-score '+d.stateTone+'"><small>NOTA GERAL</small><strong>'+display+'<span>/100</span></strong><b>'+E(d.grade)+'</b></div><div class="evo-boss-verdict"><span class="evo-boss-trend '+trendTone+'">'+E(trend)+'</span><h2>'+E(d.heading)+'</h2><p>'+E(critique)+'</p><small>'+E("Desde "+fmt(x.from,false)+(x.live?" · inclui registros em aberto":x.provisional?" · histórico em formação":" · avaliação contínua"))+'.</small></div></div>'+
  '<figure class="evo-mentor-phrase"><blockquote>'+E(d.phrase)+'</blockquote><figcaption>'+E(d.phraseSource.author)+(d.phraseSource.translation?' · tradução livre':'')+'</figcaption></figure><div class="evo-boss-priority '+(d.ranked?"bad":"good")+'"><span>MINHA COBRANÇA PRINCIPAL</span><strong>'+E(top)+'</strong><small>'+E(d.ranked?d.ranked.action:"Continue registrando seus resultados reais.")+'</small></div>'+
  '<div class="evo-boss-grid"><details class="evo-boss-tile evo-boss-bad"><summary><span>✕</span><strong>Pontos de melhoria</strong><small>'+d.problems.length+' ponto(s)</small></summary><div class="evo-boss-tile-body">'+(d.problems.length?d.problems.map(issue).join(""):'<p class="note">Nenhuma falha confirmada nesta amostra.</p>')+'</div></details>'+
  (d.attention.length?'<details class="evo-boss-tile evo-boss-attention"><summary><span>!</span><strong>Pontos de atenção</strong><small>'+d.attention.length+' observação(ões)</small></summary><div class="evo-boss-tile-body">'+d.attention.map(issue).join("")+'</div></details>':"")+
  '<details class="evo-boss-tile evo-boss-good"><summary><span>✓</span><strong>Pontos positivos</strong><small>'+d.positives.length+' avanço(s)</small></summary><div class="evo-boss-tile-body">'+(d.positives.length?d.positives.map(good).join(""):'<p class="note">Os pontos positivos aparecem conforme forem confirmados.</p>')+'</div></details>'+
- mentorWeeklyPanel(d.weekly)+
- '<details class="evo-boss-tile"><summary><span>▥</span><strong>Minha evolução</strong><small>Últimas 6 semanas</small></summary><div class="evo-boss-tile-body">'+mentorTrendGraph(d)+'</div></details>'+
+ mentorConsultPanel()+mentorWeeklyPanel(d.weekly)+
+ '<details class="evo-boss-tile"><summary><span>▥</span><strong>Notas semanais</strong><small>Últimas 6 semanas</small></summary><div class="evo-boss-tile-body">'+mentorTrendGraph(d)+'</div></details>'+
  '<details class="evo-boss-tile"><summary><span>◎</span><strong>Meta da semana</strong><small>Negociar com o chefe</small></summary><div class="evo-boss-tile-body"><p class="note">Proposta para a próxima semana: '+(d.proposal===null?"sem histórico comparável ainda":d.proposal+"% de execução")+'. Você pode escolher uma meta menor ou maior.</p><label class="evo-boss-target-label" for="s4-mentor-target">Sua meta <strong id="s4-mentor-target-value">'+target+'%</strong></label><div class="evo-boss-target-control"><input type="range" id="s4-mentor-target" min="0" max="100" step="1" value="'+target+'" style="--mentor-progress:'+target+'%" aria-valuetext="'+target+'%"><div class="evo-boss-target-scale" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div></div><p class="note">Escolha um compromisso realista para a próxima semana.</p><button class="btn primary small" data-s4="mentorAcceptGoal">Assumir compromisso</button>'+
  (goal?'<div class="evo-boss-commitment"><strong>Compromisso registrado: '+goal.target+'%</strong><small>Semana de '+E(fmt(goal.weekStart,false))+' a '+E(fmt(goal.weekEnd,false))+'</small><p>'+E(finished?"Prestação de contas: "+goalState+(!oldGoal&&goalResult?.score!=null?" · avaliação "+goalResult.score+"%.":"."):"O chefe vai conferir este compromisso depois do prazo.")+'</p></div>':"")+
  '</div></details>'+
@@ -1301,6 +1403,8 @@ function overviewPeriod(x){
  if(noData)return html+'<section class="card orb-chart-empty" role="status"><strong>Sem registros neste período</strong><small>Selecione outro período para consultar seu histórico.</small></section>';
  if(!x.final)html+='<p class="note">Período em andamento ou com registros ainda não finalizados.</p>';
  html+='<div class="metrics-grid">'+metric("Compromissos",rate==null?"—":rate+"",n.doneFocus+" de "+n.focus+" focos concluídos")+metric("Horas reais de estudo",n.knownStudyMinutes?minutes(n.studyActualMin):"—",n.daysWithStudy+" dias com registro")+metric("Sessões concluídas",String(n.studiesDone),n.daysWithStudy+" dias com tempo registrado")+metric("Descansos",n.rest+" planejado(s)",n.unplannedPauses+" pausa(s) extraordinária(s)")+'</div>';
+ const until=x.to>today()?today():x.to;
+ if(x.from<=until&&x.from>=first()){const data=mentorRows(x.from,until),grade=period==="week"?mentorWeek(referenceDate,null,true).score:periodGrade(x.from,until,data.rows,data.open,period);html+='<section class="card"><div class="row-between"><h2>'+(period==="week"?"Nota semanal":period==="day"?(data.open.has(x.from)?"Nota diária provisória":"Nota diária"):"Média das notas diárias")+'</h2><strong>'+(grade==null?"—":grade+"/100")+'</strong></div><small class="note">Avaliação independente da nota geral do Orientador.</small></section>';}
  html+=mentorActivitySummary(x);
  html+=previousComparison(x);
  html+='<section class="card evo-period-chart"><div class="card-head"><h2>Evolução do tempo de estudo</h2></div>'+studyTrendChart(x)+'</section>';
@@ -1445,8 +1549,10 @@ const actions={
  backProfile(){C.go("perfil")},
  viewStats(){goView("stats")},
  viewTiming(){goView("timing")},
- mentorOpen(){goView()},
+ mentorOpen(){mentorConsult=null;goView()},
+ mentorConsult(b){const kind=b.dataset.period;if(!["day","week","month","year","all"].includes(kind))return;const from=kind==="all"?first():periodStart(kind,today());mentorConsult={from:from<first()?first():from,to:today(),kind};renderMentorConsult();},
  mentorQuick(){
+  mentorConsult=null;
   if(document.querySelector?.("#view .evo-boss")){markViewed();document.querySelector("#view .evo-boss")?.scrollIntoView?.({block:"start"});return;}
   markViewed();C.render();C.openModal("Conversar com Orientador",'<div id="s4-mentor-quick">'+mentorPanel()+'</div>');
  },
@@ -1469,6 +1575,7 @@ document.addEventListener("click",event=>{
 });
 document.addEventListener("submit",event=>{
  const id=event.target?.getAttribute?.("id")||event.target?.id;
+ if(id==="s4-consult-form"){event.preventDefault();try{const d=new FormData(event.target),from=String(d.get("from")),to=String(d.get("to"));mentorPeriod(from,to);mentorConsult={from,to,kind:"custom"};renderMentorConsult();}catch(err){C.notify(err.message);}return;}
  if(!["s4-finalize","s4-batch-finalize"].includes(id))return;
  event.preventDefault();try{
   const data=new FormData(event.target);
@@ -1503,6 +1610,6 @@ window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(){
   if(!previous&&node.insertAdjacentHTML)node.insertAdjacentHTML("beforeend",'<span class="evo-mentor-badge" title="Consultar o Orientador" aria-label="Consultar o Orientador">'+unread+'</span>');
   else if(previous){previous.textContent=String(unread);previous.title="Consultar o Orientador";}
  }
-},inspect:{get model(){return ev},reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
+},inspect:{get model(){return ev},reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
 C.render();
 })();

@@ -28,7 +28,7 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>window.ORBITA_VERSION==="5.66"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
+ await page.waitForFunction(()=>window.ORBITA_VERSION==="5.67"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.save();C.render();});
  const click=async selector=>{await page.waitForSelector(selector,{visible:true});await page.click(selector);};
  const area=()=>page.$eval("#view",e=>e.dataset.area);
@@ -51,7 +51,7 @@ try{
   await click('.nav-button[data-nav="organizar"]');await click('.orb-area-tabs [data-s3="openStudies"]');assert.equal(await area(),"organizar");assert.ok(await page.$(".study-library-section"));
  await click('.orb-area-tabs [data-s3="openMethods"]');assert.equal(await area(),"organizar");
  await click('.nav-button[data-nav="perfil"]');await click('.orb-area-tabs [data-s4="viewStats"]');assert.equal(await area(),"perfil");assert.ok(await page.$("#evo-boss-statistics"));assert.equal(await page.$("#view .evo-boss"),null);
- await click('.orb-area-tabs [data-s4="mentorOpen"]');assert.ok(await page.$("#view .evo-boss"));
+ await click('.orb-area-tabs [data-s4="mentorOpen"]');assert.ok(await page.$("#view .evo-boss"));assert.match(await page.$eval(".evo-boss-score",n=>n.innerText),/NOTA GERAL/);await click(".evo-mentor-consult summary");await click('[data-s4="mentorConsult"][data-period="month"]');assert.ok(await page.$(".evo-mentor-consult-result"));assert.match(await page.$eval(".evo-boss-score",n=>n.innerText),/NOTA GERAL/);await click('.orb-area-tabs [data-s4="mentorOpen"]');assert.equal(await page.$(".evo-mentor-consult-result"),null);
  await click('.orb-area-tabs [data-s4="viewTiming"]');assert.ok(await page.$(".s7-stats"));
  await click('.orb-area-tabs [data-s3="studyStats"]');assert.equal(await area(),"perfil");assert.equal(await page.$(".s7-stats"),null);
  await page.evaluate(()=>window.OrbitaCore.openPreferences("mentor"));assert.ok(await page.$("#s4-tone"));

@@ -65,3 +65,5 @@
 
 
 5.65: previsões das sessões permanecem consultáveis, sem determinar avaliação. Considerar tempo efetivo, histórico comparável e disponibilidade; estudo parcial registrado é trabalho real. Ausência de duração não comprova falha. Focos, rotinas e secundárias conservam seus critérios; foco vinculado não cumprido continua avaliado. Notas definitivas armazenadas permanecem imutáveis; novos fechamentos usam nova versão. Não recuperar sessões excluídas retroativamente.
+
+5.67: avaliação geral longitudinal e avaliação periódica independentes. O motor usa evidências de todo o histórico, diferencia recuperação de recorrência e não penaliza automaticamente descanso, pausa, ausência de registro ou vagas de estudo planejadas. Consulta não escreve notas nem snapshots. Não inferir disponibilidade, objetivo vigente ou justificativa a partir de dados posteriores. Não exigir jornada excessiva.
