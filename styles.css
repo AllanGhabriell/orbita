@@ -621,3 +621,5 @@ body.motion-off .home-visibility-eye,body.motion-off .home-visibility-eye svg,bo
 @media(max-height:420px){.orb-menu-popup[data-orb-compact]{overflow:auto}}
 
 .orb-menu-timer[data-orb-compact]{width:min(240px,calc(100vw - 16px));gap:1px;padding:5px}.orb-menu-timer[data-orb-compact]>.orb-menu-action{min-height:var(--orb-menu-row)}
+
+.modal-card:has(.orb-menu-modal){width:min(385px,100%);padding:16px;border-radius:14px}.modal-card:has(.orb-menu-modal) .modal-head{margin-bottom:8px}.modal-card:has(.orb-menu-modal) .modal-head h2{font-size:17px}.orb-menu-modal .s7-manage-totals{gap:6px}

@@ -615,18 +615,19 @@ function navigateKey(key,route){
  if(study){document.querySelector('[data-s3="'+(n<0?"planPrevWeek":"planNextWeek")+'"]')?.click();paintNav();return true;}
  if(navLevel===1){if(n>0||canPrevious(C.state.date)){const next=stepDate(C.state.date,n);selectDate(next<C.state.firstAccess?C.state.firstAccess:next);}}else shiftDate(n);paintNav();return true;
 }
-function menuClose(){const menu=document.getElementById("agenda-context");if(!menu)return false;menu.remove();return true;}
+let agendaMenuAnchor=null;
+function menuClose(restore=false){const menu=document.getElementById("agenda-context");if(!menu)return false;menu.remove();if(restore&&agendaMenuAnchor?.isConnected)agendaMenuAnchor.focus?.({preventScroll:true});agendaMenuAnchor=null;return true;}
 function actionMarkup(d,onlyAdd=false){
  const closed=!!C.state.evolution?.closed?.[d]||(C.state.planner?.closedDays||[]).includes(d);
  const create=closed?"":['focus','task','habit'].map(t=>'<button type="button" data-s2="newEntry" data-type="'+t+'">+ '+({focus:"Foco",task:"Tarefa",habit:"Rotina"}[t])+'</button>').join("");
  if(onlyAdd)return create;
  const group=C.compactGroup||((l,h)=>h);return button("Diário","diary","","")+(d<=day()?button("Avaliar dia","score","",""):"")+'<button type="button" data-s2="copyPlan">Copiar planejamento</button>'+button("Registros do dia","daySearch",'data-filter="all"',"")+(!closed?group("Criar",create)+group("Configurar",'<button type="button" data-s2="pause" data-date="'+a(d)+'">Descanso / pausa</button><button type="button" data-action="editThisAvailability">Disponibilidade</button>'):"");
 }
-function openMenu(d,x,y,onlyAdd=false){
+function openMenu(d,x,y,onlyAdd=false,anchor=null){
  if(!editing()||!validDate(d))return;
  if(C.state.date!==d)selectDate(d);
  menuClose();const menu=document.createElement("div");menu.id="agenda-context";menu.className="agenda-context orb-menu-popup";menu.setAttribute("data-orb-compact","");menu.setAttribute("role","group");menu.setAttribute("aria-label","Opções da data");menu.innerHTML=actionMarkup(d,onlyAdd);
- document.body.appendChild(menu);menu.style.left=Math.max(8,Math.min(x,window.innerWidth-menu.offsetWidth-8))+"px";menu.style.top=Math.max(8,Math.min(y,window.innerHeight-menu.offsetHeight-8))+"px";menu.querySelector("button")?.focus();
+ document.body.appendChild(menu);agendaMenuAnchor=anchor?.isConnected?anchor:null;menu.style.left=Math.max(8,Math.min(x,window.innerWidth-menu.offsetWidth-8))+"px";menu.style.top=Math.max(8,Math.min(y,window.innerHeight-menu.offsetHeight-8))+"px";menu.querySelector("button")?.focus();
 }
 function resultHtml(records,s){
  const result=searchResult(records,s),list=s.from&&s.from===s.to&&s.type==="all"?[...result.list].sort((a,b)=>Number(a.type==="habit")-Number(b.type==="habit")):result.list,pages=Math.max(1,Math.ceil(list.length/10));s.page=Math.max(0,Math.min(s.page,pages-1));
@@ -667,14 +668,14 @@ document.addEventListener("paste",ev=>{if(ev.target.closest?.("#agenda-diary-not
 document.addEventListener("drop",ev=>{if(ev.target.closest?.("#agenda-diary-note")){ev.preventDefault();const files=Array.from(ev.dataTransfer?.files||[]);if(files.length)void attachDiary(files);else document.execCommand("insertText",false,ev.dataTransfer?.getData("text/plain")||"");}});
 document.addEventListener("contextmenu",ev=>{
  const b=ev.target.closest?.('[data-agenda="date"]');if(!b||!editing()||b.disabled)return;
- ev.preventDefault();ev.stopPropagation();openMenu(b.dataset.date,ev.clientX,ev.clientY);
+ ev.preventDefault();ev.stopPropagation();openMenu(b.dataset.date,ev.clientX,ev.clientY,false,b);
 },true);
 document.addEventListener("keydown",ev=>{
  if(!editing())return;
  if(document.querySelector?.(".diary-book")&&["ArrowLeft","ArrowRight"].includes(ev.key)&&!ev.ctrlKey&&!ev.altKey&&!ev.metaKey){ev.preventDefault();ev.stopImmediatePropagation();bookStep(ev.key==="ArrowRight"?1:-1);return;}
  if(ev.key==="Escape"&&document.getElementById("agenda-context")){menuClose();ev.preventDefault();ev.stopImmediatePropagation();return;}
  const target=ev.target;if(ev.defaultPrevented||ev.isComposing||ev.ctrlKey||ev.altKey||ev.metaKey||document.getElementById("modal-host")?.innerHTML||target?.closest?.("input,textarea,select,[contenteditable]"))return;
- if((ev.key==="ContextMenu"||ev.key==="F10"&&ev.shiftKey)&&target?.matches?.('[data-agenda="date"]')&&!target.disabled){ev.preventDefault();const r=target.getBoundingClientRect();openMenu(target.dataset.date,r.left,r.bottom);return;}
+ if((ev.key==="ContextMenu"||ev.key==="F10"&&ev.shiftKey)&&target?.matches?.('[data-agenda="date"]')&&!target.disabled){ev.preventDefault();const r=target.getBoundingClientRect();openMenu(target.dataset.date,r.left,r.bottom,false,target);return;}
  if(ev.shiftKey||ev.repeat||document.getElementById("view")?.dataset.route==="diario")return;
  if(ev.key==="/"){ev.preventDefault();searchModal();}
  if(ev.key.toLowerCase()==="h"){ev.preventDefault();selectDate(day());}
@@ -690,7 +691,7 @@ document.addEventListener("click",ev=>{
   if(document.getElementById("view")?.dataset.route!=="inicio"||!["openDelivery","ackMessage","keepMessage"].includes(act))return;
   ev.preventDefault();try{if(act==="openDelivery")deliveryModal(dueMessages().find(m=>m.display!=="fixed")?.id||"");else if(acknowledge(b.dataset.id,act==="keepMessage")){C.closeModal();C.render();}}catch(err){C.notify(err.message);}return;
  }
- if(act==="menu"||act==="addMenu"){ev.preventDefault();const rect=b.getBoundingClientRect();openMenu(C.state.date,rect.left,rect.bottom,act==="addMenu");return;}
+ if(act==="menu"||act==="addMenu"){ev.preventDefault();const rect=b.getBoundingClientRect();openMenu(C.state.date,rect.left,rect.bottom,act==="addMenu",b);return;}
  menuClose();ev.preventDefault();
  if(act==="date"){navLevel=2;selectDate(b.dataset.date);}
  else if(act==="period"){navLevel=1;const n=Number(b.dataset.step);if(n<0&&!canPrevious(C.state.date))return;const next=stepDate(C.state.date,n);selectDate(next<C.state.firstAccess?C.state.firstAccess:next);}
@@ -773,6 +774,6 @@ document.addEventListener("submit",ev=>{
  const data=new FormData(f),raw=String(data.get("score")??"");
  try{put(f.dataset.date,f.dataset.kind==="score"?{score:raw===""?null:Number(raw),comment:String(data.get("text")||"")}:{note:String(data.get("text")||"")});if(f.dataset.return==="diary")diaryModal(f.dataset.date);else C.closeModal();C.render();}catch(err){C.notify(err.message);}
 });
-window.OrbitaAgenda={release:"20261130-v5-71-menus",decorate,currentWeek,shiftDate,navigateKey,hideNav,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:menuClose,inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,canPrevious,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,matchTextRows,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
+window.OrbitaAgenda={release:"20261130-v5-71-menus",decorate,currentWeek,shiftDate,navigateKey,hideNav,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:()=>menuClose(true),inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,canPrevious,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,matchTextRows,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
 C.render();
 })();

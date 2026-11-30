@@ -75,3 +75,5 @@
 5.70: agrupamento por pasta usa vínculo atual de ciclo, não cria sessão nem altera registros fechados. Horas gerais são invariantes a movimentações. Filtros só afetam consulta; copiar dia/semana/modelo considera planejamento completo. Exclusão somente da pasta desvincula ciclos; exclusão conjunta remove estruturas sem vínculos e arquiva ciclos protegidos, mantendo sessões, resultados e modelos; cronômetro ativo impede exclusão conjunta. Preferência de filtro não é critério de avaliação. Opção Todos e Sem pasta contemplam ciclos independentes.
 
 5.70: movimento e avanço simultâneos em dispositivos com base conhecida devem ser mesclados sem perda de progresso. Se uma pasta for excluída enquanto outro aparelho inclui um ciclo nela, preservar esse ciclo fora da pasta. Não apagar sessão para resolver divergência.
+
+5.71: reorganização de menus não modifica comportamento das ações, restrições de registro, permissões, confirmações ou histórico. Ações duplicadas do ciclo/matéria saem do menu, permanecem disponíveis na biblioteca. Pastas/ciclos permanecem opcionais e íntegros.
