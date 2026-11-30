@@ -592,15 +592,15 @@ function summarize(filter={}){
  const actual=entries.reduce((sum,x)=>sum+Number(x.actualMin||0),0);
  const actualRecorded=entries.filter(x=>x.actualMin!=null).length;
  const groups={areas:{},disciplines:{},topics:{},methods:{},cycles:{},folders:{}};
- const folderGroups=new Map();
+ const folderGroups=new Map(),cycleGroups=new Map();
  function inc(key,name,x){let k=name||"Não especificado";if(!groups[key][k])groups[key][k]={minutes:0,sessions:0,completed:0,recorded:0};const v=groups[key][k];v.sessions++;if(x.status==="done")v.completed++;if(x.actualMin!=null){v.minutes+=Number(x.actualMin);v.recorded++;}}
  for(const x of entries){
   inc("areas",x.area,x);inc("disciplines",x.discipline,x);inc("topics",x.topic,x);
   inc("methods",x.methodLabel||method(x.methodId)?.title||"Sem modalidade",x);
   inc("cycles",x.cycleLabel||cycle(x.cycleId)?.title||(x.cycleId?"Ciclo arquivado":"Complementar independente"),x);
-  const f=folder(folderOf(cycle(x.cycleId))),key=f?.id||NO_FOLDER;let g=folderGroups.get(key);if(!g){g={id:key,title:f?.title||"Sem pasta",minutes:0,sessions:0,completed:0,recorded:0};folderGroups.set(key,g);}g.sessions++;if(x.status==="done")g.completed++;if(x.actualMin!=null){g.minutes+=Number(x.actualMin);g.recorded++;}
+  const f=folder(folderOf(cycle(x.cycleId))),key=f?.id||NO_FOLDER;const cid=x.cycleId||"@independent",label=cycle(x.cycleId)?.title||x.cycleLabel||(x.cycleId?"Ciclo arquivado":"Complementar independente");let cg=cycleGroups.get(cid);if(!cg){cg={id:cid,title:label,path:f?.title||"Sem pasta",minutes:0,sessions:0,completed:0,recorded:0};cycleGroups.set(cid,cg);}cg.sessions++;if(x.status==="done")cg.completed++;if(x.actualMin!=null){cg.minutes+=Number(x.actualMin);cg.recorded++;}let g=folderGroups.get(key);if(!g){g={id:key,title:f?.title||"Sem pasta",minutes:0,sessions:0,completed:0,recorded:0};folderGroups.set(key,g);}g.sessions++;if(x.status==="done")g.completed++;if(x.actualMin!=null){g.minutes+=Number(x.actualMin);g.recorded++;}
  }
- groups.folders=Object.fromEntries(folderGroups);
+ groups.folders=Object.fromEntries(folderGroups);groups.cycleIdentities=Object.fromEntries(cycleGroups);
  return {sessions:entries.length,completed:entries.filter(x=>x.status==="done").length,inProgress:entries.filter(x=>x.status==="progress").length,notDone:entries.filter(x=>x.status==="notdone").length,pending:entries.filter(x=>x.status==="pending").length,plannedMin:planned,actualMin:actual,actualRecorded,daysWithStudy:new Set(entries.filter(x=>Number(x.actualMin)>0).map(x=>x.date)).size,unrecorded:entries.filter(x=>x.status!=="notdone"&&x.actualMin==null).length,groups};
 }
 function loadFor(date){
@@ -932,13 +932,13 @@ function planQuickModal(id="",presetDate="",preferredCycle=""){
  const mode=x?(x.rotationSlot?"rotation":"specific"):"rotation",dt=presetDate||x?.date||s.date;
  const chosen=x?.subjectId||"",sub=subject(chosen);
  const cycleOptions=cycleFolderOptions(cycles,cycles.length?selected.id:"",cycles.length?"":"Nenhum ciclo disponível");
- const subOpts=studiedSubjects(selected).filter(z=>!z.archived).map(z=>'<option value="'+A(z.id)+'" '+(sub?.id===z.id?"selected":"")+'>'+E(z.title)+(z.paused?" (pausada)":"")+'</option>').join("");
+ const subOpts=(cycles.length?studiedSubjects(selected):[]).filter(z=>!z.archived).map(z=>'<option value="'+A(z.id)+'" '+(sub?.id===z.id?"selected":"")+'>'+E(z.title)+(z.paused?" (pausada)":"")+'</option>').join("");
  const topicOpts=sub?planTopics(sub.id).map(t=>'<option value="'+A(t.id)+'" '+(x?.topicId===t.id?"selected":"")+'>'+E(t.title)+'</option>').join(""):"";
  const methodOpts=db.methods.filter(m=>!m.archived||m.id===x?.methodId).map(m=>'<option value="'+A(m.id)+'" '+(m.id===x?.methodId?"selected":"")+'>'+E(m.title)+'</option>').join("");
  modal(x?"Editar planejamento":"Adicionar estudo ao dia",
   '<form id="s3-quick" class="section-stack"><input name="id" type="hidden" value="'+A(x?.id||"")+'">'+
   folderField("quick",folderValue)+'<div class="field"><label>Ciclo</label><select name="cycleId" id="s3-quick-cycle" required>'+cycleOptions+'</select></div>'+
-  '<div class="study-quick-cycle-meta" id="s3-quick-meta">Área: '+E(selected.area)+' · '+E(s.goals.find(g=>g.id===selected.goalId)?.title||"Sem objetivo vinculado")+'</div>'+
+  '<div class="study-quick-cycle-meta" id="s3-quick-meta">'+(cycles.length?"Área: "+E(selected.area)+" · "+E(s.goals.find(g=>g.id===selected.goalId)?.title||"Sem objetivo vinculado"):"Nenhum ciclo disponível nesta pasta.")+'</div>'+
   '<div class="field"><label>O que estudar?</label><select name="mode" id="s3-quick-mode"><option value="rotation" '+(mode==="rotation"?"selected":"")+'>Seguir a sequência do ciclo</option><option value="specific" '+(mode==="specific"?"selected":"")+'>Matéria específica (sem avançar o ciclo)</option></select></div>'+
   '<div class="field" id="s3-quick-subject-field" '+(mode==="rotation"?"hidden":"")+'><label>Matéria cadastrada</label><select name="subjectId" id="s3-quick-subject"><option value="">Selecione uma matéria</option>'+subOpts+'</select></div>'+
   '<div class="field" id="s3-quick-topic-field" '+(mode==="rotation"?"hidden":"")+'><label>Assunto cadastrado (opcional)</label><select name="topicId" id="s3-quick-topic"><option value="">Sem assunto definido</option>'+topicOpts+'</select></div>'+
@@ -1080,7 +1080,7 @@ function sessionModal(id,overrideCycle="",kind="",date=""){
  const options=db.cycles.filter(c=>!c.archived||c.id===x?.cycleId);
  const methods=db.methods.filter(m=>!m.archived||m.id===x?.methodId);
  let template='<form id="s3-session" class="section-stack"><input name="id" type="hidden" value="'+A(x?.id||"")+'">'+
- '<div class="form-grid"><div class="field"><label>Tipo de estudo</label><select name="kind" id="s3-kind"><option value="cycle" '+(selection==="cycle"?"selected":"")+'>Etapa do ciclo</option><option value="reinforcement" '+(selection==="reinforcement"?"selected":"")+'>Reforço / estudo extra</option><option value="supplement" '+(selection==="supplement"?"selected":"")+'>Complementar independente</option></select></div><div class="field"><label>Ciclo (opcional para complementar)</label><select name="cycleId" id="s3-cycle-choice">'+selectOptions(options,x?.cycleId||overrideCycle,"Sem ciclo")+'</select></div></div>'+
+ '<div class="form-grid"><div class="field"><label>Tipo de estudo</label><select name="kind" id="s3-kind"><option value="cycle" '+(selection==="cycle"?"selected":"")+'>Etapa do ciclo</option><option value="reinforcement" '+(selection==="reinforcement"?"selected":"")+'>Reforço / estudo extra</option><option value="supplement" '+(selection==="supplement"?"selected":"")+'>Complementar independente</option></select></div><div class="field"><label>Ciclo (opcional para complementar)</label><select name="cycleId" id="s3-cycle-choice">'+(screen==="planner"&&db.folders.length?cycleFolderOptions(options,x?.cycleId||overrideCycle,"Sem ciclo"):selectOptions(options,x?.cycleId||overrideCycle,"Sem ciclo"))+'</select></div></div>'+
  '<div class="form-grid"><div class="field"><label>Matéria do ciclo (opcional)</label><select name="subjectId" id="s3-subject-choice">'+selectOptions(firstCycle?studiedSubjects(firstCycle):[],selectedSub?.id,"Sem matéria")+'</select></div>'+field("Data do estudo","date",dateValue,"date",'min="'+A(first())+'" required')+'</div>'+
  '<div class="form-grid">'+field("Área / objetivo","area",x?.area||firstCycle?.area||"","text",'required maxlength="90" placeholder="ENEM, Eletrônica..."')+
  field("Matéria (classificação geral)","discipline",x?.discipline||selectedSub?.title||"","text",'required maxlength="90" placeholder="Matemática..."')+'</div>'+
@@ -1512,6 +1512,6 @@ document.addEventListener("pointerup",ev=>{
 document.addEventListener("pointercancel",ev=>{if(homeDrag?.pointer===ev.pointerId)homeDragClear();});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&homeDrag)homeDragClear();});
 window.addEventListener?.("blur",homeDragClear);
-window.OrbitaStage3={release:"20261130-v5-69-pastas",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,openFolderPlanner,visiblePlanEntries,cycleFolderOptions,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
+window.OrbitaStage3={release:"20261130-v5-70-integracao-pastas",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,openFolderPlanner,visiblePlanEntries,cycleFolderOptions,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
 render();
 })();
