@@ -1114,30 +1114,33 @@ function restContext(rows,open,end){
   const misses=rest.reduce((n,s)=>n+(s.activities||[]).filter(a=>a.type==="focus"&&confirmedMiss(a)).length,0);
   return {days:list.length,rest:rest.length,extra:extra.length,noReason:noReason.length,misses,ratio:list.length?rest.length/list.length:0,mean:known.length?known.reduce((n,s)=>n+actualStudy(s),0)/known.length:null,known:known.length,capacity:active.length?active.reduce((n,s)=>n+Number(s.availableMin),0)/active.length:null,records:rest};
  };
- const all=summarise(observed),r=summarise(recent),q=summarise(prior);
+ const all=summarise(rows),r=summarise(recent),q=summarise(prior);
  const frequent=r.days>=5&&(r.extra>=3||r.rest>=4&&r.ratio>=.5);
  const changed=q.days>=5&&r.ratio>=q.ratio+.2;
  const comparable=r.capacity!=null&&q.capacity>0&&r.capacity>=q.capacity*.8;
  const falling=comparable&&r.known>=4&&q.known>=4&&q.mean>0&&r.mean<q.mean*.75;
  const impact=frequent&&(r.misses>=2||changed&&falling);
- return {all,recent:r,prior:q,frequent,changed,falling,impact,rate:impact?clamp01(1-Math.min(.6,.12+r.misses*.07+(falling?.18:0))):null};
+ const longPattern=all.days>=14&&(all.extra>=5||all.ratio>=.5&&all.rest>=7),longImpact=longPattern&&all.misses>=3;
+ const recentRate=impact?clamp01(1-Math.min(.6,.12+r.misses*.07+(falling?.18:0))):null,historyRate=longImpact?clamp01(1-Math.min(.4,.1+all.misses/all.days)):null;
+ return {all,recent:r,prior:q,frequent,changed,falling,impact,longPattern,longImpact,rate:recentRate==null?historyRate==null?null:historyRate*.4+.6:historyRate==null?recentRate:historyRate*.4+recentRate*.6};
 }
 function mentorOverall(end=today(),from=first()){
  end=end>today()?today():end;from=from<first()?first():from;
  const {rows,open}=mentorRows(from,end),last=rows.at(-1)?.date||end;
- const x=mentorExecution(rows,open),recentRows=rows.filter(s=>s.date>=add(last,-29)),recent=mentorExecution(recentRows,open),load=loadAssessment(last),tasks=taskAssessment(from,end,end===today()),rest=restContext(rows,open,last);
+ const x=mentorExecution(rows,open),recentRows=rows.filter(s=>s.date>=add(last,-29)),recent=mentorExecution(recentRows,open),load=loadAssessment(last),tasks=taskAssessment(from,end,end===today()),recentTasks=taskAssessment(from>add(last,-29)?from:add(last,-29),end,end===today()),rest=restContext(rows,open,last);
  const mix=(a,b)=>a==null?b:b==null?a:a*.4+b*.6;
  const studyRate=mix(x.studyRate,recent.studyRate),focusRate=mix(x.focusRate,recent.focusRate),habitRate=mix(x.contextualHabits.rate,recent.contextualHabits.rate);
- const {rate,weight}=weightedScore([[x.goalLinked?50:43,studyRate],[28,focusRate],[recent.contextualHabits.weight,habitRate],[8,load.rate],[tasks.weight,tasks.rate],[12,rest.rate]]);
+ const {rate,weight}=weightedScore([[x.goalLinked?50:43,studyRate],[28,focusRate],[recent.contextualHabits.weight,habitRate],[8,load.rate],[recentTasks.weight,mix(tasks.rate,recentTasks.rate)],[12,rest.rate]]);
  const evidence=rows.some(s=>(s.activities||[]).some(a=>["done","notdone","moved"].includes(a.status))||studyEvidence(s.studies).rows.length)||tasks.rate!==null;
- return {from,to:end,through:last,rows,open,days:rows.length-open.size,live:open.size>0,score:evidence&&weight?rate:null,provisional:open.size>0||rows.length<5||x.st.missing>0,execution:x,recent,load,rest,tasksAssessment:tasks,focus:x.f.total,doneFocus:x.f.done,study:x.st.total,studiesDone:x.st.done,studyMin:rows.reduce((n,s)=>n+actualStudy(s),0),habits:x.h.total,habitsDone:x.h.done};
+ return {from,to:end,through:last,rows,open,days:rows.length-open.size,live:open.size>0,score:evidence&&weight?rate:null,provisional:open.size>0||rows.length<5||x.st.missing>0,execution:x,recent,load,rest,tasksAssessment:recentTasks,allTasksAssessment:tasks,focus:x.f.total,doneFocus:x.f.done,study:x.st.total,studiesDone:x.st.done,studyMin:rows.reduce((n,s)=>n+actualStudy(s),0),habits:x.h.total,habitsDone:x.h.done};
 }
 function longitudinalIssues(current){
  const issues=mentorIssues(current),rest=current.rest,r=rest.recent,x=current.execution,rx=current.recent;
  const addIssue=(key,score,tone,title,body,evidence,action)=>issues.push({key,score,tone,title,body,evidence,action});
  if(rest.frequent)addIssue("rest-pattern",rest.impact?89:72,rest.impact?"warning":"attention","Frequência de descansos e pausas",r.rest+" descansos em "+r.days+" dias observados recentemente, incluindo "+r.extra+" pausas excepcionais"+(r.noReason?", "+r.noReason+" sem motivo informado":"")+". "+(rest.impact?"Há também "+(r.misses>=2?r.misses+" focos não realizados nesses dias":"redução de estudo em condições comparáveis")+".":"Ainda não há evidência suficiente para tratar a frequência como falha."),r.rest+" descansos","Confira a distribuição dos compromissos e a necessidade das pausas; preserve a recuperação necessária.");
- else if(rest.all.extra)addIssue("rest-history",45,"neutral","Pausas no histórico",rest.all.extra+" pausas excepcionais registradas, "+rest.all.noReason+" sem motivo informado. Uma justificativa registrada não comprova nem invalida a necessidade da pausa.",rest.all.extra+" pausas","Observe a recorrência e o impacto na rotina.");
+ else if(rest.longPattern||rest.all.extra)addIssue("rest-history",rest.longImpact?74:45,rest.longImpact?"attention":"neutral","Pausas no histórico",rest.all.rest+" descansos em "+rest.all.days+" dias observados, incluindo "+rest.all.extra+" pausas excepcionais e "+rest.all.noReason+" sem motivo informado. "+(rest.longImpact?"Há focos não realizados em dias de pausa; confira o contexto e a recuperação.":"A frequência, por si só, não demonstra falta de disciplina."),rest.all.rest+" descansos","Observe a recorrência e o impacto na rotina.");
  if(rx.h.total>=3&&rx.h.miss===0&&x.h.miss>0&&rx.h.done>=3)addIssue("habit-trajectory",85,"good","Recuperação nas rotinas","Houve falhas no histórico, mas as ocorrências recentes confirmadas foram cumpridas.",rx.h.done+" recentes","Sustente a regularidade.");
+ if(current.allTasksAssessment.issues.length&&!current.tasksAssessment.issues.length)addIssue("task-trajectory",75,"good","Gestão de pendências em recuperação","O histórico contém atrasos, mas não há atrasos identificados no recorte recente avaliado.","Histórico de tarefas","Mantenha os prazos sob controle.");
  if(x.studyRate!==null&&rx.studyRate!==null&&rx.studyRate>x.studyRate+.12)addIssue("study-trajectory",82,"good","Recuperação nos estudos","O ritmo recente, considerado junto à disponibilidade, melhorou em relação à trajetória.",labelMinutes(current.studyMin)+" no histórico","Mantenha um ritmo sustentável.");
  return issues.sort((a,b)=>b.score-a.score);
 }
@@ -1195,7 +1198,7 @@ function mentorWeeklyPanel(data){
 }
 let mentorConsult=null;
 function periodGrade(from,to,rows,open,kind=""){
- if(kind==="week"||periodStart("week",from)===from&&periodEnd("week",from)===to)return mentorWeek(from,null,to===today()).score;
+ if(kind==="week"||periodStart("week",from)===from&&periodEnd("week",from)===to)return mentorWeek(from,to<periodEnd("week",from)&&to!==today()?to:null,to===today()).score;
  const rated=rows.filter(s=>!open.has(s.date)).map(s=>s.reviewRating?.rate??reviewTone(s,true).rate).filter(Number.isFinite);
  return rated.length?Math.round(rated.reduce((a,b)=>a+b,0)/rated.length):null;
 }
@@ -1218,7 +1221,7 @@ function mentorConsultPanel(){
  if(report){
   const x=report.execution,r=report.rest.all;
   const narrative=report.rows.length?x.st.done+" sessões concluídas e "+labelMinutes(report.studyMin)+" de estudo registrado. "+x.f.done+" de "+x.f.total+" focos com resultado registrado foram cumpridos; "+x.h.done+" de "+x.h.total+" rotinas.":"Não há resultados registrados neste período.";
-  result='<div class="evo-mentor-consult-result"><h3>'+E(fmt(c.from,false)+" — "+fmt(c.to,false))+'</h3><p>'+E(narrative)+'</p>'+line(c.kind==="week"?"Nota semanal":"Média das notas diárias",report.grade==null?"—":report.grade+"/100")+line("Melhor dia avaliado",dayLabel(report.best))+facts(report.best)+line("Pior dia avaliado",dayLabel(report.worst))+facts(report.worst)+line("Descansos / pausas",r.rest+" / "+r.extra)+line("Pausas sem motivo",String(r.noReason))+
+  result='<div class="evo-mentor-consult-result"><h3>'+E(fmt(c.from,false)+" — "+fmt(c.to,false))+'</h3><p>'+E(narrative)+'</p>'+line(c.kind==="week"?"Nota semanal":c.from===c.to?"Nota diária":"Média das notas diárias",report.grade==null?"—":report.grade+"/100")+line("Melhor dia avaliado",dayLabel(report.best))+facts(report.best)+line("Pior dia avaliado",dayLabel(report.worst))+facts(report.worst)+line("Descansos / pausas",r.rest+" / "+r.extra)+line("Pausas sem motivo",String(r.noReason))+
   (report.comparison?'<p>'+E("Média de estudo por dia com tempo conhecido: "+labelMinutes(report.comparison.before)+" no intervalo anterior e "+labelMinutes(report.comparison.after)+" neste. Verifique também a disponibilidade dos períodos.")+'</p>':"")+
   (report.rest.frequent?'<p>'+E(report.rest.impact?"As pausas frequentes coincidem com dificuldades de execução ou redução em condições comparáveis. É necessário investigar o contexto.":"A frequência merece atenção, mas por si só não confirma falta de disciplina.")+'</p>':"")+
   (report.tasks.issues.length?'<p>'+E(report.tasks.issues.slice(0,3).map(taskIssueText).join(" "))+'</p>':"")+

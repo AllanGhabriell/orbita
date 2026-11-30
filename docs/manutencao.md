@@ -127,3 +127,7 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 - Reunir etapas na linha expansível do objetivo, com os mesmos IDs e ações, filtros e arquivo preservados. Limitar a altura somente quando houver conteúdo suficiente para rolar.
 - Orientador: leitura provisória de registros explícitos de hoje e referência datada à última nota recente se a semana ainda não tiver avaliação. As rotinas de consolidação e snapshots anteriores permanecem sem alteração. Não há migração SQL.
 - Testes previstos: mentor-live.test.mjs, browser-profile.test.mjs, browser-area-sections.test.mjs e suíte de regressão. A execução de testes e o deploy devem ser verificados separadamente; não considerar a inclusão de testes como execução.
+
+## 5.67 — Orientador longitudinal
+- Nota geral desde o primeiro acesso; consulta contextual por intervalo independente; notas periódicas em Estatísticas e gráfico secundário. Preservar critérios e dados de fechamentos anteriores.
+- Testes dedicados: mentor-longitudinal.test.mjs, mentor-live.test.mjs, browser-area-sections.test.mjs, release-cache.test.mjs e regressão integral. A 5.66 registrou falhas de regressão no workflow 46442250894; corrigido o uso de seletor singular em uma asserção de contagem do teste de objetivos. Não pressupor correção das outras falhas. Verificar resultados reais antes de publicar a nova versão.
