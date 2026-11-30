@@ -745,7 +745,11 @@ function methodsView(){
  (methods.length?'<div class="task-list study-method-list">'+methods.map(x=>'<div class="task-row study-method-row"><div class="task-mark">◈</div><div class="task-main"><strong>'+E(x.title)+'</strong><div class="task-meta">'+E(x.description||"Sem descrição")+(x.archived?" · arquivada":"")+'</div></div><div class="task-actions study-method-actions"><button class="btn small ghost" data-s3="editMethod" data-id="'+A(x.id)+'">Editar</button><button class="btn small ghost" data-s3="copyMethod" data-id="'+A(x.id)+'">Copiar</button><button class="btn small ghost" data-s3="archiveMethod" data-id="'+A(x.id)+'">'+(x.archived?"Reativar":"Arquivar")+'</button><button class="btn small danger" data-s3="deleteMethod" data-id="'+A(x.id)+'">Excluir</button></div></div>').join("")+'</div>':'<p class="note">Nenhuma modalidade cadastrada. Exemplos opcionais: teoria, questões, revisão, flashcards, Feynman e laboratório.</p>')+'</section>';
 }
 // Plano da semana: só planejamento. Nenhuma execução é permitida nesta tela.
-let plannerWeek=s.date,plannerSelectedDate=s.date,plannerSelection=new Set(),plannerScrollToken=0;
+let plannerWeek=s.date,plannerSelectedDate=s.date,plannerSelection=new Set(),plannerScrollToken=0,plannerFolder=readFolderFilter("planner");
+function setPlannerFolder(value){plannerFolder=rememberFolderFilter("planner",value);plannerSelection.clear();}
+function openFolderPlanner(value){setPlannerFolder(value);openPlannerAt(day());}
+function visiblePlanEntries(date){return planDayEntries(date).filter(x=>inStudyFolder(x.cycleId,plannerFolder));}
+function plannerFolderControl(){return db.folders.length?'<label class="study-plan-folder">Pasta <select id="s3-plan-folder" aria-label="Filtrar por pasta">'+folderChoices().map(([id,title])=>'<option value="'+A(id)+'" '+(id===plannerFolder?"selected":"")+'>'+E(title)+'</option>').join("")+'</select></label>':"";}
  const clampPlannerDate=date=>datesOkay(date)&&date>=first()?date:first();
  const canPreviousStudyWeek=()=>planWeekStart(plannerWeek)>planWeekStart(first());
  function setPlannerDate(date){plannerWeek=clampPlannerDate(date);plannerSelectedDate=plannerWeek;}
@@ -787,38 +791,38 @@ function plannerNavigation(){
  '<label class="study-plan-date-pick">Ir para <input type="date" id="s3-plan-go-date" value="'+A(plannerWeek)+'" min="'+A(first())+'"></label></div>';
 }
 function plannerPreview(date){
- const entries=planDayEntries(date),load=loadFor(date);
+ const entries=visiblePlanEntries(date),load=loadFor(date);
  return '<section class="card study-plan-preview"><div class="card-head"><h2>Prévia do Início · '+E(fmt(date,false))+'</h2>'+tag(entries.length+" sessões")+'</div>'+
  (entries.length?'<div class="study-plan-preview-items">'+entries.map(x=>'<div class="study-plan-preview-item"><strong>Sessão '+sessionOrdinal(x)+'</strong><span class="study-plan-preview-subject">'+E(plannerLabel(x))+'</span><span>'+E(cycle(x.cycleId)?.title||x.area||"Estudo independente")+' · '+E(minuteLabel(x.plannedMin))+(x.rotationSlot?" · previsão sujeita ao progresso":"")+'</span></div>').join("")+'</div>':'<p class="note">Esse dia ainda não tem estudos programados.</p>')+
- '<p class="note">Carga: '+E(minuteLabel(load.studyPlanned))+'</p></section>';
+ '<p class="note">Carga: '+E(minuteLabel(plannerFolder?entries.reduce((n,x)=>n+Number(x.plannedMin||0),0):load.studyPlanned))+'</p></section>';
 }
 function plannerView(){
- plannerWeek=clampPlannerDate(plannerWeek);plannerSelectedDate=clampPlannerDate(plannerSelectedDate);
+ plannerWeek=clampPlannerDate(plannerWeek);plannerSelectedDate=clampPlannerDate(plannerSelectedDate);plannerFolder=normalizedFolder(plannerFolder);
  const start=planWeekStart(plannerWeek),dates=planWeekDates(plannerWeek);
- const count=dates.filter(d=>d>=first()).reduce((n,d)=>n+planDayEntries(d).length,0);
- const minutes=dates.filter(d=>d>=first()).reduce((n,d)=>n+loadFor(d).studyPlanned,0);
+ const count=dates.filter(d=>d>=first()).reduce((n,d)=>n+visiblePlanEntries(d).length,0);
+ const minutes=dates.filter(d=>d>=first()).reduce((n,d)=>n+(plannerFolder?visiblePlanEntries(d).reduce((sum,x)=>sum+Number(x.plannedMin||0),0):loadFor(d).studyPlanned),0);
  const weekdayCards=dates.map((date,i)=>{
   if(date<first())return '<div class="study-plan-day is-unavailable" aria-disabled="true"><div class="study-plan-day-head"><span class="study-plan-day-title"><strong>'+plannerDow[i]+'</strong><small>'+E(spanDate(date))+'</small></span></div><div class="study-plan-day-items"><p class="study-plan-placeholder">Antes do primeiro acesso</p></div></div>';
-  const items=planDayEntries(date),daily=loadFor(date),finished=blocked(date),past=date<day(),today=date===day(),
+  const items=visiblePlanEntries(date),daily=loadFor(date),finished=blocked(date),past=date<day(),today=date===day(),
    remaining=daily.available>0&&daily.totalPlanned>daily.available;
   const plan=items.map((x,j)=>{
    const c=cycle(x.cycleId),m=method(x.methodId),chosen=plannerSelection.has(x.id);
    const editable=x.status==="pending"&&!finished&&!past;
    const badgeLabel=x.status==="done"?"Concluída":x.status==="notdone"?"Não realizada":x.status==="progress"?"Em andamento":x.rotationSlot?"Previsão do ciclo":sessionModeLabel(x);
-   return '<div class="study-plan-item '+(chosen?"is-selected ":"")+(editable?"is-editable":"")+(past?" is-history":"")+(x.status==="notdone"?" is-notdone":"")+'" data-plan-id="'+A(x.id)+'" draggable="true" title="'+(past?"Arraste para copiar":"Arraste para copiar ou mover")+'"><div class="study-plan-item-top"><span class="study-plan-grip" aria-hidden="true">⠿</span><div class="study-plan-item-body"><strong>Sessão '+(j+1)+'</strong><span class="study-plan-item-subject">'+E(plannerLabel(x))+'</span><small>'+E(c?.title||x.area||"Estudo independente")+' · '+E(minuteLabel(x.plannedMin))+(m?' · '+E(m.title):"")+(x.topic?' · '+E(x.topic):"")+'</small></div><span class="study-plan-status">'+E(badgeLabel)+'</span></div>'+
+   return '<div class="study-plan-item '+(chosen?"is-selected ":"")+(editable?"is-editable":"")+(past?" is-history":"")+(x.status==="notdone"?" is-notdone":"")+'" data-plan-id="'+A(x.id)+'" draggable="true" title="'+(past?"Arraste para copiar":"Arraste para copiar ou mover")+'"><div class="study-plan-item-top"><span class="study-plan-grip" aria-hidden="true">⠿</span><div class="study-plan-item-body"><strong>Sessão '+(plannerFolder?planDayEntries(date).findIndex(q=>q.id===x.id)+1:j+1)+'</strong><span class="study-plan-item-subject">'+E(plannerLabel(x))+'</span><small>'+E(c?.title||x.area||"Estudo independente")+' · '+E(minuteLabel(x.plannedMin))+(m?' · '+E(m.title):"")+(x.topic?' · '+E(x.topic):"")+'</small></div><span class="study-plan-status">'+E(badgeLabel)+'</span></div>'+
  '<button type="button" class="btn small ghost study-plan-context-trigger" data-s3="planContext" data-id="'+A(x.id)+'" aria-label="Opções da sessão" title="Opções da sessão">⋯</button>'+'</div>';
   }).join("");
-  return '<div class="study-plan-day '+(today?"is-today":past?"is-past":"is-future")+(past&&!finished?" is-awaiting-review":"")+'" data-plan-date="'+A(date)+'" '+(past&&!finished?'aria-label="Dia aguardando revisão" title="Dia aguardando revisão"':"")+'><div class="study-plan-day-head"><button class="study-plan-day-title" data-s3="planPreviewDay" data-date="'+A(date)+'"><strong>'+plannerDow[i]+(today?' · HOJE':'')+'</strong><small>'+E(spanDate(date))+'</small></button><span class="study-plan-day-total">'+items.length+' · '+E(minuteLabel(daily.studyPlanned))+'</span><button type="button" class="btn small ghost study-day-context-trigger" data-s3="planDayContext" data-date="'+A(date)+'" title="Opções do dia" aria-label="Opções do dia">⋯</button></div>'+
+  return '<div class="study-plan-day '+(today?"is-today":past?"is-past":"is-future")+(past&&!finished?" is-awaiting-review":"")+'" data-plan-date="'+A(date)+'" '+(past&&!finished?'aria-label="Dia aguardando revisão" title="Dia aguardando revisão"':"")+'><div class="study-plan-day-head"><button class="study-plan-day-title" data-s3="planPreviewDay" data-date="'+A(date)+'"><strong>'+plannerDow[i]+(today?' · HOJE':'')+'</strong><small>'+E(spanDate(date))+'</small></button><span class="study-plan-day-total">'+items.length+' · '+E(minuteLabel(plannerFolder?items.reduce((n,x)=>n+Number(x.plannedMin||0),0):daily.studyPlanned))+'</span><button type="button" class="btn small ghost study-day-context-trigger" data-s3="planDayContext" data-date="'+A(date)+'" title="Opções do dia" aria-label="Opções do dia">⋯</button></div>'+
   (remaining?'<p class="study-plan-overload">Carga acima da disponibilidade</p>':"")+
   '<div class="study-plan-day-items">'+(plan||'<p class="study-plan-placeholder">Sem sessões</p>')+'</div>'+
   (finished||past?'':'<div class="study-plan-day-footer"><button class="btn small primary" data-s3="planAdd" data-date="'+A(date)+'">+ Estudo</button></div>')+'</div>';
  }).join("");
  const hasSelection=plannerSelection.size;
  return '<div class="hero-row"><div><h1>Estudos</h1></div><div class="row"><button class="btn primary" data-s3="planAdd" data-date="'+A(plannerSelectedDate)+'">+ Estudo</button><button class="btn ghost" data-s3="openLibrary">Biblioteca</button><button class="btn ghost" data-s3="backStudies">Ciclos</button></div></div>'+
- '<section class="card study-plan-toolbar"><div><h2>Semana de '+E(spanDate(start))+' → '+E(spanDate(dates[6]))+'</h2><p class="note">'+count+' sessão(ões) · '+E(minuteLabel(minutes))+' de estudos previstos</p></div>'+plannerNavigation()+
+ '<section class="card study-plan-toolbar"><div><h2>Semana de '+E(spanDate(start))+' → '+E(spanDate(dates[6]))+'</h2><p class="note">'+count+' sessão(ões) · '+E(minuteLabel(minutes))+' de estudos previstos</p></div>'+plannerNavigation()+plannerFolderControl()+
  '<div class="study-plan-tools"><button class="btn small primary" data-s3="planCopyWeek">Copiar semana</button><button class="btn small ghost" data-s3="planBatch">Distribuir sessões</button><details class="study-plan-toolbar-more"><summary>Modelos de semana</summary><div class="study-plan-toolbar-more-content"><button class="btn small ghost" data-s3="planSaveTemplate">Salvar modelo</button><button class="btn small ghost" data-s3="planUseTemplate">Aplicar modelo</button></div></details>'+
  (hasSelection?'<button class="btn small primary" data-s3="planBulk">Editar '+hasSelection+' selecionada(s)</button><button class="btn small danger" data-s3="planRemoveSelected">Excluir selecionadas</button><button class="btn small ghost" data-s3="planUnselect">Cancelar seleção</button>':"")+
- (plannerUndo?'<button class="btn small ghost" data-s3="planUndo">↶ Desfazer última edição</button>':"")+'</div></section>'+
+ (plannerUndo?'<button class="btn small ghost" data-s3="planUndo">↶ Desfazer última edição</button>':"")+'</div>'+(plannerFolder?'<p class="note">Copiar dia, semana ou modelo considera todas as sessões.</p>':"")+'</section>'+
  '<div class="study-plan-week">'+weekdayCards+'</div>'+
  plannerPreview(plannerSelectedDate)+
  "";
@@ -1104,7 +1108,7 @@ let studySummaryHidden=false; try{studySummaryHidden=localStorage.getItem("orbit
 const actions={
  toggleStudySummary(el){studySummaryHidden=!studySummaryHidden;try{localStorage.setItem("orbita.studySummaryHidden",studySummaryHidden?"1":"0")}catch{} C.render();if(el)document.querySelector?.('[data-s3="toggleStudySummary"]')?.focus?.({preventScroll:true})},
  loadInfo(){C.openModal("Analisador de carga",'<p class="note">As horas vêm das sessões cadastradas. Atividades vinculadas a um foco são contadas uma única vez.</p>');},
- configureTodayStudies(){openPlannerAt(s.date,true);},
+ configureTodayStudies(){setPlannerFolder("");openPlannerAt(s.date,true);},
  openPlanner(){openPlannerAt(day());},
  openLibrary(){screen="library";C.go("estudos");},
  planPreviewDay(el){if(!datesOkay(el.dataset.date)||el.dataset.date<first())return;plannerSelectedDate=el.dataset.date;render();},
@@ -1344,7 +1348,7 @@ document.addEventListener("submit",event=>{
  event.preventDefault();try{submission(id,new FormData(event.target));}catch(err){const alert=$("s3-plan-error")||$("s3-batch-error");if(alert){alert.textContent=err.message||"Confira os campos.";alert.hidden=false;}notify(err.message||"Verifique os dados preenchidos.");}
 });
 document.addEventListener("change",event=>{
- const el=event.target;if(el?.id==="s3-cycle-choice"||el?.id==="s3-kind")updateSessionChoices();
+ const el=event.target;if(el?.id==="s3-plan-folder"){setPlannerFolder(el.value);render();return;}if(el?.id==="s3-cycle-choice"||el?.id==="s3-kind")updateSessionChoices();
  if(el?.id==="s3-quick-cycle")updateQuickFields("cycle");
  else if(el?.id==="s3-quick-mode")updateQuickFields("mode");
  else if(el?.id==="s3-quick-subject")updateQuickFields("subject");
@@ -1482,6 +1486,6 @@ document.addEventListener("pointerup",ev=>{
 document.addEventListener("pointercancel",ev=>{if(homeDrag?.pointer===ev.pointerId)homeDragClear();});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&homeDrag)homeDragClear();});
 window.addEventListener?.("blur",homeDragClear);
-window.OrbitaStage3={release:"20261130-v5-69-pastas",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
+window.OrbitaStage3={release:"20261130-v5-69-pastas",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,openFolderPlanner,visiblePlanEntries,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
 render();
 })();
