@@ -140,3 +140,6 @@ Atualizar versão/cache e documentação. Testar study-folders.test.mjs, browser
 
 ## 5.70 — Integração de pastas
 Testar folder-integration.test.mjs, browser-folder-integration.test.mjs, study-folders, sync-devices, navegação, cache e histórico. Conferir IDs, reordenação, filtros sem pastas, pastas vazias, nomes iguais, exclusão protegida e rollback. Confirmar main e Pages separadamente. Sem alteração de banco, Início ou motor de avaliação.
+
+## 5.71 — Menus compactos
+Validar browser-compact-menus.test.mjs, browser-folder-integration, browser-study-folders, browser-organize, menus de agenda, cronômetro e mural. Conferir sem ícones decorativos, ações diretas, submenu lateral/inline, teclado, foco, limites de viewport e preservação das ações. Comparar falhas preexistentes; integração main e Pages separadas.

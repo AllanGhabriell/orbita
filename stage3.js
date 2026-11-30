@@ -1351,17 +1351,18 @@ function submission(id,data){
  if(requested!=="notdone"){x.evidence={questions,correct,quality};logs("learning_evidence",{sessionId:x.id,questions,correct,quality});}save();close();render();notify(x.status==="done"?"Sessão concluída.":"Registro atualizado.");return;
  }
 }
-function closeStudyPlanMenu(){const n=$("s3-plan-context");if(typeof n?.remove!=="function")return false;n.remove();return true;}
+let studyMenuAnchor=null;
+function closeStudyPlanMenu(restore=false){const n=$("s3-plan-context");if(typeof n?.remove!=="function")return false;n.remove();if(restore&&studyMenuAnchor?.isConnected)studyMenuAnchor.focus?.({preventScroll:true});studyMenuAnchor=null;return true;}
 function openStudyPlanMenu(id,date,anchor,point){
  closeStudyPlanMenu();
  if(screen!=="planner"||document.getElementById("view")?.dataset.area!=="planejamento")return;
  const x=id?session(id):null;if(id&&!x)return;
  const d=date||x.date,editable=x&&x.status==="pending"&&d>=day()&&!blocked(d);
  const attrs=id?'data-id="'+A(id)+'"':'data-date="'+A(d)+'"';
- const item=(label,act)=>'<button type="button" data-s3="'+act+'" '+attrs+'>'+E(label)+'</button>';
- const menu=document.createElement("div");menu.id="s3-plan-context";menu.className="agenda-context study-plan-context";menu.setAttribute("role","group");menu.setAttribute("aria-label","Opções de estudo");
- menu.innerHTML=id?(item("Copiar para outra data","planCopyOne")+(editable?item("Editar","planEdit")+item(plannerSelection.has(id)?"Desmarcar":"Selecionar","planSelect")+item("Duplicar","planDuplicate")+item("Mover","planMove")+item("Excluir","planRemove"):"")):item("Copiar dia","planCopyDay")+(d>=day()&&!blocked(d)?item("Adicionar estudo","planAdd"):"");
- document.body.appendChild(menu);const r=anchor.getBoundingClientRect(),p=point||{x:r.left,y:r.bottom};menu.style.left=Math.max(8,Math.min(p.x,window.innerWidth-menu.offsetWidth-8))+"px";menu.style.top=Math.max(8,Math.min(p.y,window.innerHeight-menu.offsetHeight-8))+"px";menu.querySelector("button")?.focus();
+ const item=(label,act)=>'<button type="button" '+(act==="planRemove"?'class="orb-menu-danger" ':"")+'data-s3="'+act+'" '+attrs+'>'+E(label)+'</button>';
+ const menu=document.createElement("div");menu.id="s3-plan-context";menu.className="agenda-context study-plan-context orb-menu-popup";menu.setAttribute("data-orb-compact","");menu.setAttribute("role","group");menu.setAttribute("aria-label","Opções de estudo");
+ menu.innerHTML=id?(editable?item("Editar","planEdit")+item("Copiar para outra data","planCopyOne")+item("Duplicar","planDuplicate")+item("Excluir","planRemove")+'<hr class="orb-menu-divider">'+(C.compactGroup||((l,h)=>h))("Organizar",item(plannerSelection.has(id)?"Desmarcar":"Selecionar","planSelect")+item("Mover","planMove")):item("Copiar para outra data","planCopyOne")):item("Copiar dia","planCopyDay")+(d>=day()&&!blocked(d)?item("Adicionar estudo","planAdd"):"");
+ document.body.appendChild(menu);studyMenuAnchor=anchor;if(anchor.matches?.("[data-s3=planContext],[data-s3=planDayContext]"))anchor.removeAttribute?.("title");const r=anchor.getBoundingClientRect(),p=point||{x:r.left,y:r.bottom};menu.style.left=Math.max(8,Math.min(p.x,window.innerWidth-menu.offsetWidth-8))+"px";menu.style.top=Math.max(8,Math.min(p.y,window.innerHeight-menu.offsetHeight-8))+"px";menu.querySelector("button")?.focus();
 }
 document.addEventListener("click",event=>{
  const t=event.target.closest("[data-s3]");if(!event.target.closest("#s3-plan-context")&&!["planContext","planDayContext"].includes(t?.dataset.s3))closeStudyPlanMenu();if(event.target.closest("#s3-plan-context"))closeStudyPlanMenu();
@@ -1419,7 +1420,7 @@ document.addEventListener("click",event=>{
  }
 },true);
 document.addEventListener("keydown",event=>{
- if(event.key==="Escape"&&closeStudyPlanMenu()){event.preventDefault();event.stopImmediatePropagation?.();return;}
+ if(event.key==="Escape"&&closeStudyPlanMenu(true)){event.preventDefault();event.stopImmediatePropagation?.();return;}
  const item=event.target.closest?.(".study-plan-item"),card=event.target.closest?.(".study-plan-day");
  if(screen==="planner"&&card&&(event.key==="ContextMenu"||event.shiftKey&&event.key==="F10")){event.preventDefault();openStudyPlanMenu(item?.dataset.planId||"",item?"":card.dataset.planDate,item||card);return;}
  const b=event.target.closest?.(".s3-quick-status");if(!b)return;
@@ -1512,6 +1513,6 @@ document.addEventListener("pointerup",ev=>{
 document.addEventListener("pointercancel",ev=>{if(homeDrag?.pointer===ev.pointerId)homeDragClear();});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&homeDrag)homeDragClear();});
 window.addEventListener?.("blur",homeDragClear);
-window.OrbitaStage3={release:"20261130-v5-70-integracao-pastas",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,openFolderPlanner,visiblePlanEntries,cycleFolderOptions,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
+window.OrbitaStage3={release:"20261130-v5-71-menus",decorate,area,dismissOverlay:()=>closeStudyPlanMenu(true),section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,openFolderPlanner,visiblePlanEntries,cycleFolderOptions,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
 render();
 })();

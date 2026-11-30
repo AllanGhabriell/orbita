@@ -334,12 +334,12 @@ function manageGlyph(name){const paths={"clock":"<circle cx='12' cy='12' r='9'/>
 function moreModal(id,date){
  const x=find(id);if(!x)return;
  const o=allOn(date).find(y=>y.id===id)||x,closed=locked(date);
- const item=(act,icon,label,hint="",tone="")=>'<button type="button" class="orb-manage-item '+tone+'" data-s2="'+act+'" data-id="'+a(id)+'" data-date="'+a(date)+'"><span class="orb-manage-icon" aria-hidden="true">'+manageGlyph(icon)+'</span><span><strong>'+e(label)+'</strong>'+(hint?'<small>'+e(hint)+'</small>':"")+'</span><span aria-hidden="true">›</span></button>';
- const group=(label,items)=>items?'<section class="orb-manage-group"><h3>'+e(label)+'</h3>'+items+'</section>':"";
- C.openModal("Gerenciar atividade",'<div class="section-stack orb-manage"><div class="orb-manage-context"><strong>'+e(o.title)+'</strong><small>'+e(({focus:"Foco do dia",task:"Tarefa secundária",habit:"Rotina"})[x.type]||"Atividade")+' · '+e(fmt(date,false))+'</small></div>'+
- group("Gerenciamento",(planningRoute()?"":item("recordDetail","clock","Registro de execução"))+item("editEntry","edit","Editar")+(!closed&&["focus","task"].includes(x.type)?item("linkGoal","target","Vincular objetivo"):""))+
- group("Organização",(!closed&&["focus","task"].includes(x.type)?item("convertEntry","swap",x.type==="focus"?"Transformar em tarefa secundária":"Transformar em foco do dia"):"")+(x.type==="focus"?item("moveFocus","arrow","Remanejar foco"):"")+item("duplicateEntry","copy","Copiar")+item("archiveEntry","archive",x.archivedAt?"Reativar":"Arquivar"))+
- group("Ações de risco",item("deleteEntry","trash","Excluir atividade","","orb-risk"))+'</div>',"");
+ const item=(act,label,tone="")=>'<button type="button" class="orb-menu-action '+tone+'" data-s2="'+act+'" data-id="'+a(id)+'" data-date="'+a(date)+'">'+e(label)+'</button>';
+ const group=C.compactGroup||((label,items)=>items);
+ C.openModal("Gerenciar atividade",'<div class="orb-menu-modal" data-orb-compact><div class="orb-manage-context"><strong>'+e(o.title)+'</strong><small>'+e(({focus:"Foco do dia",task:"Tarefa secundária",habit:"Rotina"})[x.type]||"Atividade")+' · '+e(fmt(date,false))+'</small></div>'+
+ item("editEntry","Editar")+item("duplicateEntry","Copiar")+item("archiveEntry",x.archivedAt?"Reativar":"Arquivar")+item("deleteEntry","Excluir","orb-menu-danger")+
+ (planningRoute()?"":item("recordDetail","Registro de execução"))+
+ group("Organizar",(!closed&&["focus","task"].includes(x.type)?item("linkGoal","Vincular objetivo")+item("convertEntry",x.type==="focus"?"Transformar em secundária":"Transformar em foco"):"")+(x.type==="focus"?item("moveFocus","Remanejar foco"):""))+'</div>',"");
 }
 
 function linkGoalModal(id,date){

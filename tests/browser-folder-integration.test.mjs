@@ -28,7 +28,7 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>window.ORBITA_VERSION==="5.70"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
+ await page.waitForFunction(()=>window.ORBITA_VERSION==="5.71"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.save();C.render();});
  const click=async selector=>{await page.waitForSelector(selector,{visible:true});await page.click(selector);};
  const area=()=>page.$eval("#view",e=>e.dataset.area);
@@ -46,14 +46,14 @@ try{
  await page.select("#s3-quick-folder","@none");assert.equal(await page.$eval("#s3-quick-cycle",n=>n.value),d);assert.equal(await page.$eval('#s3-quick [name="plannedMin"]',n=>n.value),"45");
  await page.select("#s3-quick-folder","");assert.equal(await page.$$eval("#s3-quick-cycle option",n=>n.length),2);await click('[data-action="closeModal"]');
  await click('[data-s3="planBatch"]');assert.ok(await page.$("#s3-batch-folder"));await page.select("#s3-batch-folder","@none");assert.equal(await page.$eval('#s3-batch [name="cycleId"]',n=>n.value),d);await click('[data-action="closeModal"]');
- await click('.nav-button[data-nav="organizar"]');await page.type("#org-query","Física");assert.match(await page.$eval("#org-results",n=>n.innerText),/Formação/);await click('.org-cycle-card [data-org="menu"]');await click('#org-context [data-org="locateCycle"]');assert.match(await page.$eval(".org-folder-path",n=>n.innerText),/Formação/);
- await click('[data-org="folderBack"]');await click('.org-folder-card[data-id="'+f+'"] [data-org="menu"]');await click('#org-context [data-org="folderPlanner"]');assert.equal(await area(),"planejamento");assert.equal(await page.$eval("#s3-plan-folder",n=>n.value),f);
- await click('.nav-button[data-nav="organizar"]');await click('.org-folder-card[data-id="'+f+'"] [data-org="menu"]');await click('#org-context [data-org="folderStats"]');assert.equal(await area(),"perfil");assert.equal(await page.$eval('[data-profile-scope="study"][data-profile-filter="folder"]',n=>n.value),f);
+ await click('.nav-button[data-nav="organizar"]');await page.type("#org-query","Física");assert.match(await page.$eval("#org-results",n=>n.innerText),/Formação/);await click('.org-cycle-card [data-org="menu"]');assert.equal(await page.$('#org-context [data-org="locateCycle"]'),null);await page.keyboard.press("Escape");await click('.org-folder-card[data-id="'+f+'"] [data-org="folderOpen"]');assert.match(await page.$eval(".org-folder-path",n=>n.innerText),/Formação/);
+ await click('[data-org="folderBack"]');await click('.org-folder-card[data-id="'+f+'"] [data-org="menu"]');await click('#org-context [data-orb-menu-group]');await click('#org-context [data-org="folderPlanner"]');assert.equal(await area(),"planejamento");assert.equal(await page.$eval("#s3-plan-folder",n=>n.value),f);
+ await click('.nav-button[data-nav="organizar"]');await click('.org-folder-card[data-id="'+f+'"] [data-org="menu"]');await click('#org-context [data-orb-menu-group]');await click('#org-context [data-org="folderStats"]');assert.equal(await area(),"perfil");assert.equal(await page.$eval('[data-profile-scope="study"][data-profile-filter="folder"]',n=>n.value),f);
  assert.match(await page.$eval("#profile-study-results",n=>n.innerText),/ENEM/);assert.doesNotMatch(await page.$eval("#profile-study-results",n=>n.innerText),/Curso livre/);
  await click('[data-profile-act="clearFolder"][data-profile-scope="study"]');assert.match(await page.$eval("#profile-study-results",n=>n.innerText),/Curso livre/);
  await click('.orb-area-tabs [data-s4="viewTiming"]');await click('[data-profile-act="filters"][data-profile-scope="timer"]');await page.select('[data-profile-scope="timer"][data-profile-filter="folder"]',f);assert.match(await page.$eval("#profile-timer-results",n=>n.innerText),/Física/);assert.doesNotMatch(await page.$eval("#profile-timer-results",n=>n.innerText),/Inglês/);
  await click('.nav-button[data-nav="organizar"]');await click('.org-folder-card[data-id="'+f+'"] [data-org="menu"]');await click('#org-context [data-org="deleteFolder"]');assert.equal(await page.$eval('input[name="deleteMode"][value="keep"]',n=>n.checked),true);await click('input[name="deleteMode"][value="all"]');await click("#org-study-form [type=submit]");
  assert.equal(await page.evaluate(({c,f,r,q})=>{const S=window.OrbitaStage3.inspect;return !S.folder(f)&&S.cycle(c).archived&&S.session(r)&&S.session(q)&&S.model.sessions.length===2;},{c:ids.c,f,r,q}),true);
  await click('.nav-button[data-nav="inicio"]');assert.equal(await page.$("#s3-plan-folder"),null);assert.equal(await page.$("[data-profile-filter=folder]"),null);
- console.log("5.70 Chromium: filtros opcionais, formulários, pesquisa, atalhos, estatísticas, cronômetro e exclusão protegida.");
+ console.log("5.71 Chromium: filtros opcionais, formulários, pesquisa, atalhos, estatísticas, cronômetro e exclusão protegida.");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

@@ -853,20 +853,21 @@ function manageGlyph(name){const paths={"clock":"<circle cx='12' cy='12' r='9'/>
 function manageModal(id){
  const x=session(id),r=record(id);
  if(!x||V?.isClosed?.(x.date))throw Error("Sessão inexistente ou dia finalizado.");
- const undoButton=lastUndoAvailable(id)?'<button class="btn small" data-s7="undo">↶ Desfazer última alteração</button>':"";
+ const undoButton=lastUndoAvailable(id)?'<button type="button" class="orb-menu-action" data-s7="undo">Desfazer última alteração</button>':"";
  if(!r){
   if(!undoButton)throw Error("Esta sessão não possui cronometragem.");
-  return C.openModal("Gerenciar cronometragem",'<div class="section-stack"><p>O registro foi descartado.</p><div class="row">'+undoButton+'</div></div>');
+  return C.openModal("Gerenciar cronometragem",'<div class="orb-menu-modal" data-orb-compact><p>O registro foi descartado.</p>'+undoButton+'</div>');
  }
  const active=timing.active?.sessionId===id;
- const item=(act,icon,label,hint,disabled=false,tone="")=>'<button type="button" class="orb-manage-item '+tone+'" data-s7="'+act+'" data-id="'+A(id)+'" '+(disabled?'disabled title="Encerre como parcial para editar o histórico"':'')+'><span class="orb-manage-icon" aria-hidden="true">'+manageGlyph(icon)+'</span><span><strong>'+E(label)+'</strong>'+(hint&&["correct","cancelAccidentalPause","transfer","split","discard","reset"].includes(act)?'<small>'+E(hint)+'</small>':"")+'</span><span aria-hidden="true">›</span></button>';
- const group=(label,items)=>'<section class="orb-manage-group"><h3>'+E(label)+'</h3>'+items+'</section>';
- C.openModal("Gerenciar cronometragem",'<div class="section-stack orb-manage"><div class="orb-manage-context"><strong>'+E(x.discipline)+'</strong></div><div class="s7-manage-totals"><div><small>Tempo estudado</small><strong data-tone="study">'+E(fmtMs(studyMs(r)))+'</strong></div><div><small>Tempo de pausa</small><strong data-tone="pause">'+E(fmtMs(pauseMs(r)))+'</strong></div></div>'+
- group("Correções de tempo",(active?item("correct","clock","Corrigir tempo do cronômetro","Ajustar estudo e descanso da sessão ativa"):"")+item("editTotals","clock","Editar tempos","Ajustar totais registrados",active)+item("editStart","undo","Corrigir início real","Registrar o horário correto de início")+item("pauses","pause","Gerenciar pausas","Consultar ou editar intervalos",active)+(active&&timing.active.phase==="paused"?item("cancelAccidentalPause","undo","Desfazer pausa acidental","Reclassificar intervalo como estudo")+item("resetCurrentPause","reset","Zerar apenas a pausa atual","Reiniciar o contador do descanso"):""))+
- group("Reorganizar registros",item("transfer","swap","Transferir para outra sessão","Mover o registro",active)+item("split","split","Dividir tempo entre sessões","Distribuir o estudo sem duplicar",active))+
- (active?'<p class="note">Para editar registros bloqueados, encerre a sessão como parcial.</p>':"")+undoButton+
- group("Ações de risco",item("reset","reset","Zerar cronometragem","Recomeçar a contagem",false,"orb-risk-warning")+item("discard","trash","Descartar cronometragem","Remover o registro de tempo",false,"orb-risk"))+
- '</div>');
+ const item=(act,label,hint="",disabled=false,tone="")=>'<button type="button" class="orb-menu-action '+tone+'" data-s7="'+act+'" data-id="'+A(id)+'" '+(disabled?'disabled title="Encerre como parcial para editar o histórico"':hint?'title="'+A(hint)+'"':"")+'>'+E(label)+'</button>';
+ const group=C.compactGroup||((label,items)=>items);
+ C.openModal("Gerenciar cronometragem",'<div class="orb-menu-modal" data-orb-compact><div class="orb-manage-context"><strong>'+E(x.discipline)+'</strong></div><div class="s7-manage-totals"><div><small>Tempo estudado</small><strong data-tone="study">'+E(fmtMs(studyMs(r)))+'</strong></div><div><small>Tempo de pausa</small><strong data-tone="pause">'+E(fmtMs(pauseMs(r)))+'</strong></div></div>'+
+ (active?item("correct","Corrigir tempo","Ajustar estudo e descanso da sessão ativa"):item("editTotals","Editar tempos","Ajustar totais registrados"))+
+ item("editStart","Corrigir início","Registrar o horário correto de início")+item("pauses","Gerenciar pausas","Consultar ou editar intervalos",active)+
+ item("reset","Zerar cronometragem","Recomeçar a contagem",false,"orb-risk-warning")+item("discard","Descartar registro","Remover o registro de tempo",false,"orb-menu-danger")+undoButton+
+ group("Reorganizar",item("transfer","Transferir para outra sessão","Mover o registro",active)+item("split","Dividir tempo entre sessões","Distribuir o estudo sem duplicar",active))+
+ (active&&timing.active.phase==="paused"?group("Pausa atual",item("cancelAccidentalPause","Desfazer pausa acidental","Reclassificar intervalo como estudo")+item("resetCurrentPause","Zerar pausa atual","Reiniciar o contador do descanso")):"")+
+ (active?'<p class="note">Para editar registros bloqueados, encerre a sessão como parcial.</p>':"")+'</div>');
 }
 
 function metrics(filter){
@@ -913,7 +914,7 @@ function timerMenus(){
  const a=timing.active,r=activeRecord(),paused=a.phase==="paused",soundOn=pauseSoundEnabled();
  const pauseAction=(kind,label)=>'<button type="button" class="btn small ghost" data-s7="'+(paused?"pauseKind":"pause")+'" data-kind="'+kind+'">'+E(label)+(paused&&r.pauses.at(-1)?.kind===kind?' ✓':'')+'</button>';
  const button=(id,label,extra="")=>'<button type="button" class="btn ghost s7-menu-trigger '+extra+'" id="s7-trigger-'+id+'" data-s7-menu="'+id+'" aria-expanded="false" aria-controls="s7-flyout-'+id+'" '+(id==="pause"?'title="Modalidades de pausa" aria-label="Modalidades de pausa"':'')+'>'+label+'</button>';
- const panel=(id,body)=>'<div id="s7-flyout-'+id+'" class="s7-flyout" popover="manual" hidden data-anchor="s7-trigger-'+id+'">'+body+'</div>';
+ const panel=(id,body)=>'<div id="s7-flyout-'+id+'" class="s7-flyout'+(id==="more"?" orb-menu-timer":"")+'" '+(id==="more"?'data-orb-compact':"")+' popover="manual" hidden data-anchor="s7-trigger-'+id+'">'+body+'</div>';
  return '<div class="s7-primary-actions"><div class="s7-pause-split">'+
  (paused?'<button type="button" class="btn primary" data-s7="resume" data-s7-context>▶ Retomar estudo</button>':'<button type="button" class="btn primary" data-s7="pause" data-kind="rest" data-s7-context>Ⅱ Pausar estudo</button>')+button("pause","▾")+'</div>'+
  '<button type="button" class="btn ghost" data-s7="finishChoices">Finalizar sessão</button>'+
@@ -922,9 +923,9 @@ function timerMenus(){
  '<button type="button" class="btn small ghost" data-s7="timedPause" '+(paused?'disabled title="Retome antes de programar uma nova pausa"':'')+'>◷ Pausa com timer</button>'+
  (r.mode!=="continuous"||paused?pauseAction("scheduled","Pausa programada"):"")+pauseAction("other","Interrupção")+'<hr class="s7-menu-divider">'+
  '<button type="button" class="btn small ghost s7-sound-toggle'+(soundOn?' is-on':'')+'" data-s7="togglePauseSound" aria-pressed="'+soundOn+'"><span aria-hidden="true">'+(soundOn?'♫':'♩')+'</span> Som durante a pausa: <strong>'+(soundOn?'Ligado':'Desligado')+'</strong></button>')+
- panel("more",'<strong class="s7-flyout-title">Cronômetro</strong><button type="button" class="btn small ghost" data-s7="correct">Corrigir tempo do cronômetro</button><button type="button" class="btn small ghost" data-s7="manage" data-id="'+A(a.sessionId)+'">Gerenciar cronometragem</button>'+
- (lastUndoAvailable(a.sessionId)?'<button type="button" class="btn small ghost" data-s7="undo">↶ Desfazer última correção</button>':"")+
- '<button type="button" class="btn small ghost" data-s7="partial">Encerrar parcial</button>');
+ panel("more",'<button type="button" class="orb-menu-action" data-s7="correct">Corrigir tempo</button><button type="button" class="orb-menu-action" data-s7="manage" data-id="'+A(a.sessionId)+'">Gerenciar cronometragem</button>'+
+ (lastUndoAvailable(a.sessionId)?'<button type="button" class="orb-menu-action" data-s7="undo">Desfazer última correção</button>':"")+
+ '<button type="button" class="orb-menu-action" data-s7="partial">Encerrar parcial</button>');
 }
 function ring(){
  const a=timing.active,r=activeRecord();
