@@ -134,3 +134,6 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 
 ## 5.68 — Navegação e ergonomia
 Limites do primeiro acesso, indicador transitório, rolagem por pressão, abas por setas, ordem de Organizar e animação de Configurar. Atualizar cache, versão e testes. Entrega autorizada integra à main; validar Pages separadamente. Regressões devem ser comunicadas e corrigidas; não declarar validação inexistente. Teste dedicado browser-navigation-568.test.mjs e casos de limite em stage3/stage10. Preservar dados e Início.
+
+## 5.69 — Pastas de estudo
+Atualizar versão/cache e documentação. Testar study-folders.test.mjs, browser-study-folders.test.mjs, sync-devices.test.mjs, regressão das rotas e cache. Dados existentes sem folders/folderId continuam independentes. Testar exclusão não destrutiva e preservação da identidade das sessões; nenhuma migração de banco. Validar publicação na main e Pages separadamente.

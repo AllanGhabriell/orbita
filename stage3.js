@@ -113,6 +113,7 @@ function copySubjectStructure(id,destination,title){
 function copyCycleStructure(id,destination,title){
  const x=cycle(id);if(!x)throw Error("Ciclo não encontrado.");
  const dest=destination===undefined?folderOf(x):destination;if(dest&&!folder(dest))throw Error("Pasta não encontrada.");
+ for(const sub of studiedSubjects(x))validName(sub.title);
  const y=saveCycle({title:title||copyTitle(x.title),area:x.area,defaultMin:x.defaultMin,goalId:s.goals.some(g=>g.id===x.goalId&&!g.archived)?x.goalId:"",folderId:dest});
  for(const old of studiedSubjects(x))copySubjectStructure(old.id,y.id,old.title);
  cycleState(y);return y;
@@ -120,6 +121,7 @@ function copyCycleStructure(id,destination,title){
 function copyFolder(id){
  const x=folder(id);if(!x)throw Error("Pasta não encontrada.");
  const children=db.cycles.filter(c=>c.folderId===id);
+ for(const c of children){validName(c.title);validName(c.area,80);positiveInt(c.defaultMin,90,1,720);for(const sub of studiedSubjects(c))validName(sub.title);}
  if(children.length&&!C.availabilityReady())throw Error("Configure sua disponibilidade antes de copiar ciclos.");
  const y=saveFolder(copyTitle(x.title));
  for(const c of children)copyCycleStructure(c.id,y.id,c.title);
@@ -128,6 +130,7 @@ function copyFolder(id){
 function setCycleState(id,status){
  const c=cycle(id);if(!c)throw Error("Ciclo não encontrado.");
  if(!["active","paused","archived"].includes(status))throw Error("Situação inválida.");
+ if(status!=="active"&&db.sessions.some(x=>x.cycleId===id&&x.id===s.timing?.active?.sessionId))throw Error("Encerre o cronômetro deste ciclo antes de pausar ou arquivar.");
  // Reuse existing archive availability contract, keeping pause distinguishable in Organizar.
  c.archived=status!=="active";c.paused=status==="paused";logs("cycle_"+status,{cycleId:id});return c;
 }
