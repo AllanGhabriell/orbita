@@ -87,4 +87,4 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 5.70: merge conhecido de cycles separa o par folderId/orgOrder da parte operacional; conflitos simultâneos de localização não decidem progresso. Exclusão confirmada de pasta com ciclo concorrente mantém o ciclo solto; vínculos de sessão e histórico continuam protegidos. Sem base conhecida, divergências continuam exigindo reconciliação.
 
-5.71: app.js fornece compactGroup e tratamento de teclado/clique em captura, isolado por data-orb-compact; módulos stage2/3/7/8/10/11 mantêm seus data-actions e validadores. Menus são apresentação, não alterações de estado. Esc restaura foco quando possível. Submenus recalculam posição e fecham em resize; sem mudanças de schema ou SQL.
+5.71: app.js fornece compactGroup e tratamento de teclado/clique nos primeiros handlers do núcleo, isolado por data-orb-compact; módulos stage2/3/7/8/10/11 mantêm seus data-actions e validadores. Menus são apresentação, não alterações de estado. Esc restaura foco quando possível. Submenus recalculam posição e fecham em resize; sem mudanças de schema ou SQL.

@@ -41,11 +41,12 @@ try{
  const trigger='.org-cycle-card[data-id="'+ids.c+'"] [data-org="menu"]';
  await click(trigger);
  const info=await page.$eval("#org-context",n=>({direct:[...n.children].filter(x=>x.tagName==="BUTTON").map(x=>x.textContent),groups:[...n.querySelectorAll("[data-orb-menu-group]")].map(x=>x.textContent.trim()),hidden:[...n.querySelectorAll(".orb-menu-sub")].every(x=>x.hidden),icons:n.querySelectorAll("svg").length,h:n.offsetHeight,w:n.offsetWidth}));
- assert.deepEqual(info.direct,["Editar","Copiar","Arquivar","Excluir"]);assert.equal(info.groups.length,2);assert.ok(info.hidden);assert.equal(info.icons,0);assert.ok(info.h<270);assert.ok(info.w<=260);
+ assert.deepEqual(info.direct,["Editar","Copiar","Arquivar","Excluir"]);assert.equal(info.groups.length,2);assert.ok(info.hidden);assert.equal(info.icons,0);assert.ok(info.h<250,JSON.stringify(info));assert.ok(info.w<=260,JSON.stringify(info));
  assert.equal(await page.$('#org-context [data-org="locateCycle"]'),null);assert.equal(await page.$('#org-context [data-s3="addSubject"]'),null);
  assert.equal(await page.$('#org-context [data-org="orderCycle"][data-step="-1"]'),null);
  const organize='#org-context [data-orb-menu-group]';
  await click(organize);assert.equal(await page.$$eval("#org-context .orb-menu-sub:not([hidden])",x=>x.length),1);
+ assert.equal(await page.$eval("#org-context .orb-menu-sub:not([hidden])",n=>getComputedStyle(n).position),"fixed");
  const fit=await page.$eval("#org-context .orb-menu-sub:not([hidden])",n=>{const r=n.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;});assert.ok(fit);
  await page.keyboard.press("ArrowRight");assert.equal(await page.evaluate(()=>document.activeElement.dataset.org),"moveCycle");
  await page.keyboard.press("Escape");assert.ok(await page.$("#org-context"));assert.equal(await page.$$eval("#org-context .orb-menu-sub:not([hidden])",x=>x.length),0);await page.keyboard.press("Escape");assert.equal(await page.$("#org-context"),null);assert.equal(await page.evaluate(()=>document.activeElement.dataset.org),"menu");
