@@ -29,12 +29,12 @@ try{
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
 
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>window.ORBITA_VERSION==="5.65"&&window.OrbitaBootState==="ready",{timeout:20000});
+ await page.waitForFunction(()=>window.ORBITA_VERSION==="5.66"&&window.OrbitaBootState==="ready",{timeout:20000});
  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.state.goals.push(...Array.from({length:55},(_,i)=>({id:"testgoal-"+i,title:i===0?"Revisar eletrônica":"Objetivo "+i,area:"Estudos",description:"",deadline:"",archived:i===54,createdAt:C.today()+"T12:00:00Z"})));C.save();C.go("perfil");});
  const click=async sel=>{await page.waitForSelector(sel,{visible:true});await page.click(sel);};
  assert.equal(await page.$$eval(".profile-goals .org-row",n=>n.length),40);
  assert.ok(await page.$eval(".profile-goals .org-scroll",n=>n.scrollHeight>n.clientHeight));
- await page.type("#org-query","eletronica");assert.equal(await page.$$eval(".profile-goals .org-row",n=>n.length),1);
+ await page.type("#org-query","eletronica");assert.equal(await page.$eval(".profile-goals .org-row",n=>n.length),1);assert.equal(await page.$(".s6-goal-panel"),null);await page.click(".profile-goal-toggle");assert.ok(await page.$('.profile-goal-details [data-s6="newStep"]'));await page.evaluate(()=>{window.OrbitaStage6.inspect.saveStep("testgoal-0","Etapa de teste");window.OrbitaCore.render();});assert.match(await page.$eval(".profile-goal-details",n=>n.innerText),/Etapa de teste/);await page.click('.profile-goal-details [data-s6="toggleStep"]');assert.match(await page.$eval(".profile-goal-toggle",n=>n.innerText),/1\/1/);
  await page.click(".profile-goals .org-row",{button:"right"});assert.ok(await page.$('#org-context [data-action="editGoal"]'));await page.keyboard.press("Escape");
  await click('.orb-area-tabs [data-s4="viewStats"]');
  assert.ok(await page.$(".orb-chart-empty"));assert.equal(await page.$(".orb-study-trend"),null);

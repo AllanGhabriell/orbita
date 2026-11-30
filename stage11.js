@@ -177,6 +177,7 @@ document.addEventListener("click",ev=>{
   else if(act==="filters"){s.filters=!s.filters;const n=document.getElementById("org-filters");if(n)n.hidden=!s.filters;b.setAttribute("aria-expanded",String(s.filters));}
   else if(act==="clearFilters"){Object.assign(s,defaults(),{filters:true});C.render();}
   else if(act==="page"){s.page+=Number(b.dataset.step);refresh();const n=document.querySelector("#org-results .org-scroll");if(n)n.scrollTop=0;}
+  else if(act==="goalToggle"){const id=b.dataset.id;if(expandedGoals.has(id))expandedGoals.delete(id);else expandedGoals.add(id);refresh();Array.from(document.querySelectorAll(".profile-goal-toggle")).find(x=>x.dataset.id===id)?.focus({preventScroll:true});}
   else if(act==="menu")openMenu(b.dataset.kind,b.dataset.id,b);
   else if(act==="cycle"){cycleId=b.dataset.id;subjectId="";refresh();}
   else if(act==="subject"){subjectId=subjectId===b.dataset.id?"":b.dataset.id;refresh();}
@@ -206,7 +207,15 @@ document.addEventListener("keydown",ev=>{
 document.addEventListener("submit",ev=>{if(ev.target?.id!=="org-copy-form")return;ev.preventDefault();try{const fd=new FormData(ev.target);window.OrbitaStage2.inspect.copyToDate(ev.target.dataset.id,String(fd.get("date")),fd.has("repeat"));C.closeModal();C.render();C.notify("Atividade copiada.");}catch(err){C.notify(err.message);}});
 
 function goalRows(){return C.state.goals.map(g=>({...g,created:date(g.createdAt),planned:g.deadline||"",completed:date(g.completedAt),completedDates:g.completedAt?[date(g.completedAt)]:[],status:g.completedAt?"done":"pending",searchText:[g.title,g.area,g.description].filter(Boolean).join(" ")}));}
-function goalContent(){const s=ui.goal,result=queryRows(goalRows(),s);return notice(result)+listPage(result.list,s,g=>row("goal",g,primary(g),e([g.area,g.deadline?"Até "+short(g.deadline):"",g.completedAt?"Concluído":"Em andamento",g.archived?"Arquivado":"",C.state.primaryGoalId===g.id?"Principal":""].filter(Boolean).join(" · "))));}
+const expandedGoals=new Set();
+function goalContent(){
+ const s=ui.goal,result=queryRows(goalRows(),s);
+ return notice(result)+listPage(result.list,s,g=>{
+  const open=expandedGoals.has(g.id),steps=Array.isArray(g.steps)?g.steps:[],done=steps.filter(x=>x.done).length,details=window.OrbitaStage6?.goalDetails;
+  const toggle=details?'<button type="button" class="btn small ghost profile-goal-toggle" data-org="goalToggle" data-id="'+a(g.id)+'" aria-expanded="'+open+'" aria-controls="goal-details-'+a(g.id)+'">Etapas '+done+'/'+steps.length+' '+(open?'▴':'▾')+'</button>':"";
+  return '<div class="profile-goal-item">'+row("goal",g,primary(g),e([g.area,g.deadline?"Até "+short(g.deadline):"",g.completedAt?"Concluído":"Em andamento",g.archived?"Arquivado":"",C.state.primaryGoalId===g.id?"Principal":""].filter(Boolean).join(" · ")),toggle)+(details?'<div id="goal-details-'+a(g.id)+'" '+(open?"":"hidden")+'>'+(open?details(g):"")+'</div>':"")+'</div>';
+ });
+}
 function profileGoals(){
  const s=ui.goal,main=C.activeGoal();
  return '<section class="card org-panel"><div class="org-head"><h2>Objetivo principal</h2></div>'+(main?'<div class="hero-goal profile-primary-goal"><div class="orbital-icon">◎</div><div class="hero-content"><h2>'+e(main.title)+'</h2>'+(main.description?'<p class="kicker">'+e(main.description)+'</p>':"")+'</div></div>':'<p class="note">Nenhum objetivo principal definido.</p>')+'</section><section class="card org-panel profile-goals"><div class="org-head"><h2>Meus objetivos</h2><button class="btn primary" data-action="addGoal">+ Objetivo</button></div><div class="org-tools"><div class="field org-search"><input id="org-query" type="search" data-org-filter="q" aria-label="Pesquisar objetivos" placeholder="Pesquisar objetivos" value="'+a(s.q)+'"></div>'+icon("filter","Filtros","filters",'aria-expanded="'+s.filters+'"')+'</div><div class="org-filters" id="org-filters" '+(s.filters?"":"hidden")+'>'+select("Arquivo","archive",[["active","Ativos"],["archived","Arquivados"],["all","Todos"]],s)+select("Situação","status",[["all","Todas"],["pending","Em andamento"],["done","Concluídos"]],s)+select("Ordenação","sort",[["recent","Recentes"],["old","Antigos"],["alpha","A–Z"],["completed","Conclusão"]],s)+select("Data","dateKind",[["planned","Prazo"],["created","Criação"],["completed","Conclusão"]],s)+'<div class="field"><label>De</label><input type="date" data-org-filter="from" value="'+a(s.from)+'"></div><div class="field"><label>Até</label><input type="date" data-org-filter="to" value="'+a(s.to)+'"></div>'+btn("Limpar","clearFilters")+'</div><div id="org-results">'+goalContent()+'</div></section>';

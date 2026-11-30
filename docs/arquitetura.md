@@ -74,3 +74,5 @@ A Agenda 5.52 usa stage10.js/css, decorador final de OrbitaCore, e planner.dayJo
 
 
 5.65: stage4 studyEvidence/studyCredit usam registros efetivos, contexto e histórico anterior; studyDay e carga longitudinal não dependem de vagas sem execução. stage3.summarize expõe dias com estudo; stage11 apresenta totais e matérias efetivas. Gráfico principal somente realizado; comparação opcional em detalhes. Sem migração SQL ou alteração de snapshots.
+
+5.66: stage3.js separa configureTodayStudies de openStudies (biblioteca). stage11.js controla a expansão local de cada objetivo; stage6.js fornece goalDetails e mantém os manipuladores de etapas. O painel antigo é apenas fallback sem o módulo de Organizar. stage4.js admite leitura provisória opt-in de hoje exclusivamente na análise do Orientador; a consolidação mantém a chamada sem preview e os snapshots não são escritos pela consulta.
