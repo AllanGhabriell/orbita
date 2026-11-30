@@ -28,7 +28,7 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>window.ORBITA_VERSION==="5.65"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
+ await page.waitForFunction(()=>window.ORBITA_VERSION==="5.66"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.save();C.render();});
  const click=async selector=>{await page.waitForSelector(selector,{visible:true});await page.click(selector);};
  const area=()=>page.$eval("#view",e=>e.dataset.area);
@@ -47,7 +47,8 @@ try{
  await click('.nav-button[data-nav="inicio"]');await click('[data-agenda="openDelivery"]');await click('[data-agenda="keepMessage"]');assert.equal(await page.evaluate(()=>window.OrbitaAgenda.inspect.dueMessages().length),0);assert.match(await page.evaluate(()=>window.OrbitaAgenda.inspect.diaryNotes(window.OrbitaCore.today()).map(x=>x.text).join(" ")),/Mensagem de teste/);
  await click('.sidebar [data-nav="planejamento"], .nav-button[data-nav="planejamento"]');
  const before=await page.evaluate(()=>window.OrbitaCore.state.date);await page.keyboard.press("ArrowRight");assert.equal(await page.evaluate(()=>window.OrbitaCore.state.date),await page.evaluate(d=>window.OrbitaCore.addDays(d,1),before));assert.ok(await page.$(".agenda-journal"));await page.keyboard.press("ArrowLeft");assert.equal(await page.evaluate(()=>window.OrbitaCore.state.date),before);await page.keyboard.press("ArrowUp");await page.keyboard.press("ArrowRight");assert.equal(await page.evaluate(()=>window.OrbitaCore.state.date),await page.evaluate(d=>window.OrbitaCore.addDays(d,7),before));await page.keyboard.press("ArrowLeft");await page.keyboard.press("ArrowUp");await page.keyboard.press("ArrowRight");assert.ok(await page.$(".study-plan-week"));await click('.orb-area-tabs [data-section-route="planejamento"]');
- await click('.nav-button[data-nav="organizar"]');await click('.orb-area-tabs [data-s3="openStudies"]');assert.equal(await area(),"organizar");assert.ok(await page.$(".study-library-section"));
+ await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date=C.addDays(C.today(),7);C.go("inicio");});await click('[data-s3="configureTodayStudies"]');assert.equal(await area(),"planejamento");assert.ok(await page.$(".study-plan-week"));assert.ok(await page.evaluate(()=>!!document.querySelector('.study-plan-day[data-plan-date="'+window.OrbitaCore.state.date+'"]')));await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date=C.today();C.go("inicio");});
+  await click('.nav-button[data-nav="organizar"]');await click('.orb-area-tabs [data-s3="openStudies"]');assert.equal(await area(),"organizar");assert.ok(await page.$(".study-library-section"));
  await click('.orb-area-tabs [data-s3="openMethods"]');assert.equal(await area(),"organizar");
  await click('.nav-button[data-nav="perfil"]');await click('.orb-area-tabs [data-s4="viewStats"]');assert.equal(await area(),"perfil");assert.ok(await page.$("#evo-boss-statistics"));assert.equal(await page.$("#view .evo-boss"),null);
  await click('.orb-area-tabs [data-s4="mentorOpen"]');assert.ok(await page.$("#view .evo-boss"));

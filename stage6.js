@@ -195,6 +195,11 @@ function currentGoalRelations(g){
  const tasks=P.model.entries.filter(x=>x.goalId===g.id&&!x.archivedAt);
  return {cycles,tasks};
 }
+function goalDetails(g){
+ const list=Array.isArray(g.steps)?g.steps:[],done=list.filter(x=>x.done).length,linked=currentGoalRelations(g);
+ return '<div class="profile-goal-details"><div class="row-between"><div><strong>Etapas</strong><small>'+done+' de '+list.length+' concluídas · '+linked.tasks.length+' atividade(s) · '+linked.cycles.length+' ciclo(s)</small></div>'+(!g.archived?'<button class="btn small" data-s6="newStep" data-goal="'+A(g.id)+'">+ Etapa</button>':"")+'</div>'+
+ (list.length?'<div class="s6-step-list">'+list.map(x=>'<div class="s6-step">'+(g.archived?'<span aria-hidden="true">'+(x.done?'✓':'○')+'</span>':'<button class="s6-tick '+(x.done?'done':'')+'" data-s6="toggleStep" data-goal="'+A(g.id)+'" data-id="'+A(x.id)+'" aria-label="'+(x.done?'Desmarcar':'Concluir')+' etapa">'+(x.done?'✓':'○')+'</button>')+'<span class="'+(x.done?'s6-done':'')+'">'+E(x.title)+'</span>'+(!g.archived?'<button class="btn small ghost" data-s6="editStep" data-goal="'+A(g.id)+'" data-id="'+A(x.id)+'">Editar</button><button class="btn small ghost" data-s6="deleteStep" data-goal="'+A(g.id)+'" data-id="'+A(x.id)+'" aria-label="Excluir etapa">×</button>':"")+'</div>').join("")+'</div>':'<p class="note">Nenhuma etapa cadastrada.</p>')+'</div>';
+}
 function goalPanel(){
  const goals=s.goals.filter(g=>!g.archived);
  if(!goals.length)return "";
@@ -317,7 +322,7 @@ function openReviewForm(i){
  C.openModal("Agendar estudo recomendado",'<form id="s6-review-form" class="section-stack"><input type="hidden" name="index" value="'+i+'"><p class="note">'+E(rec.reason)+'</p><div class="field"><label>Assunto</label><input readonly value="'+A(g.discipline+(g.topic?" · "+g.topic:""))+'"></div><div class="form-grid"><div class="field"><label>Data</label><input name="date" type="date" value="'+A(date)+'" min="'+A(s.firstAccess)+'" required></div><div class="field"><label>Duração prevista (min)</label><input name="minutes" type="number" value="40" min="5" max="720" required></div></div><p class="note">Será criada uma sessão de reforço, sem avançar automaticamente nenhum ciclo. Você decide se deseja realizá-la.</p><div class="modal-footer"><button class="btn ghost" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Agendar sessão</button></div></form>');
 }
 function decorate(route,base){
- if(route==="perfil")return base+goalPanel();
+ if(route==="perfil")return window.OrbitaOrganize?.profileGoals?base:base+goalPanel();
  if(route==="disponibilidade")return base+busyPanel();
  if(route==="planejamento")return base+dayBusyPanel(s.date);
  if(route==="evolucao"&&(!window.OrbitaStage4?.section||window.OrbitaStage4.section()==="mentor"))return base+studyDecor();
@@ -390,6 +395,6 @@ document.addEventListener("submit",event=>{
   C.notify(e.message||"Confira os campos.");
  }
 });
-window.OrbitaStage6={decorate,inspect:{occupied,subtract,freeAvailability,warnCollisions,addBusy,removeBusy,saveStep,toggleStep,removeStep,analyzeStudy,currentGoalRelations,steps,updateBusy,deleteBusyGroup,groupedWeekly,busyDaysLabel,get model(){return X;}}};
+window.OrbitaStage6={decorate,goalDetails,inspect:{occupied,subtract,freeAvailability,warnCollisions,addBusy,removeBusy,saveStep,toggleStep,removeStep,analyzeStudy,currentGoalRelations,steps,updateBusy,deleteBusyGroup,groupedWeekly,busyDaysLabel,get model(){return X;}}};
 C.render();
 })();

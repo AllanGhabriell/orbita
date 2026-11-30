@@ -121,3 +121,9 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 5.65: testar invariância ao adicionar/remover sessão sem execução, maior tempo real sob contexto comparável, registros ausentes e parciais, disponibilidade reduzida, foco vinculado não cumprido e avaliações definitivas. Testar gráfico padrão e comparação recolhida, totais e filtros. Não declarar CI completo antes de confirmar. Pendências anteriores permanecem.
 
 5.65 r2: revisão do resumo individual de ciclos e dos avisos de exclusão; previsões de estudos não entram na cobrança por descarte. Teste study-real dedicado inclui invariância a duração prevista, pendências, não realizadas, registros parciais, disponibilidade e vínculo de objetivo. Renovação do identificador de cache.
+
+## 5.66 — Orientador, objetivos e navegação
+- Corrigir a ação Configurar em Estudos de hoje, mantendo a aparência do Início e a biblioteca de Organizar. A data consultada determina a semana de planejamento.
+- Reunir etapas na linha expansível do objetivo, com os mesmos IDs e ações, filtros e arquivo preservados. Limitar a altura somente quando houver conteúdo suficiente para rolar.
+- Orientador: leitura provisória de registros explícitos de hoje e referência datada à última nota recente se a semana ainda não tiver avaliação. As rotinas de consolidação e snapshots anteriores permanecem sem alteração. Não há migração SQL.
+- Testes previstos: mentor-live.test.mjs, browser-profile.test.mjs, browser-area-sections.test.mjs e suíte de regressão. A execução de testes e o deploy devem ser verificados separadamente; não considerar a inclusão de testes como execução.

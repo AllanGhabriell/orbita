@@ -79,3 +79,5 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 
 5.65 (substitui hierarquia 5.64): manter curva suave do tempo efetivamente estudado em destaque; gráfico comparativo de planejamento apenas em seção recolhida. Estudos mostra tempo, sessões concluídas sem denominador e média por dia com estudo. Grupos somente planejados ficam fora da lista de realizações. Preservar indicadores de cumprimento de focos, rotinas e tarefas. Início protegido.
+
+5.66: Meus objetivos apresenta etapas sob demanda na mesma linha lógica de cada objetivo; manter filtro, menu e acesso principal. A lista encolhe quando tem poucos resultados e rola ao exceder o limite. Objetivos arquivados têm etapas somente para consulta. Configurar em Estudos de hoje mantém o visual do Início e navega diretamente à semana correspondente. Nota anterior é datada e identificada, distinta da avaliação provisória corrente.
