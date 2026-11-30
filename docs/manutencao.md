@@ -137,3 +137,6 @@ Limites do primeiro acesso, indicador transitório, rolagem por pressão, abas p
 
 ## 5.69 — Pastas de estudo
 Atualizar versão/cache e documentação. Testar study-folders.test.mjs, browser-study-folders.test.mjs, sync-devices.test.mjs, regressão das rotas e cache. Dados existentes sem folders/folderId continuam independentes. Testar exclusão não destrutiva e preservação da identidade das sessões; nenhuma migração de banco. Validar publicação na main e Pages separadamente.
+
+## 5.70 — Integração de pastas
+Testar folder-integration.test.mjs, browser-folder-integration.test.mjs, study-folders, sync-devices, navegação, cache e histórico. Conferir IDs, reordenação, filtros sem pastas, pastas vazias, nomes iguais, exclusão protegida e rollback. Confirmar main e Pages separadamente. Sem alteração de banco, Início ou motor de avaliação.

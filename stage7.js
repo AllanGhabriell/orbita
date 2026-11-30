@@ -950,9 +950,9 @@ function homeButtons(id){
 }
 function historyRows(){return Object.values(timing.records).map(r=>({r,x:session(r.sessionId)})).filter(row=>row.x).sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||"")||(b.r.startedAt||"").localeCompare(a.r.startedAt||""));}
 function historyHtml(filter={}){
- const eligible=historyRows().filter(({x})=>(!filter.from||x.date>=filter.from)&&(!filter.to||x.date<=filter.to)&&(!filter.cycle||x.cycleId===filter.cycle)&&(!filter.discipline||x.discipline===filter.discipline));
+ const eligible=historyRows().filter(({x})=>(!filter.from||x.date>=filter.from)&&(!filter.to||x.date<=filter.to)&&(!filter.cycle||x.cycleId===filter.cycle)&&(!filter.discipline||x.discipline===filter.discipline)&&(!filter.folder||T.inStudyFolder?.(x.cycleId,filter.folder)));
  const match=window.OrbitaAgenda?.inspect?.matchTextRows;
- const result=match?match(eligible,filter.q||"",({x})=>[x.discipline,x.topic,x.area].filter(Boolean).join(" ")):{list:eligible,similar:false};
+ const result=match?match(eligible,filter.q||"",({x})=>[x.discipline,x.topic,x.area,T.cycle?.(x.cycleId)?.title,T.folder?.(T.folderOf?.(T.cycle?.(x.cycleId)))?.title].filter(Boolean).join(" ")):{list:eligible,similar:false};
  const rows=result.list.slice(0,filter.limit||40);
  if(!rows.length)return '<p class="note">Ainda não há sessões cronometradas.</p>';
  return (result.similar?'<p class="note">Resultados semelhantes:</p>':"")+'<div class="s7-history"><strong>Histórico das sessões · '+result.list.length+'</strong>'+

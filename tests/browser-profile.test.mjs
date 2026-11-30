@@ -29,7 +29,7 @@ try{
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
 
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>window.ORBITA_VERSION==="5.69"&&window.OrbitaBootState==="ready",{timeout:20000});
+ await page.waitForFunction(()=>window.ORBITA_VERSION==="5.70"&&window.OrbitaBootState==="ready",{timeout:20000});
  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.state.goals.push(...Array.from({length:55},(_,i)=>({id:"testgoal-"+i,title:i===0?"Revisar eletrônica":"Objetivo "+i,area:"Estudos",description:"",deadline:"",archived:i===54,createdAt:C.today()+"T12:00:00Z"})));C.save();C.go("perfil");});
  const click=async sel=>{await page.waitForSelector(sel,{visible:true});await page.click(sel);};
  assert.equal(await page.$$eval(".profile-goals .org-row",n=>n.length),40);

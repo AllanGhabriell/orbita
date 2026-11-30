@@ -86,11 +86,43 @@ function saveFolder(title,id=""){
  const x={id:unique(),title:name,archived:false,createdAt:now()};db.folders.push(x);return x;
 }
 function archiveFolder(id){const x=folder(id);if(!x)throw Error("Pasta não encontrada.");x.archived=!x.archived;return x;}
-function deleteFolder(id){if(!folder(id))throw Error("Pasta não encontrada.");for(const c of orgCycles(id))moveCycle(c.id,"");db.folders=db.folders.filter(x=>x.id!==id);}
-function moveCycle(id,destination="",before=""){
+const NO_FOLDER="@none";
+function normalizedFolder(value){return value===NO_FOLDER&&db.folders.length?value:folder(value)?.id||"";}
+function inStudyFolder(cycleId,value){const f=normalizedFolder(value);return !f||(f===NO_FOLDER?!folderOf(cycle(cycleId)):folderOf(cycle(cycleId))===f);}
+function folderChoices(){return [["","Todos"],...db.folders.map(x=>[x.id,x.title+(x.archived?" · Arquivada":"")]),[NO_FOLDER,"Sem pasta"]];}
+function readFolderFilter(scope){try{return normalizedFolder(localStorage.getItem("orbita:folder-filter:"+scope)||"");}catch{return "";}}
+function rememberFolderFilter(scope,value){const v=normalizedFolder(value);try{localStorage.setItem("orbita:folder-filter:"+scope,v);}catch{}return v;}
+function cycleProtection(id){
+ const c=cycle(id);if(!c)return false;const subjects=new Set(db.subjects.filter(x=>x.cycleId===id).map(x=>x.id));
+ return !!(c.history?.length||db.sessions.some(x=>x.cycleId===id||subjects.has(x.subjectId))||
+ Object.values(s.evolution?.closed||{}).some(d=>(d.studies||[]).some(x=>x.cycleId===id||subjects.has(x.subjectId)))||
+ db.templates.some(t=>(t.items||[]).some(x=>x.cycleId===id||subjects.has(x.subjectId)))||
+ (s.reminders||[]).some(r=>r.link&&(r.link.cycleId===id||r.link.scope==="cycle"&&r.link.id===id||r.link.scope==="next"&&subjects.has(r.link.id))));
+}
+function cycleTimerActive(id){return db.sessions.some(x=>x.cycleId===id&&x.id===s.timing?.active?.sessionId);}
+function folderDeletionPreview(id){if(!folder(id))throw Error("Pasta não encontrada.");const list=orgCycles(id);return {total:list.length,protected:list.filter(c=>cycleProtection(c.id)).length,active:list.some(c=>cycleTimerActive(c.id))};}
+function removeCycleStructure(id){
+ const c=cycle(id);if(!c)return "missing";
+ if(cycleTimerActive(id))throw Error("Encerre o cronômetro deste ciclo antes de excluir.");
+ if(cycleProtection(id)){c.archived=true;c.paused=false;logs("cycle_archived",{cycleId:id,reason:"protected"});return "archived";}
+ const ids=new Set(db.subjects.filter(x=>x.cycleId===id).map(x=>x.id));db.topics=db.topics.filter(t=>!ids.has(t.subjectId));db.subjects=db.subjects.filter(x=>x.cycleId!==id);db.cycles=db.cycles.filter(x=>x.id!==id);logs("cycle_deleted",{cycleId:id});return "deleted";
+}
+function deleteFolder(id,withCycles=false){
+ const info=folderDeletionPreview(id),children=orgCycles(id);
+ if(withCycles&&info.active)throw Error("Encerre o cronômetro antes de excluir a pasta com os ciclos.");
+ let deleted=0,archived=0;
+ for(const c of children){if(withCycles){const result=removeCycleStructure(c.id);if(result==="deleted"){deleted++;continue;}if(result==="archived")archived++;}moveCycle(c.id,"");}
+ db.folders=db.folders.filter(x=>x.id!==id);return {deleted,archived,kept:children.length-deleted-archived};
+}
+function structureTransaction(fn){
+ const keys=["folders","cycles","subjects","topics","events"],old=Object.fromEntries(keys.map(k=>[k,clone(db[k])]));
+ try{const result=fn();if(save()===false)throw Error("Não foi possível salvar. Nenhuma alteração foi mantida.");return result;}
+ catch(err){for(const k of keys)db[k]=old[k];throw err;}
+}
+function moveCycle(id,destination="",before){
  const c=cycle(id);if(!c)throw Error("Ciclo não encontrado.");
  if(destination&&!folder(destination))throw Error("Pasta não encontrada.");
- if(before===id)return c;
+ if(before===id||before===undefined&&folderOf(c)===destination)return c;
  const target=before?cycle(before):null;if(before&&(!target||folderOf(target)!==destination))throw Error("Destino inválido.");
  c.folderId=destination;
  const list=orgCycles(destination).filter(x=>x.id!==id),index=target?list.findIndex(x=>x.id===target.id):list.length;
@@ -555,17 +587,20 @@ function deleteSession(id){
 }
 function summarize(filter={}){
  const frozen=Object.values(s.evolution?.closed||{}).flatMap(snap=>(snap.studies||[]).map(x=>({...x,date:snap.date,methodLabel:x.method,cycleLabel:x.cycle,methodId:"",archived:false})));
- const entries=[...db.sessions.filter(x=>!x.archived&&!s.evolution?.closed?.[x.date]),...frozen].filter(x=>(!filter.from||x.date>=filter.from)&&(!filter.to||x.date<=filter.to)&&(!filter.cycleId||x.cycleId===filter.cycleId)&&(!filter.area||x.area===filter.area));
+ const entries=[...db.sessions.filter(x=>!x.archived&&!s.evolution?.closed?.[x.date]),...frozen].filter(x=>(!filter.from||x.date>=filter.from)&&(!filter.to||x.date<=filter.to)&&(!filter.cycleId||x.cycleId===filter.cycleId)&&(!filter.area||x.area===filter.area)&&inStudyFolder(x.cycleId,filter.folder));
  const planned=entries.reduce((sum,x)=>sum+Number(x.plannedMin||0),0);
  const actual=entries.reduce((sum,x)=>sum+Number(x.actualMin||0),0);
  const actualRecorded=entries.filter(x=>x.actualMin!=null).length;
- const groups={areas:{},disciplines:{},topics:{},methods:{},cycles:{}};
+ const groups={areas:{},disciplines:{},topics:{},methods:{},cycles:{},folders:{}};
+ const folderGroups=new Map(),cycleGroups=new Map();
  function inc(key,name,x){let k=name||"Não especificado";if(!groups[key][k])groups[key][k]={minutes:0,sessions:0,completed:0,recorded:0};const v=groups[key][k];v.sessions++;if(x.status==="done")v.completed++;if(x.actualMin!=null){v.minutes+=Number(x.actualMin);v.recorded++;}}
  for(const x of entries){
   inc("areas",x.area,x);inc("disciplines",x.discipline,x);inc("topics",x.topic,x);
   inc("methods",x.methodLabel||method(x.methodId)?.title||"Sem modalidade",x);
   inc("cycles",x.cycleLabel||cycle(x.cycleId)?.title||(x.cycleId?"Ciclo arquivado":"Complementar independente"),x);
+  const f=folder(folderOf(cycle(x.cycleId))),key=f?.id||NO_FOLDER;const cid=x.cycleId||"@independent",label=cycle(x.cycleId)?.title||x.cycleLabel||(x.cycleId?"Ciclo arquivado":"Complementar independente");let cg=cycleGroups.get(cid);if(!cg){cg={id:cid,title:label,path:f?.title||"Sem pasta",minutes:0,sessions:0,completed:0,recorded:0};cycleGroups.set(cid,cg);}cg.sessions++;if(x.status==="done")cg.completed++;if(x.actualMin!=null){cg.minutes+=Number(x.actualMin);cg.recorded++;}let g=folderGroups.get(key);if(!g){g={id:key,title:f?.title||"Sem pasta",minutes:0,sessions:0,completed:0,recorded:0};folderGroups.set(key,g);}g.sessions++;if(x.status==="done")g.completed++;if(x.actualMin!=null){g.minutes+=Number(x.actualMin);g.recorded++;}
  }
+ groups.folders=Object.fromEntries(folderGroups);groups.cycleIdentities=Object.fromEntries(cycleGroups);
  return {sessions:entries.length,completed:entries.filter(x=>x.status==="done").length,inProgress:entries.filter(x=>x.status==="progress").length,notDone:entries.filter(x=>x.status==="notdone").length,pending:entries.filter(x=>x.status==="pending").length,plannedMin:planned,actualMin:actual,actualRecorded,daysWithStudy:new Set(entries.filter(x=>Number(x.actualMin)>0).map(x=>x.date)).size,unrecorded:entries.filter(x=>x.status!=="notdone"&&x.actualMin==null).length,groups};
 }
 function loadFor(date){
@@ -710,7 +745,11 @@ function methodsView(){
  (methods.length?'<div class="task-list study-method-list">'+methods.map(x=>'<div class="task-row study-method-row"><div class="task-mark">◈</div><div class="task-main"><strong>'+E(x.title)+'</strong><div class="task-meta">'+E(x.description||"Sem descrição")+(x.archived?" · arquivada":"")+'</div></div><div class="task-actions study-method-actions"><button class="btn small ghost" data-s3="editMethod" data-id="'+A(x.id)+'">Editar</button><button class="btn small ghost" data-s3="copyMethod" data-id="'+A(x.id)+'">Copiar</button><button class="btn small ghost" data-s3="archiveMethod" data-id="'+A(x.id)+'">'+(x.archived?"Reativar":"Arquivar")+'</button><button class="btn small danger" data-s3="deleteMethod" data-id="'+A(x.id)+'">Excluir</button></div></div>').join("")+'</div>':'<p class="note">Nenhuma modalidade cadastrada. Exemplos opcionais: teoria, questões, revisão, flashcards, Feynman e laboratório.</p>')+'</section>';
 }
 // Plano da semana: só planejamento. Nenhuma execução é permitida nesta tela.
-let plannerWeek=s.date,plannerSelectedDate=s.date,plannerSelection=new Set(),plannerScrollToken=0;
+let plannerWeek=s.date,plannerSelectedDate=s.date,plannerSelection=new Set(),plannerScrollToken=0,plannerFolder=readFolderFilter("planner");
+function setPlannerFolder(value){plannerFolder=rememberFolderFilter("planner",value);plannerSelection.clear();}
+function openFolderPlanner(value){setPlannerFolder(value);openPlannerAt(day());}
+function visiblePlanEntries(date){return planDayEntries(date).filter(x=>inStudyFolder(x.cycleId,plannerFolder));}
+function plannerFolderControl(){return db.folders.length?'<label class="study-plan-folder">Pasta <select id="s3-plan-folder" aria-label="Filtrar por pasta">'+folderChoices().map(([id,title])=>'<option value="'+A(id)+'" '+(id===plannerFolder?"selected":"")+'>'+E(title)+'</option>').join("")+'</select></label>':"";}
  const clampPlannerDate=date=>datesOkay(date)&&date>=first()?date:first();
  const canPreviousStudyWeek=()=>planWeekStart(plannerWeek)>planWeekStart(first());
  function setPlannerDate(date){plannerWeek=clampPlannerDate(date);plannerSelectedDate=plannerWeek;}
@@ -752,38 +791,38 @@ function plannerNavigation(){
  '<label class="study-plan-date-pick">Ir para <input type="date" id="s3-plan-go-date" value="'+A(plannerWeek)+'" min="'+A(first())+'"></label></div>';
 }
 function plannerPreview(date){
- const entries=planDayEntries(date),load=loadFor(date);
+ const entries=visiblePlanEntries(date),load=loadFor(date);
  return '<section class="card study-plan-preview"><div class="card-head"><h2>Prévia do Início · '+E(fmt(date,false))+'</h2>'+tag(entries.length+" sessões")+'</div>'+
  (entries.length?'<div class="study-plan-preview-items">'+entries.map(x=>'<div class="study-plan-preview-item"><strong>Sessão '+sessionOrdinal(x)+'</strong><span class="study-plan-preview-subject">'+E(plannerLabel(x))+'</span><span>'+E(cycle(x.cycleId)?.title||x.area||"Estudo independente")+' · '+E(minuteLabel(x.plannedMin))+(x.rotationSlot?" · previsão sujeita ao progresso":"")+'</span></div>').join("")+'</div>':'<p class="note">Esse dia ainda não tem estudos programados.</p>')+
- '<p class="note">Carga: '+E(minuteLabel(load.studyPlanned))+'</p></section>';
+ '<p class="note">Carga: '+E(minuteLabel(plannerFolder?entries.reduce((n,x)=>n+Number(x.plannedMin||0),0):load.studyPlanned))+'</p></section>';
 }
 function plannerView(){
- plannerWeek=clampPlannerDate(plannerWeek);plannerSelectedDate=clampPlannerDate(plannerSelectedDate);
+ plannerWeek=clampPlannerDate(plannerWeek);plannerSelectedDate=clampPlannerDate(plannerSelectedDate);plannerFolder=normalizedFolder(plannerFolder);
  const start=planWeekStart(plannerWeek),dates=planWeekDates(plannerWeek);
- const count=dates.filter(d=>d>=first()).reduce((n,d)=>n+planDayEntries(d).length,0);
- const minutes=dates.filter(d=>d>=first()).reduce((n,d)=>n+loadFor(d).studyPlanned,0);
+ const count=dates.filter(d=>d>=first()).reduce((n,d)=>n+visiblePlanEntries(d).length,0);
+ const minutes=dates.filter(d=>d>=first()).reduce((n,d)=>n+(plannerFolder?visiblePlanEntries(d).reduce((sum,x)=>sum+Number(x.plannedMin||0),0):loadFor(d).studyPlanned),0);
  const weekdayCards=dates.map((date,i)=>{
   if(date<first())return '<div class="study-plan-day is-unavailable" aria-disabled="true"><div class="study-plan-day-head"><span class="study-plan-day-title"><strong>'+plannerDow[i]+'</strong><small>'+E(spanDate(date))+'</small></span></div><div class="study-plan-day-items"><p class="study-plan-placeholder">Antes do primeiro acesso</p></div></div>';
-  const items=planDayEntries(date),daily=loadFor(date),finished=blocked(date),past=date<day(),today=date===day(),
+  const items=visiblePlanEntries(date),daily=loadFor(date),finished=blocked(date),past=date<day(),today=date===day(),
    remaining=daily.available>0&&daily.totalPlanned>daily.available;
   const plan=items.map((x,j)=>{
    const c=cycle(x.cycleId),m=method(x.methodId),chosen=plannerSelection.has(x.id);
    const editable=x.status==="pending"&&!finished&&!past;
    const badgeLabel=x.status==="done"?"Concluída":x.status==="notdone"?"Não realizada":x.status==="progress"?"Em andamento":x.rotationSlot?"Previsão do ciclo":sessionModeLabel(x);
-   return '<div class="study-plan-item '+(chosen?"is-selected ":"")+(editable?"is-editable":"")+(past?" is-history":"")+(x.status==="notdone"?" is-notdone":"")+'" data-plan-id="'+A(x.id)+'" draggable="true" title="'+(past?"Arraste para copiar":"Arraste para copiar ou mover")+'"><div class="study-plan-item-top"><span class="study-plan-grip" aria-hidden="true">⠿</span><div class="study-plan-item-body"><strong>Sessão '+(j+1)+'</strong><span class="study-plan-item-subject">'+E(plannerLabel(x))+'</span><small>'+E(c?.title||x.area||"Estudo independente")+' · '+E(minuteLabel(x.plannedMin))+(m?' · '+E(m.title):"")+(x.topic?' · '+E(x.topic):"")+'</small></div><span class="study-plan-status">'+E(badgeLabel)+'</span></div>'+
+   return '<div class="study-plan-item '+(chosen?"is-selected ":"")+(editable?"is-editable":"")+(past?" is-history":"")+(x.status==="notdone"?" is-notdone":"")+'" data-plan-id="'+A(x.id)+'" draggable="true" title="'+(past?"Arraste para copiar":"Arraste para copiar ou mover")+'"><div class="study-plan-item-top"><span class="study-plan-grip" aria-hidden="true">⠿</span><div class="study-plan-item-body"><strong>Sessão '+(plannerFolder?planDayEntries(date).findIndex(q=>q.id===x.id)+1:j+1)+'</strong><span class="study-plan-item-subject">'+E(plannerLabel(x))+'</span><small>'+E(c?.title||x.area||"Estudo independente")+' · '+E(minuteLabel(x.plannedMin))+(m?' · '+E(m.title):"")+(x.topic?' · '+E(x.topic):"")+'</small></div><span class="study-plan-status">'+E(badgeLabel)+'</span></div>'+
  '<button type="button" class="btn small ghost study-plan-context-trigger" data-s3="planContext" data-id="'+A(x.id)+'" aria-label="Opções da sessão" title="Opções da sessão">⋯</button>'+'</div>';
   }).join("");
-  return '<div class="study-plan-day '+(today?"is-today":past?"is-past":"is-future")+(past&&!finished?" is-awaiting-review":"")+'" data-plan-date="'+A(date)+'" '+(past&&!finished?'aria-label="Dia aguardando revisão" title="Dia aguardando revisão"':"")+'><div class="study-plan-day-head"><button class="study-plan-day-title" data-s3="planPreviewDay" data-date="'+A(date)+'"><strong>'+plannerDow[i]+(today?' · HOJE':'')+'</strong><small>'+E(spanDate(date))+'</small></button><span class="study-plan-day-total">'+items.length+' · '+E(minuteLabel(daily.studyPlanned))+'</span><button type="button" class="btn small ghost study-day-context-trigger" data-s3="planDayContext" data-date="'+A(date)+'" title="Opções do dia" aria-label="Opções do dia">⋯</button></div>'+
+  return '<div class="study-plan-day '+(today?"is-today":past?"is-past":"is-future")+(past&&!finished?" is-awaiting-review":"")+'" data-plan-date="'+A(date)+'" '+(past&&!finished?'aria-label="Dia aguardando revisão" title="Dia aguardando revisão"':"")+'><div class="study-plan-day-head"><button class="study-plan-day-title" data-s3="planPreviewDay" data-date="'+A(date)+'"><strong>'+plannerDow[i]+(today?' · HOJE':'')+'</strong><small>'+E(spanDate(date))+'</small></button><span class="study-plan-day-total">'+items.length+' · '+E(minuteLabel(plannerFolder?items.reduce((n,x)=>n+Number(x.plannedMin||0),0):daily.studyPlanned))+'</span><button type="button" class="btn small ghost study-day-context-trigger" data-s3="planDayContext" data-date="'+A(date)+'" title="Opções do dia" aria-label="Opções do dia">⋯</button></div>'+
   (remaining?'<p class="study-plan-overload">Carga acima da disponibilidade</p>':"")+
   '<div class="study-plan-day-items">'+(plan||'<p class="study-plan-placeholder">Sem sessões</p>')+'</div>'+
   (finished||past?'':'<div class="study-plan-day-footer"><button class="btn small primary" data-s3="planAdd" data-date="'+A(date)+'">+ Estudo</button></div>')+'</div>';
  }).join("");
  const hasSelection=plannerSelection.size;
  return '<div class="hero-row"><div><h1>Estudos</h1></div><div class="row"><button class="btn primary" data-s3="planAdd" data-date="'+A(plannerSelectedDate)+'">+ Estudo</button><button class="btn ghost" data-s3="openLibrary">Biblioteca</button><button class="btn ghost" data-s3="backStudies">Ciclos</button></div></div>'+
- '<section class="card study-plan-toolbar"><div><h2>Semana de '+E(spanDate(start))+' → '+E(spanDate(dates[6]))+'</h2><p class="note">'+count+' sessão(ões) · '+E(minuteLabel(minutes))+' de estudos previstos</p></div>'+plannerNavigation()+
+ '<section class="card study-plan-toolbar"><div><h2>Semana de '+E(spanDate(start))+' → '+E(spanDate(dates[6]))+'</h2><p class="note">'+count+' sessão(ões) · '+E(minuteLabel(minutes))+' de estudos previstos</p></div>'+plannerNavigation()+plannerFolderControl()+
  '<div class="study-plan-tools"><button class="btn small primary" data-s3="planCopyWeek">Copiar semana</button><button class="btn small ghost" data-s3="planBatch">Distribuir sessões</button><details class="study-plan-toolbar-more"><summary>Modelos de semana</summary><div class="study-plan-toolbar-more-content"><button class="btn small ghost" data-s3="planSaveTemplate">Salvar modelo</button><button class="btn small ghost" data-s3="planUseTemplate">Aplicar modelo</button></div></details>'+
  (hasSelection?'<button class="btn small primary" data-s3="planBulk">Editar '+hasSelection+' selecionada(s)</button><button class="btn small danger" data-s3="planRemoveSelected">Excluir selecionadas</button><button class="btn small ghost" data-s3="planUnselect">Cancelar seleção</button>':"")+
- (plannerUndo?'<button class="btn small ghost" data-s3="planUndo">↶ Desfazer última edição</button>':"")+'</div></section>'+
+ (plannerUndo?'<button class="btn small ghost" data-s3="planUndo">↶ Desfazer última edição</button>':"")+'</div>'+(plannerFolder?'<p class="note">Copiar dia, semana ou modelo considera todas as sessões.</p>':"")+'</section>'+
  '<div class="study-plan-week">'+weekdayCards+'</div>'+
  plannerPreview(plannerSelectedDate)+
  "";
@@ -858,22 +897,48 @@ function methodModal(id){
  modal(x?"Editar modalidade":"Nova modalidade",'<form id="s3-method" class="section-stack"><input name="id" value="'+A(id||"")+'" type="hidden">'+field("Nome","title",x?.title||"","text",'required maxlength="80" placeholder="Ex.: Revisão ativa"')+'<div class="field"><label>Descrição opcional</label><textarea name="description" maxlength="500">'+E(x?.description||"")+'</textarea></div><div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div></form>');
 }
 // Formulários rápidos: área/objetivo/matéria vêm da biblioteca, nunca de digitação livre.
-function planQuickModal(id="",presetDate=""){
+function eligiblePlanCycles(){return db.cycles.filter(c=>!c.archived&&activeSubjects(c).length);}
+function cycleFolderOptions(cycles,value,emptyLabel=""){
+ const option=c=>'<option value="'+A(c.id)+'" '+(c.id===value?"selected":"")+'>'+E(c.title)+'</option>';
+ const first=emptyLabel?'<option value="" '+(!value?"selected":"")+'>'+E(emptyLabel)+'</option>':"";
+ if(!db.folders.length)return first+cycles.map(option).join("");
+ const grouped=db.folders.map(f=>({label:f.title,items:cycles.filter(c=>folderOf(c)===f.id)})).filter(g=>g.items.length);
+ const loose=cycles.filter(c=>!folderOf(c));if(loose.length)grouped.push({label:"Sem pasta",items:loose});
+ return first+grouped.map(g=>'<optgroup label="'+A(g.label)+'">'+g.items.map(option).join("")+'</optgroup>').join("");
+}
+function folderSelection(scope,preferred="",fallback=""){
+ const saved=normalizedFolder(fallback||readFolderFilter(scope));
+ return preferred&&!inStudyFolder(preferred,saved)?normalizedFolder(folderOf(cycle(preferred))||NO_FOLDER):saved;
+}
+function folderField(scope,value){return db.folders.length?'<div class="field"><label for="s3-'+scope+'-folder">Pasta</label><select id="s3-'+scope+'-folder" data-study-folder="'+scope+'">'+folderChoices().map(([id,title])=>'<option value="'+A(id)+'" '+(id===value?"selected":"")+'>'+E(title)+'</option>').join("")+'</select></div>':"";}
+function updateFolderCycles(el){
+ const scope=el.dataset.studyFolder,form=el.closest("form"),select=form?.querySelector('[name="cycleId"]');if(!select)return;
+ const value=rememberFolderFilter(scope,el.value),choices=eligiblePlanCycles().filter(c=>inStudyFolder(c.id,value));
+ const old=select.value,next=choices.some(c=>c.id===old)?old:scope==="bulk"?"":choices[0]?.id||"";
+ select.innerHTML=cycleFolderOptions(choices,next,scope==="bulk"?"Manter ciclos atuais":choices.length?"":"Nenhum ciclo disponível");
+ select.value=next;
+ if(scope==="quick"){if(next)updateQuickFields(old===next?"mode":"cycle");else{const meta=$("s3-quick-meta");if(meta)meta.textContent="Nenhum ciclo disponível nesta pasta.";for(const key of ["subjectId","topicId"]){const field=form.querySelector('[name="'+key+'"]');if(field)field.innerHTML='<option value="">Selecione um ciclo</option>';}}}
+ else if(scope==="bulk")updateBulkFields();
+ else if(scope==="batch"&&next&&old!==next)form.querySelector('[name="plannedMin"]').value=cycle(next)?.defaultMin||90;
+}
+function planQuickModal(id="",presetDate="",preferredCycle=""){
  const x=id?session(id):null;
  if(x){planIsEditable(x);if(!x.cycleId)return sessionModal(id);}
- const cycles=db.cycles.filter(z=>!z.archived&&activeSubjects(z).length);
- const selected=cycle(x?.cycleId)||cycles[0];
+ const all=eligiblePlanCycles(),preferred=x?.cycleId||preferredCycle,folderValue=folderSelection("quick",preferred,plannerFolder);
+ const cycles=all.filter(c=>inStudyFolder(c.id,folderValue));
+ if(x&&preferred&&!cycles.some(c=>c.id===preferred)&&cycle(preferred))cycles.unshift(cycle(preferred));
+ const selected=cycles.find(c=>c.id===preferred)||cycles[0]||all[0];
  if(!selected){notify("Cadastre um ciclo com matérias na Biblioteca antes de planejar.");screen="library";C.go("estudos");return;}
  const mode=x?(x.rotationSlot?"rotation":"specific"):"rotation",dt=presetDate||x?.date||s.date;
  const chosen=x?.subjectId||"",sub=subject(chosen);
- const cycleOptions=cycles.map(z=>'<option value="'+A(z.id)+'" '+(selected.id===z.id?"selected":"")+'>'+E(z.title)+'</option>').join("");
- const subOpts=studiedSubjects(selected).filter(z=>!z.archived).map(z=>'<option value="'+A(z.id)+'" '+(sub?.id===z.id?"selected":"")+'>'+E(z.title)+(z.paused?" (pausada)":"")+'</option>').join("");
+ const cycleOptions=cycleFolderOptions(cycles,cycles.length?selected.id:"",cycles.length?"":"Nenhum ciclo disponível");
+ const subOpts=(cycles.length?studiedSubjects(selected):[]).filter(z=>!z.archived).map(z=>'<option value="'+A(z.id)+'" '+(sub?.id===z.id?"selected":"")+'>'+E(z.title)+(z.paused?" (pausada)":"")+'</option>').join("");
  const topicOpts=sub?planTopics(sub.id).map(t=>'<option value="'+A(t.id)+'" '+(x?.topicId===t.id?"selected":"")+'>'+E(t.title)+'</option>').join(""):"";
  const methodOpts=db.methods.filter(m=>!m.archived||m.id===x?.methodId).map(m=>'<option value="'+A(m.id)+'" '+(m.id===x?.methodId?"selected":"")+'>'+E(m.title)+'</option>').join("");
  modal(x?"Editar planejamento":"Adicionar estudo ao dia",
   '<form id="s3-quick" class="section-stack"><input name="id" type="hidden" value="'+A(x?.id||"")+'">'+
-  '<div class="field"><label>Ciclo</label><select name="cycleId" id="s3-quick-cycle" required>'+cycleOptions+'</select></div>'+
-  '<div class="study-quick-cycle-meta" id="s3-quick-meta">Área: '+E(selected.area)+' · '+E(s.goals.find(g=>g.id===selected.goalId)?.title||"Sem objetivo vinculado")+'</div>'+
+  folderField("quick",folderValue)+'<div class="field"><label>Ciclo</label><select name="cycleId" id="s3-quick-cycle" required>'+cycleOptions+'</select></div>'+
+  '<div class="study-quick-cycle-meta" id="s3-quick-meta">'+(cycles.length?"Área: "+E(selected.area)+" · "+E(s.goals.find(g=>g.id===selected.goalId)?.title||"Sem objetivo vinculado"):"Nenhum ciclo disponível nesta pasta.")+'</div>'+
   '<div class="field"><label>O que estudar?</label><select name="mode" id="s3-quick-mode"><option value="rotation" '+(mode==="rotation"?"selected":"")+'>Seguir a sequência do ciclo</option><option value="specific" '+(mode==="specific"?"selected":"")+'>Matéria específica (sem avançar o ciclo)</option></select></div>'+
   '<div class="field" id="s3-quick-subject-field" '+(mode==="rotation"?"hidden":"")+'><label>Matéria cadastrada</label><select name="subjectId" id="s3-quick-subject"><option value="">Selecione uma matéria</option>'+subOpts+'</select></div>'+
   '<div class="field" id="s3-quick-topic-field" '+(mode==="rotation"?"hidden":"")+'><label>Assunto cadastrado (opcional)</label><select name="topicId" id="s3-quick-topic"><option value="">Sem assunto definido</option>'+topicOpts+'</select></div>'+
@@ -955,13 +1020,13 @@ function planMoveModal(id){
 }
 function planBulkModal(){
  if(!plannerSelection.size)return notify("Selecione primeiro as sessões.");
- const cycles=db.cycles.filter(x=>!x.archived&&activeSubjects(x).length);
+ const folderValue=folderSelection("bulk","",plannerFolder),cycles=eligiblePlanCycles().filter(c=>inStudyFolder(c.id,folderValue));
  modal("Editar sessões selecionadas",'<form id="s3-plan-bulk" class="section-stack">'+
  '<p class="note">Alterações aplicadas às '+plannerSelection.size+' sessões selecionadas. Deixe campos em branco para manter o valor atual.</p>'+
  field("Mover todas para a data (opcional)","date","","date",'min="'+A(first())+'"')+
  field("Duração para todas, em minutos (opcional)","plannedMin","","number",'min="1" max="720"')+
  '<div class="field"><label>Matéria / ciclo</label><select name="mode" id="s3-bulk-mode"><option value="keep">Manter a matéria e o ciclo de cada sessão</option><option value="rotation">Seguir um ciclo selecionado</option><option value="specific">Escolher matéria específica</option></select></div>'+
- '<div id="s3-bulk-target" hidden><div class="field"><label>Ciclo de destino</label><select name="cycleId" id="s3-bulk-cycle"><option value="">Manter ciclos atuais</option>'+cycles.map(x=>'<option value="'+A(x.id)+'">'+E(x.title)+'</option>').join("")+'</select></div>'+
+ '<div id="s3-bulk-target" hidden>'+folderField("bulk",folderValue)+'<div class="field"><label>Ciclo de destino</label><select name="cycleId" id="s3-bulk-cycle">'+cycleFolderOptions(cycles,"","Manter ciclos atuais")+'</select></div>'+
  '<div class="field" id="s3-bulk-subject-wrap" hidden><label>Matéria cadastrada</label><select name="subjectId" id="s3-bulk-subject"><option value="">Selecione uma matéria</option></select></div></div>'+
  '<p class="study-batch-error" id="s3-plan-error" role="alert" hidden></p>'+
  '<div class="modal-footer"><button class="btn ghost" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Aplicar às selecionadas</button></div></form>');
@@ -989,13 +1054,14 @@ function planTemplateModal(mode){
  '<div class="modal-footer"><button class="btn ghost" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Aplicar planejamento</button></div></form>');
 }
 function batchModal(preferredCycle=""){
- const selected=db.cycles.find(x=>x.id===preferredCycle&&!x.archived&&activeSubjects(x).length)||db.cycles.find(x=>!x.archived&&activeSubjects(x).length);
+ const all=eligiblePlanCycles(),folderValue=folderSelection("batch",preferredCycle,plannerFolder),cycles=all.filter(c=>inStudyFolder(c.id,folderValue));
+ const selected=cycles.find(x=>x.id===preferredCycle)||cycles[0]||all[0];
  if(!selected)return notify("Crie um ciclo e ative ao menos uma matéria antes de planejar sessões.");
  const start=s.date<first()?first():s.date,end=add(start,6);
- const options=db.cycles.filter(x=>!x.archived&&activeSubjects(x).length).map(x=>'<option value="'+A(x.id)+'" '+(selected.id===x.id?"selected":"")+'>'+E(x.title)+'</option>').join("");
+ const options=cycleFolderOptions(cycles,cycles.length?selected.id:"",cycles.length?"":"Nenhum ciclo disponível");
  const weekdays=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
  const days=weekdays.map((x,i)=>'<label class="study-batch-day"><input type="checkbox" name="weekdays" value="'+i+'" '+(i>=1&&i<=5?"checked":"")+'><span>'+x+'</span></label>').join("");
- modal("Distribuir sessões de estudo",'<form id="s3-batch" class="section-stack"><div class="field"><label>Ciclo de estudo</label><select name="cycleId" required>'+options+'</select></div>'+
+ modal("Distribuir sessões de estudo",'<form id="s3-batch" class="section-stack">'+folderField("batch",folderValue)+'<div class="field"><label>Ciclo de estudo</label><select name="cycleId" required>'+options+'</select></div>'+
  '<div class="form-grid">'+field("De","fromDate",start,"date",'min="'+A(first())+'" required')+field("Até (máximo 31 dias)","toDate",end,"date",'min="'+A(first())+'" required')+'</div>'+
  '<div class="form-grid">'+field("Sessões por dia","count",1,"number",'min="1" max="12" required')+field("Minutos por sessão","plannedMin",selected.defaultMin||90,"number",'min="1" max="720" required')+'</div>'+
  '<div class="study-batch-days"><strong>Dias da semana</strong><div class="study-batch-shortcuts"><button class="btn small ghost" type="button" data-s3="batchWeekdays">Segunda a sexta</button><button class="btn small ghost" type="button" data-s3="batchAll">Todos os dias</button><button class="btn small ghost" type="button" data-s3="batchClear">Limpar</button></div><div class="study-batch-days-grid">'+days+'</div></div>'+
@@ -1014,7 +1080,7 @@ function sessionModal(id,overrideCycle="",kind="",date=""){
  const options=db.cycles.filter(c=>!c.archived||c.id===x?.cycleId);
  const methods=db.methods.filter(m=>!m.archived||m.id===x?.methodId);
  let template='<form id="s3-session" class="section-stack"><input name="id" type="hidden" value="'+A(x?.id||"")+'">'+
- '<div class="form-grid"><div class="field"><label>Tipo de estudo</label><select name="kind" id="s3-kind"><option value="cycle" '+(selection==="cycle"?"selected":"")+'>Etapa do ciclo</option><option value="reinforcement" '+(selection==="reinforcement"?"selected":"")+'>Reforço / estudo extra</option><option value="supplement" '+(selection==="supplement"?"selected":"")+'>Complementar independente</option></select></div><div class="field"><label>Ciclo (opcional para complementar)</label><select name="cycleId" id="s3-cycle-choice">'+selectOptions(options,x?.cycleId||overrideCycle,"Sem ciclo")+'</select></div></div>'+
+ '<div class="form-grid"><div class="field"><label>Tipo de estudo</label><select name="kind" id="s3-kind"><option value="cycle" '+(selection==="cycle"?"selected":"")+'>Etapa do ciclo</option><option value="reinforcement" '+(selection==="reinforcement"?"selected":"")+'>Reforço / estudo extra</option><option value="supplement" '+(selection==="supplement"?"selected":"")+'>Complementar independente</option></select></div><div class="field"><label>Ciclo (opcional para complementar)</label><select name="cycleId" id="s3-cycle-choice">'+(screen==="planner"&&db.folders.length?cycleFolderOptions(options,x?.cycleId||overrideCycle,"Sem ciclo"):selectOptions(options,x?.cycleId||overrideCycle,"Sem ciclo"))+'</select></div></div>'+
  '<div class="form-grid"><div class="field"><label>Matéria do ciclo (opcional)</label><select name="subjectId" id="s3-subject-choice">'+selectOptions(firstCycle?studiedSubjects(firstCycle):[],selectedSub?.id,"Sem matéria")+'</select></div>'+field("Data do estudo","date",dateValue,"date",'min="'+A(first())+'" required')+'</div>'+
  '<div class="form-grid">'+field("Área / objetivo","area",x?.area||firstCycle?.area||"","text",'required maxlength="90" placeholder="ENEM, Eletrônica..."')+
  field("Matéria (classificação geral)","discipline",x?.discipline||selectedSub?.title||"","text",'required maxlength="90" placeholder="Matemática..."')+'</div>'+
@@ -1069,15 +1135,14 @@ let studySummaryHidden=false; try{studySummaryHidden=localStorage.getItem("orbit
 const actions={
  toggleStudySummary(el){studySummaryHidden=!studySummaryHidden;try{localStorage.setItem("orbita.studySummaryHidden",studySummaryHidden?"1":"0")}catch{} C.render();if(el)document.querySelector?.('[data-s3="toggleStudySummary"]')?.focus?.({preventScroll:true})},
  loadInfo(){C.openModal("Analisador de carga",'<p class="note">As horas vêm das sessões cadastradas. Atividades vinculadas a um foco são contadas uma única vez.</p>');},
- configureTodayStudies(){openPlannerAt(s.date,true);},
+ configureTodayStudies(){setPlannerFolder("");openPlannerAt(s.date,true);},
  openPlanner(){openPlannerAt(day());},
  openLibrary(){screen="library";C.go("estudos");},
  planPreviewDay(el){if(!datesOkay(el.dataset.date)||el.dataset.date<first())return;plannerSelectedDate=el.dataset.date;render();},
  planPrevWeek(){if(!canPreviousStudyWeek())return;setPlannerDate(add(planWeekStart(plannerWeek),-7));render();},
  planNextWeek(){setPlannerDate(add(planWeekStart(plannerWeek),7));render();},
  planCurrentWeek(){setPlannerDate(day());render();},
- planForCycle(el){screen="planner";plannerWeek=s.date;plannerSelectedDate=s.date;C.go("estudos");planQuickModal("",s.date);
-  const sel=$("s3-quick-cycle");if(sel&&el.dataset.cycle){sel.value=el.dataset.cycle;updateQuickFields("cycle");}},
+ planForCycle(el){screen="planner";plannerWeek=s.date;plannerSelectedDate=s.date;C.go("estudos");planQuickModal("",s.date,el.dataset.cycle||"");},
  planAdd(el){planQuickModal("",el?.dataset?.date||s.date);},
  planEdit(el){planQuickModal(el.dataset.id);},
  planDuplicate(el){
@@ -1158,13 +1223,11 @@ const actions={
   x.archived=!x.archived;x.paused=false;logs(x.archived?"cycle_archived":"cycle_restored",{cycleId:x.id});save();screen="cycles";detailCycle="";render();notify(x.archived?"Ciclo arquivado.":"Ciclo reativado.");},
  deleteCycle(el){
   const x=cycle(el.dataset.id);if(!x)return;
-  ask("Excluir ciclo",db.sessions.some(q=>q.cycleId===x.id)?"Há sessões relacionadas. O ciclo será arquivado para preservar as estatísticas e o histórico.":"O ciclo e suas matérias serão excluídos.", "confirmDeleteCycle",'data-id="'+A(x.id)+'"');
+  ask("Excluir ciclo",cycleProtection(x.id)?"Há registros ou vínculos relacionados. O ciclo será arquivado para preservá-los.":"O ciclo e suas matérias serão excluídos.", "confirmDeleteCycle",'data-id="'+A(x.id)+'"');
  },
  confirmDeleteCycle(el){
   const x=cycle(el.dataset.id);if(!x)return;
-  if(db.sessions.some(q=>q.cycleId===x.id)){x.archived=true;x.paused=false;logs("cycle_archived",{cycleId:x.id,reason:"history"});}
-  else{const ids=new Set(db.subjects.filter(q=>q.cycleId===x.id).map(q=>q.id));db.topics=db.topics.filter(t=>!ids.has(t.subjectId));db.cycles=db.cycles.filter(q=>q.id!==x.id);db.subjects=db.subjects.filter(q=>q.cycleId!==x.id);logs("cycle_deleted",{cycleId:x.id});}
-  save();close();screen="cycles";detailCycle="";render();notify("Ciclo atualizado.");},
+  structureTransaction(()=>removeCycleStructure(x.id));close();screen="cycles";detailCycle="";render();notify("Ciclo atualizado.");},
  newSession(el){if(!C.availabilityReady())return notify("Configure sua disponibilidade antes de criar sessões.");screen="planner";plannerWeek=s.date;plannerSelectedDate=s.date;C.go("estudos");planQuickModal("",s.date);},
  editSession(el){planQuickModal(el.dataset.id)},recordSession(el){
  if(location.hash!=="#inicio")return notify("Registre estudos somente na tela Início.");
@@ -1311,7 +1374,7 @@ document.addEventListener("submit",event=>{
  event.preventDefault();try{submission(id,new FormData(event.target));}catch(err){const alert=$("s3-plan-error")||$("s3-batch-error");if(alert){alert.textContent=err.message||"Confira os campos.";alert.hidden=false;}notify(err.message||"Verifique os dados preenchidos.");}
 });
 document.addEventListener("change",event=>{
- const el=event.target;if(el?.id==="s3-cycle-choice"||el?.id==="s3-kind")updateSessionChoices();
+ const el=event.target;if(el?.dataset?.studyFolder){updateFolderCycles(el);return;}if(el?.id==="s3-plan-folder"){setPlannerFolder(el.value);render();return;}if(el?.id==="s3-cycle-choice"||el?.id==="s3-kind")updateSessionChoices();
  if(el?.id==="s3-quick-cycle")updateQuickFields("cycle");
  else if(el?.id==="s3-quick-mode")updateQuickFields("mode");
  else if(el?.id==="s3-quick-subject")updateQuickFields("subject");
@@ -1449,6 +1512,6 @@ document.addEventListener("pointerup",ev=>{
 document.addEventListener("pointercancel",ev=>{if(homeDrag?.pointer===ev.pointerId)homeDragClear();});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&homeDrag)homeDragClear();});
 window.addEventListener?.("blur",homeDragClear);
-window.OrbitaStage3={release:"20261130-v5-69-pastas",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
+window.OrbitaStage3={release:"20261130-v5-70-integracao-pastas",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,openFolderPlanner,visiblePlanEntries,cycleFolderOptions,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
 render();
 })();

@@ -92,6 +92,14 @@ phone.nav.onLine=true;await phone.t.checkRemoteUpdates(true);assert.equal(phone.
  assert.equal(merged.conflicts.length,0);assert.equal(merged.blocked.length,0);assert.equal(merged.document.studies.folders.length,2);
  const prev=clone(merged.document);prev.studies.cycles=[{id:"cycle-a",title:"Período",folderId:"folder-a"}];
  const left=clone(prev),right=clone(prev);left.studies.folders=left.studies.folders.filter(x=>x.id!=="folder-a");left.studies.cycles[0].folderId="";right.studies.cycles.push({id:"cycle-new",title:"Novo",folderId:"folder-a"});
- merged=api.mergeDocuments(left,right,prev);assert.ok(merged.blocked.some(x=>x.includes("pasta removida")));
+ merged=api.mergeDocuments(left,right,prev);assert.equal(merged.blocked.length,0);assert.equal(merged.document.studies.cycles.find(x=>x.id==="cycle-new").folderId,"");
  const old=clone(base),newer=clone(old);newer.studies.folders=[{id:"folder-new",title:"Pasta"}];merged=api.mergeDocuments(newer,old,old);assert.equal(merged.conflicts.length,0);assert.equal(merged.document.studies.folders[0].id,"folder-new");
+ }
+
+ // 5.70: concurrent organizational move and cycle progress are independent.
+ {
+ const original=clone(base);original.studies.folders=[{id:"a",title:"A"},{id:"b",title:"B"}];original.studies.cycles=[{id:"c",title:"Ciclo",folderId:"a",orgOrder:0,stepNo:1,currentSubjectId:"s1",history:[]}];
+ const left=clone(original),right=clone(original);left.studies.cycles[0].folderId="b";left.studies.cycles[0].orgOrder=2;right.studies.cycles[0].stepNo=2;right.studies.cycles[0].currentSubjectId="s2";right.studies.cycles[0].history=[{stepNo:1,subjectId:"s1"}];
+ let m=api.mergeDocuments(left,right,original);assert.equal(m.conflicts.length,0);assert.equal(m.blocked.length,0);assert.equal(m.document.studies.cycles.length,1);assert.equal(m.document.studies.cycles[0].folderId,"b");assert.equal(m.document.studies.cycles[0].orgOrder,2);assert.equal(m.document.studies.cycles[0].stepNo,2);assert.equal(m.document.studies.cycles[0].history.length,1);
+ right.studies.cycles[0].folderId="";m=api.mergeDocuments(left,right,original);assert.equal(m.conflicts.length,1);assert.ok(m.conflicts[0].id.includes("$organization"));assert.equal(m.document.studies.cycles[0].stepNo,2);m=api.mergeDocuments(left,right,original,{[m.conflicts[0].id]:"local"});assert.equal(m.document.studies.cycles[0].folderId,"b");assert.equal(m.document.studies.cycles[0].stepNo,2);
  }
