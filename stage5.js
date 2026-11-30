@@ -112,7 +112,16 @@ function mergeDocuments(local,remote,base=null,choices={}){
   const ids=[...new Set([...rm.keys(),...lm.keys(),...bm.keys()])],merged=new Map();
   for(const id of ids){const lv=lm.get(id)??MISSING,rv=rm.get(id)??MISSING,bv=bm.get(id)??MISSING;
    const item=lv===MISSING?rv:lv;
-   const val=choose(lv,rv,bv,[...path,id],(recordNames[name]||"Registro")+(item?.title||item?.name?" · "+(item.title||item.name):item?.date?" · "+item.date:""));
+   const label=(recordNames[name]||"Registro")+(item?.title||item?.name?" · "+(item.title||item.name):item?.date?" · "+item.date:"");
+   let val;
+   // Movement metadata is independent of the cycle's rotation and execution.
+   if(name==="studies.cycles"&&hasBase&&object(lv)&&object(rv)&&object(bv)){
+    const split=x=>{const {folderId,orgOrder,...operational}=x;const organization={};if(Object.hasOwn(x,"folderId"))organization.folderId=folderId;if(Object.hasOwn(x,"orgOrder"))organization.orgOrder=orgOrder;return {operational,organization};};
+    const L=split(lv),R=split(rv),B=split(bv);
+    const operational=choose(L.operational,R.operational,B.operational,[...path,id],label);
+    const organization=choose(L.organization,R.organization,B.organization,[...path,id,"$organization"],label+" · Organização");
+    val={...operational,...organization};
+   }else val=choose(lv,rv,bv,[...path,id],label);
    if(val!==MISSING)merged.set(id,val);
   }
   // Retain existing ordering; preserve a one-sided reorder of shared IDs.
@@ -184,7 +193,12 @@ function mergeDocuments(local,remote,base=null,choices={}){
  const validateRefs=(list,parents,key,label)=>{const ids=new Set((parents||[]).map(x=>x.id));for(const x of list||[])if(x[key]&& !ids.has(x[key]) && [local,remote].some(d=>(d.studies?.[key==="cycleId"?"cycles":key==="subjectId"?"subjects":"methods"]||[]).some(y=>y.id===x[key])))blocked.push(label+": "+(x.title||x.date||x.id));};
  validateRefs(document.studies?.sessions,document.studies?.cycles,"cycleId","Sessão vinculada a ciclo removido");
  validateRefs(document.studies?.sessions,document.studies?.subjects,"subjectId","Sessão vinculada a matéria removida");
- const folderIds=new Set((document.studies?.folders||[]).map(x=>x.id));for(const c of document.studies?.cycles||[])if(c.folderId&&!folderIds.has(c.folderId))blocked.push("Ciclo vinculado a pasta removida: "+c.title);
+ const folderIds=new Set((document.studies?.folders||[]).map(x=>x.id)),baseFolderIds=new Set((base?.studies?.folders||[]).map(x=>x.id));
+ for(const c of document.studies?.cycles||[])if(c.folderId&&!folderIds.has(c.folderId)){
+  // A confirmed deletion of a folder is not a deletion of a concurrently moved/created cycle.
+  if(hasBase&&baseFolderIds.has(c.folderId)&&[local,remote].some(d=>!(d.studies?.folders||[]).some(f=>f.id===c.folderId))){c.folderId="";delete c.orgOrder;}
+  else blocked.push("Ciclo vinculado a pasta removida: "+c.title);
+ }
  return {document:preserveDevice(document,local),conflicts,blocked:[...new Set(blocked)]};
 }
 function cloudMeta(){
@@ -624,7 +638,8 @@ function conflictView(item,data){
   const entry=[...(ld?.planner?.entries||[]),...(rd?.planner?.entries||[])].find(x=>x.id===id);
   if(entry?.title)detail=entry.title;
   if(date&&/^\d{4}-\d{2}-\d{2}$/.test(date))detail+=(detail?" · ":"")+friendlyDate(date);
- }else if(record?.title||record?.name||record?.discipline||record?.topic)detail=record.title||record.name||record.discipline||record.topic;
+ }else if(root==="studies.cycles"&&last==="$organization"){detail=[...(ld?.studies?.cycles||[]),...(rd?.studies?.cycles||[])].find(c=>c.id===path[2])?.title||"";title+=" · Organização";}
+ else if(record?.title||record?.name||record?.discipline||record?.topic)detail=record.title||record.name||record.discipline||record.topic;
  else if(record?.date&&/^\d{4}-\d{2}-\d{2}$/.test(record.date))detail=friendlyDate(record.date);
  else if(typeof last==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(last))detail=friendlyDate(last);
  if(last==="$order")return {title:title+" · Ordem",hint:"Ordem dos registros alterada",rows:[{label:"",local:"Ordem deste dispositivo",remote:"Ordem da nuvem"}]};
