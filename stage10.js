@@ -620,12 +620,12 @@ function actionMarkup(d,onlyAdd=false){
  const closed=!!C.state.evolution?.closed?.[d]||(C.state.planner?.closedDays||[]).includes(d);
  const create=closed?"":['focus','task','habit'].map(t=>'<button type="button" data-s2="newEntry" data-type="'+t+'">+ '+({focus:"Foco",task:"Tarefa",habit:"Rotina"}[t])+'</button>').join("");
  if(onlyAdd)return create;
- return create+button("Diário","diary","","")+(d<=day()?button("Avaliar dia","score","",""):"")+(!closed?'<button type="button" data-s2="pause" data-date="'+a(d)+'">Descanso / pausa</button><button type="button" data-action="editThisAvailability">Disponibilidade</button>':"")+'<button type="button" data-s2="copyPlan">Copiar planejamento</button>'+button("Registros do dia","daySearch",'data-filter="all"',"");
+ const group=C.compactGroup||((l,h)=>h);return button("Diário","diary","","")+(d<=day()?button("Avaliar dia","score","",""):"")+'<button type="button" data-s2="copyPlan">Copiar planejamento</button>'+button("Registros do dia","daySearch",'data-filter="all"',"")+(!closed?group("Criar",create)+group("Configurar",'<button type="button" data-s2="pause" data-date="'+a(d)+'">Descanso / pausa</button><button type="button" data-action="editThisAvailability">Disponibilidade</button>'):"");
 }
 function openMenu(d,x,y,onlyAdd=false){
  if(!editing()||!validDate(d))return;
  if(C.state.date!==d)selectDate(d);
- menuClose();const menu=document.createElement("div");menu.id="agenda-context";menu.className="agenda-context";menu.setAttribute("role","group");menu.setAttribute("aria-label","Opções da data");menu.innerHTML=actionMarkup(d,onlyAdd);
+ menuClose();const menu=document.createElement("div");menu.id="agenda-context";menu.className="agenda-context orb-menu-popup";menu.setAttribute("data-orb-compact","");menu.setAttribute("role","group");menu.setAttribute("aria-label","Opções da data");menu.innerHTML=actionMarkup(d,onlyAdd);
  document.body.appendChild(menu);menu.style.left=Math.max(8,Math.min(x,window.innerWidth-menu.offsetWidth-8))+"px";menu.style.top=Math.max(8,Math.min(y,window.innerHeight-menu.offsetHeight-8))+"px";menu.querySelector("button")?.focus();
 }
 function resultHtml(records,s){

@@ -1359,9 +1359,9 @@ function openStudyPlanMenu(id,date,anchor,point){
  const d=date||x.date,editable=x&&x.status==="pending"&&d>=day()&&!blocked(d);
  const attrs=id?'data-id="'+A(id)+'"':'data-date="'+A(d)+'"';
  const item=(label,act)=>'<button type="button" data-s3="'+act+'" '+attrs+'>'+E(label)+'</button>';
- const menu=document.createElement("div");menu.id="s3-plan-context";menu.className="agenda-context study-plan-context";menu.setAttribute("role","group");menu.setAttribute("aria-label","Opções de estudo");
- menu.innerHTML=id?(item("Copiar para outra data","planCopyOne")+(editable?item("Editar","planEdit")+item(plannerSelection.has(id)?"Desmarcar":"Selecionar","planSelect")+item("Duplicar","planDuplicate")+item("Mover","planMove")+item("Excluir","planRemove"):"")):item("Copiar dia","planCopyDay")+(d>=day()&&!blocked(d)?item("Adicionar estudo","planAdd"):"");
- document.body.appendChild(menu);const r=anchor.getBoundingClientRect(),p=point||{x:r.left,y:r.bottom};menu.style.left=Math.max(8,Math.min(p.x,window.innerWidth-menu.offsetWidth-8))+"px";menu.style.top=Math.max(8,Math.min(p.y,window.innerHeight-menu.offsetHeight-8))+"px";menu.querySelector("button")?.focus();
+ const menu=document.createElement("div");menu.id="s3-plan-context";menu.className="agenda-context study-plan-context orb-menu-popup";menu.setAttribute("data-orb-compact","");menu.setAttribute("role","group");menu.setAttribute("aria-label","Opções de estudo");
+ menu.innerHTML=id?(editable?item("Editar","planEdit")+item("Copiar para outra data","planCopyOne")+item("Duplicar","planDuplicate")+item("Excluir","planRemove")+'<hr class="orb-menu-divider">'+(C.compactGroup||((l,h)=>h))("Organizar",item(plannerSelection.has(id)?"Desmarcar":"Selecionar","planSelect")+item("Mover","planMove")):item("Copiar para outra data","planCopyOne")):item("Copiar dia","planCopyDay")+(d>=day()&&!blocked(d)?item("Adicionar estudo","planAdd"):"");
+ document.body.appendChild(menu);anchor.removeAttribute?.("title");const r=anchor.getBoundingClientRect(),p=point||{x:r.left,y:r.bottom};menu.style.left=Math.max(8,Math.min(p.x,window.innerWidth-menu.offsetWidth-8))+"px";menu.style.top=Math.max(8,Math.min(p.y,window.innerHeight-menu.offsetHeight-8))+"px";menu.querySelector("button")?.focus();
 }
 document.addEventListener("click",event=>{
  const t=event.target.closest("[data-s3]");if(!event.target.closest("#s3-plan-context")&&!["planContext","planDayContext"].includes(t?.dataset.s3))closeStudyPlanMenu();if(event.target.closest("#s3-plan-context"))closeStudyPlanMenu();

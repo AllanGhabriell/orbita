@@ -409,6 +409,34 @@ if(window.matchMedia&&window.matchMedia("(hover:hover) and (pointer:fine)").matc
 document.addEventListener("pointermove",(e)=>{if(state.settings.motion===false)return;glowTarget.x=e.clientX-135;glowTarget.y=e.clientY-135;if(!glowIsActive){glowIsActive=true;$("cursor-glow").classList.add("active");if(!glowFrame)glowFrame=requestAnimationFrame(glowLoop);}},{passive:true});
 document.addEventListener("pointerleave",()=>{$("cursor-glow").classList.remove("active");});
 }
-window.OrbitaCore={release:"20261130-v5-70-integracao-pastas",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
+// Menus compactos: grupos opcionais, independentes dos dados.
+function compactGroup(label,items){
+ if(!items)return "";
+ return '<div class="orb-menu-group"><button type="button" class="orb-menu-group-trigger" data-orb-menu-group aria-expanded="false">'+esc(label)+'<span aria-hidden="true">›</span></button><div class="orb-menu-sub" hidden>'+items+'</div></div>';
+}
+function compactClose(root){for(const g of root.querySelectorAll(".orb-menu-group")){g.querySelector("[data-orb-menu-group]")?.setAttribute("aria-expanded","false");const p=g.querySelector(".orb-menu-sub");if(p){p.hidden=true;p.style.cssText="";p.classList.remove("orb-menu-side");}}}
+function compactPosition(root,x,y){root.style.left=Math.max(8,Math.min(x,window.innerWidth-root.offsetWidth-8))+"px";root.style.top=Math.max(8,Math.min(y,window.innerHeight-root.offsetHeight-8))+"px";}
+function compactToggle(root,b,focus=false){
+ const group=b.closest(".orb-menu-group"),p=group?.querySelector(".orb-menu-sub");if(!p)return;
+ const was=!p.hidden;compactClose(root);if(was)return;
+ p.hidden=false;b.setAttribute("aria-expanded","true");
+ if(root.classList.contains("orb-menu-popup")&&window.matchMedia?.("(min-width: 760px) and (min-height: 421px) and (hover: hover) and (pointer: fine)")?.matches){
+  p.classList.add("orb-menu-side");const rr=root.getBoundingClientRect(),br=b.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;
+  p.style.left=Math.max(8,Math.min(rr.right+5+w<=window.innerWidth-8?rr.right+5:rr.left-w-5,window.innerWidth-w-8))+"px";p.style.top=Math.max(8,Math.min(br.top,window.innerHeight-h-8))+"px";
+ }else if(root.classList.contains("orb-menu-popup")){const r=root.getBoundingClientRect();compactPosition(root,r.left,r.top);}
+ if(focus)p.querySelector("button:not(:disabled)")?.focus();
+}
+document.addEventListener("click",ev=>{const b=ev.target.closest?.("[data-orb-menu-group]"),root=b?.closest("[data-orb-compact]");if(!root)return;ev.preventDefault();ev.stopImmediatePropagation();compactToggle(root,b);},true);
+document.addEventListener("keydown",ev=>{
+ const b=ev.target.closest?.("button"),root=b?.closest("[data-orb-compact]");if(!root)return;
+ const panel=b.closest(".orb-menu-sub"),group=b.closest(".orb-menu-group"),opened=root.querySelector('.orb-menu-group-trigger[aria-expanded="true"]'),key=ev.key;let target=null;
+ if((key==="Escape"||key==="ArrowLeft")&&opened){compactClose(root);target=opened;}
+ else if(key==="ArrowRight"&&b.hasAttribute("data-orb-menu-group")){if(b.getAttribute("aria-expanded")!=="true")compactToggle(root,b,true);target=group.querySelector(".orb-menu-sub button:not(:disabled)")||b;}
+ else if(["ArrowDown","ArrowUp","Home","End"].includes(key)){
+  const buttons=Array.from((panel||root).querySelectorAll("button:not(:disabled)")).filter(n=>!n.closest("[hidden]")&&(panel||!n.closest(".orb-menu-sub")));const i=buttons.indexOf(b);if(i<0||!buttons.length)return;
+  target=buttons[key==="Home"?0:key==="End"?buttons.length-1:(i+(key==="ArrowDown"?1:-1)+buttons.length)%buttons.length];
+ }if(target){ev.preventDefault();ev.stopImmediatePropagation();target.focus({preventScroll:true});}
+},true);
+window.OrbitaCore={compactGroup,compactPosition,release:"20261130-v5-70-integracao-pastas",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
 save();render();
 })();
