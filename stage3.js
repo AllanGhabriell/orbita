@@ -86,11 +86,43 @@ function saveFolder(title,id=""){
  const x={id:unique(),title:name,archived:false,createdAt:now()};db.folders.push(x);return x;
 }
 function archiveFolder(id){const x=folder(id);if(!x)throw Error("Pasta não encontrada.");x.archived=!x.archived;return x;}
-function deleteFolder(id){if(!folder(id))throw Error("Pasta não encontrada.");for(const c of orgCycles(id))moveCycle(c.id,"");db.folders=db.folders.filter(x=>x.id!==id);}
-function moveCycle(id,destination="",before=""){
+const NO_FOLDER="@none";
+function normalizedFolder(value){return value===NO_FOLDER&&db.folders.length?value:folder(value)?.id||"";}
+function inStudyFolder(cycleId,value){const f=normalizedFolder(value);return !f||(f===NO_FOLDER?!folderOf(cycle(cycleId)):folderOf(cycle(cycleId))===f);}
+function folderChoices(){return [["","Todos"],...db.folders.map(x=>[x.id,x.title+(x.archived?" · Arquivada":"")]),[NO_FOLDER,"Sem pasta"]];}
+function readFolderFilter(scope){try{return normalizedFolder(localStorage.getItem("orbita:folder-filter:"+scope)||"");}catch{return "";}}
+function rememberFolderFilter(scope,value){const v=normalizedFolder(value);try{localStorage.setItem("orbita:folder-filter:"+scope,v);}catch{}return v;}
+function cycleProtection(id){
+ const c=cycle(id);if(!c)return false;const subjects=new Set(db.subjects.filter(x=>x.cycleId===id).map(x=>x.id));
+ return !!(c.history?.length||db.sessions.some(x=>x.cycleId===id||subjects.has(x.subjectId))||
+ Object.values(s.evolution?.closed||{}).some(d=>(d.studies||[]).some(x=>x.cycleId===id||subjects.has(x.subjectId)))||
+ db.templates.some(t=>(t.items||[]).some(x=>x.cycleId===id||subjects.has(x.subjectId)))||
+ (s.reminders||[]).some(r=>r.link&&(r.link.cycleId===id||r.link.scope==="cycle"&&r.link.id===id||r.link.scope==="next"&&subjects.has(r.link.id))));
+}
+function cycleTimerActive(id){return db.sessions.some(x=>x.cycleId===id&&x.id===s.timing?.active?.sessionId);}
+function folderDeletionPreview(id){if(!folder(id))throw Error("Pasta não encontrada.");const list=orgCycles(id);return {total:list.length,protected:list.filter(c=>cycleProtection(c.id)).length,active:list.some(c=>cycleTimerActive(c.id))};}
+function removeCycleStructure(id){
+ const c=cycle(id);if(!c)return "missing";
+ if(cycleTimerActive(id))throw Error("Encerre o cronômetro deste ciclo antes de excluir.");
+ if(cycleProtection(id)){c.archived=true;c.paused=false;logs("cycle_archived",{cycleId:id,reason:"protected"});return "archived";}
+ const ids=new Set(db.subjects.filter(x=>x.cycleId===id).map(x=>x.id));db.topics=db.topics.filter(t=>!ids.has(t.subjectId));db.subjects=db.subjects.filter(x=>x.cycleId!==id);db.cycles=db.cycles.filter(x=>x.id!==id);logs("cycle_deleted",{cycleId:id});return "deleted";
+}
+function deleteFolder(id,withCycles=false){
+ const info=folderDeletionPreview(id),children=orgCycles(id);
+ if(withCycles&&info.active)throw Error("Encerre o cronômetro antes de excluir a pasta com os ciclos.");
+ let deleted=0,archived=0;
+ for(const c of children){if(withCycles){const result=removeCycleStructure(c.id);if(result==="deleted"){deleted++;continue;}if(result==="archived")archived++;}moveCycle(c.id,"");}
+ db.folders=db.folders.filter(x=>x.id!==id);return {deleted,archived,kept:children.length-deleted-archived};
+}
+function structureTransaction(fn){
+ const keys=["folders","cycles","subjects","topics","events"],old=Object.fromEntries(keys.map(k=>[k,clone(db[k])]));
+ try{const result=fn();if(save()===false)throw Error("Não foi possível salvar. Nenhuma alteração foi mantida.");return result;}
+ catch(err){for(const k of keys)db[k]=old[k];throw err;}
+}
+function moveCycle(id,destination="",before){
  const c=cycle(id);if(!c)throw Error("Ciclo não encontrado.");
  if(destination&&!folder(destination))throw Error("Pasta não encontrada.");
- if(before===id)return c;
+ if(before===id||before===undefined&&folderOf(c)===destination)return c;
  const target=before?cycle(before):null;if(before&&(!target||folderOf(target)!==destination))throw Error("Destino inválido.");
  c.folderId=destination;
  const list=orgCycles(destination).filter(x=>x.id!==id),index=target?list.findIndex(x=>x.id===target.id):list.length;
@@ -555,17 +587,20 @@ function deleteSession(id){
 }
 function summarize(filter={}){
  const frozen=Object.values(s.evolution?.closed||{}).flatMap(snap=>(snap.studies||[]).map(x=>({...x,date:snap.date,methodLabel:x.method,cycleLabel:x.cycle,methodId:"",archived:false})));
- const entries=[...db.sessions.filter(x=>!x.archived&&!s.evolution?.closed?.[x.date]),...frozen].filter(x=>(!filter.from||x.date>=filter.from)&&(!filter.to||x.date<=filter.to)&&(!filter.cycleId||x.cycleId===filter.cycleId)&&(!filter.area||x.area===filter.area));
+ const entries=[...db.sessions.filter(x=>!x.archived&&!s.evolution?.closed?.[x.date]),...frozen].filter(x=>(!filter.from||x.date>=filter.from)&&(!filter.to||x.date<=filter.to)&&(!filter.cycleId||x.cycleId===filter.cycleId)&&(!filter.area||x.area===filter.area)&&inStudyFolder(x.cycleId,filter.folder));
  const planned=entries.reduce((sum,x)=>sum+Number(x.plannedMin||0),0);
  const actual=entries.reduce((sum,x)=>sum+Number(x.actualMin||0),0);
  const actualRecorded=entries.filter(x=>x.actualMin!=null).length;
- const groups={areas:{},disciplines:{},topics:{},methods:{},cycles:{}};
+ const groups={areas:{},disciplines:{},topics:{},methods:{},cycles:{},folders:{}};
+ const folderGroups=new Map();
  function inc(key,name,x){let k=name||"Não especificado";if(!groups[key][k])groups[key][k]={minutes:0,sessions:0,completed:0,recorded:0};const v=groups[key][k];v.sessions++;if(x.status==="done")v.completed++;if(x.actualMin!=null){v.minutes+=Number(x.actualMin);v.recorded++;}}
  for(const x of entries){
   inc("areas",x.area,x);inc("disciplines",x.discipline,x);inc("topics",x.topic,x);
   inc("methods",x.methodLabel||method(x.methodId)?.title||"Sem modalidade",x);
   inc("cycles",x.cycleLabel||cycle(x.cycleId)?.title||(x.cycleId?"Ciclo arquivado":"Complementar independente"),x);
+  const f=folder(folderOf(cycle(x.cycleId))),key=f?.id||NO_FOLDER;let g=folderGroups.get(key);if(!g){g={id:key,title:f?.title||"Sem pasta",minutes:0,sessions:0,completed:0,recorded:0};folderGroups.set(key,g);}g.sessions++;if(x.status==="done")g.completed++;if(x.actualMin!=null){g.minutes+=Number(x.actualMin);g.recorded++;}
  }
+ groups.folders=Object.fromEntries(folderGroups);
  return {sessions:entries.length,completed:entries.filter(x=>x.status==="done").length,inProgress:entries.filter(x=>x.status==="progress").length,notDone:entries.filter(x=>x.status==="notdone").length,pending:entries.filter(x=>x.status==="pending").length,plannedMin:planned,actualMin:actual,actualRecorded,daysWithStudy:new Set(entries.filter(x=>Number(x.actualMin)>0).map(x=>x.date)).size,unrecorded:entries.filter(x=>x.status!=="notdone"&&x.actualMin==null).length,groups};
 }
 function loadFor(date){
@@ -1158,13 +1193,11 @@ const actions={
   x.archived=!x.archived;x.paused=false;logs(x.archived?"cycle_archived":"cycle_restored",{cycleId:x.id});save();screen="cycles";detailCycle="";render();notify(x.archived?"Ciclo arquivado.":"Ciclo reativado.");},
  deleteCycle(el){
   const x=cycle(el.dataset.id);if(!x)return;
-  ask("Excluir ciclo",db.sessions.some(q=>q.cycleId===x.id)?"Há sessões relacionadas. O ciclo será arquivado para preservar as estatísticas e o histórico.":"O ciclo e suas matérias serão excluídos.", "confirmDeleteCycle",'data-id="'+A(x.id)+'"');
+  ask("Excluir ciclo",cycleProtection(x.id)?"Há registros ou vínculos relacionados. O ciclo será arquivado para preservá-los.":"O ciclo e suas matérias serão excluídos.", "confirmDeleteCycle",'data-id="'+A(x.id)+'"');
  },
  confirmDeleteCycle(el){
   const x=cycle(el.dataset.id);if(!x)return;
-  if(db.sessions.some(q=>q.cycleId===x.id)){x.archived=true;x.paused=false;logs("cycle_archived",{cycleId:x.id,reason:"history"});}
-  else{const ids=new Set(db.subjects.filter(q=>q.cycleId===x.id).map(q=>q.id));db.topics=db.topics.filter(t=>!ids.has(t.subjectId));db.cycles=db.cycles.filter(q=>q.id!==x.id);db.subjects=db.subjects.filter(q=>q.cycleId!==x.id);logs("cycle_deleted",{cycleId:x.id});}
-  save();close();screen="cycles";detailCycle="";render();notify("Ciclo atualizado.");},
+  structureTransaction(()=>removeCycleStructure(x.id));close();screen="cycles";detailCycle="";render();notify("Ciclo atualizado.");},
  newSession(el){if(!C.availabilityReady())return notify("Configure sua disponibilidade antes de criar sessões.");screen="planner";plannerWeek=s.date;plannerSelectedDate=s.date;C.go("estudos");planQuickModal("",s.date);},
  editSession(el){planQuickModal(el.dataset.id)},recordSession(el){
  if(location.hash!=="#inicio")return notify("Registre estudos somente na tela Início.");
@@ -1449,6 +1482,6 @@ document.addEventListener("pointerup",ev=>{
 document.addEventListener("pointercancel",ev=>{if(homeDrag?.pointer===ev.pointerId)homeDragClear();});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&homeDrag)homeDragClear();});
 window.addEventListener?.("blur",homeDragClear);
-window.OrbitaStage3={release:"20261130-v5-69-pastas",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
+window.OrbitaStage3={release:"20261130-v5-69-pastas",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
 render();
 })();
