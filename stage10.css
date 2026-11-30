@@ -196,7 +196,10 @@
 .agenda-calendar .month-day.usage-3{background:color-mix(in srgb,#30865a 57%,var(--surface))}
 .agenda-calendar .month-day.usage-4{background:color-mix(in srgb,#30865a 78%,var(--surface))}
 .agenda-calendar .month-day.selected{outline:2px solid var(--accent);outline-offset:-2px}
-#view[data-agenda-level="0"] .orb-area-tabs,#view[data-agenda-level="1"] .agenda-nav,#view[data-agenda-level="1"] .study-plan-toolbar,#view[data-agenda-level="2"] .agenda-calendar{outline:1px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px;border-radius:10px}
+#view[data-agenda-level] .orb-area-tabs,#view[data-agenda-level] .agenda-nav,#view[data-agenda-level] .study-plan-toolbar,#view[data-agenda-level] .agenda-calendar{outline:1px solid transparent;outline-offset:3px;transition:outline-color .22s ease}
+#view[data-agenda-hint="true"][data-agenda-level="0"] .orb-area-tabs,#view[data-agenda-hint="true"][data-agenda-level="1"] .agenda-nav,#view[data-agenda-hint="true"][data-agenda-level="1"] .study-plan-toolbar,#view[data-agenda-hint="true"][data-agenda-level="2"] .agenda-calendar{outline-color:color-mix(in srgb,var(--accent) 60%,transparent)}
+@media(prefers-reduced-motion:reduce){#view[data-agenda-level] .orb-area-tabs,#view[data-agenda-level] .agenda-nav,#view[data-agenda-level] .study-plan-toolbar,#view[data-agenda-level] .agenda-calendar{transition:none}}
+body.motion-off #view[data-agenda-level] :is(.orb-area-tabs,.agenda-nav,.study-plan-toolbar,.agenda-calendar){transition:none}
 .agenda-routine-group{border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--surface)}
 .agenda-routine-group summary{cursor:pointer;font-weight:650;font-size:13px}
 .agenda-routine-group summary small{color:var(--muted);margin-left:8px}
