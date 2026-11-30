@@ -67,9 +67,9 @@ const MISSING=Symbol("missing"),cloneValue=v=>v===MISSING?MISSING:JSON.parse(JSO
 const eq=(a,b)=>a===MISSING||b===MISSING?a===b:stringify(a)===stringify(b);
 const object=v=>v!==MISSING&&v!==null&&typeof v==="object"&&!Array.isArray(v);
 const own=(o,k)=>object(o)&&Object.hasOwn(o,k)?o[k]:MISSING;
-const recordLists=new Set(["goals","reminders","planner.entries","planner.blocks","studies.cycles","studies.subjects","studies.methods","studies.sessions","studies.templates","evolution.milestones"]);
+const recordLists=new Set(["goals","reminders","planner.entries","planner.blocks","studies.folders","studies.cycles","studies.subjects","studies.topics","studies.methods","studies.sessions","studies.templates","evolution.milestones"]);
 const recordMaps=new Set(["planner.records","planner.overrides","planner.dayPauses","planner.dayJournal","availability.overrides","timing.records","extension.busyDates"]);
-const recordNames={"goals":"Objetivo","reminders":"Lembrete","planner.entries":"Foco, tarefa ou rotina","planner.blocks":"Bloco","studies.cycles":"Ciclo de estudos","studies.subjects":"Matéria","studies.methods":"Método de estudo","studies.sessions":"Sessão de estudo","evolution.milestones":"Marco","planner.records":"Registro de execução","planner.overrides":"Alteração de ocorrência","planner.dayPauses":"Pausa do dia","planner.dayJournal":"Registro do dia","availability.overrides":"Disponibilidade","timing.records":"Cronometragem","extension.busyDates":"Compromissos","timing.active":"Cronômetro ativo"};
+const recordNames={"goals":"Objetivo","reminders":"Lembrete","planner.entries":"Foco, tarefa ou rotina","planner.blocks":"Bloco","studies.folders":"Pasta de estudos","studies.topics":"Assunto","studies.cycles":"Ciclo de estudos","studies.subjects":"Matéria","studies.methods":"Método de estudo","studies.sessions":"Sessão de estudo","evolution.milestones":"Marco","planner.records":"Registro de execução","planner.overrides":"Alteração de ocorrência","planner.dayPauses":"Pausa do dia","planner.dayJournal":"Registro do dia","availability.overrides":"Disponibilidade","timing.records":"Cronometragem","extension.busyDates":"Compromissos","timing.active":"Cronômetro ativo"};
 const laterStamp=(l,r)=>{const lt=typeof l==="string"?Date.parse(l):NaN,rt=typeof r==="string"?Date.parse(r):NaN;return Number.isFinite(lt)&&(!Number.isFinite(rt)||lt>rt)?l:r===MISSING?l:r;};
 const viewFields=new Set(["lastViewed","lastReadSignature","dismissedSignature","snoozeUntil","lastDelivery","reviewDay","lastReview","previousReview","issueHistory"]);
 function mergeMentorMetadata(l,r){
@@ -183,6 +183,7 @@ function mergeDocuments(local,remote,base=null,choices={}){
  const validateRefs=(list,parents,key,label)=>{const ids=new Set((parents||[]).map(x=>x.id));for(const x of list||[])if(x[key]&& !ids.has(x[key]) && [local,remote].some(d=>(d.studies?.[key==="cycleId"?"cycles":key==="subjectId"?"subjects":"methods"]||[]).some(y=>y.id===x[key])))blocked.push(label+": "+(x.title||x.date||x.id));};
  validateRefs(document.studies?.sessions,document.studies?.cycles,"cycleId","Sessão vinculada a ciclo removido");
  validateRefs(document.studies?.sessions,document.studies?.subjects,"subjectId","Sessão vinculada a matéria removida");
+ const folderIds=new Set((document.studies?.folders||[]).map(x=>x.id));for(const c of document.studies?.cycles||[])if(c.folderId&&!folderIds.has(c.folderId))blocked.push("Ciclo vinculado a pasta removida: "+c.title);
  return {document:preserveDevice(document,local),conflicts,blocked:[...new Set(blocked)]};
 }
 function cloudMeta(){

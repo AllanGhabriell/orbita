@@ -10,11 +10,11 @@ Planejador pessoal e acadêmico para organizar compromissos, estudos e acompanha
 
 - Planejamento diário e semanal, disponibilidade e objetivos.
 - Focos do dia, tarefas secundárias, rotinas e lembretes.
-- Ciclos de estudo, sessões, cronômetro e registros.
+- Pastas opcionais, ciclos de estudo, sessões, cronômetro e registros.
 - Evolução, relatórios e Orientador.
 - Tema claro/escuro, interface responsiva e instalação como PWA.
 - Acesso local e sincronização com conta, quando configurada.
 
-Versão atual: **5.33**. Consulte [AGENTS.md](AGENTS.md) para manutenção e contribuições. A documentação de desenvolvimento está em `docs/`.
+Versão atual: **5.69**. Consulte [AGENTS.md](AGENTS.md) para manutenção e contribuições. A documentação de desenvolvimento está em `docs/`.
 
 O armazenamento local não substitui um backup. Notificações e alarmes dependem das permissões e limitações do navegador e do dispositivo.
