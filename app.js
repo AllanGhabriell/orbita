@@ -437,6 +437,6 @@ document.addEventListener("keydown",ev=>{
   target=buttons[key==="Home"?0:key==="End"?buttons.length-1:(i+(key==="ArrowDown"?1:-1)+buttons.length)%buttons.length];
  }if(target){ev.preventDefault();ev.stopImmediatePropagation();target.focus({preventScroll:true});}
 },true);
-window.OrbitaCore={compactGroup,compactPosition,release:"20261130-v5-70-integracao-pastas",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
+window.OrbitaCore={compactGroup,compactPosition,release:"20261130-v5-71-menus",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
 save();render();
 })();
