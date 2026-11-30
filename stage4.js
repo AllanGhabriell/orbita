@@ -1168,6 +1168,8 @@ function mentorVisualData(){
  const known=history.filter(w=>w.score!==null),delta=currentWeek.score!==null&&matchedPrevious.score!==null?currentWeek.score-matchedPrevious.score:null;
  const items=longitudinalIssues(current),problems=items.filter(i=>i.tone==="warning").map(i=>({...i,value:i.evidence,description:i.body})),positives=items.filter(i=>i.tone==="good").map(i=>({...i,value:i.evidence,description:i.body})),more=items.filter(i=>i.tone==="neutral"),attention=items.filter(i=>i.tone==="attention").map(i=>({...i,value:i.evidence,description:i.body}));
  if(delta!==null&&Math.abs(delta)>=5)attention.push({title:"Comparação semanal",value:(delta>0?"+":"")+delta+" p.p.",description:"A avaliação da semana está "+(delta>0?"acima":"abaixo")+" da semana anterior até a mesma data. É um sinal para investigar, não a nota geral.",action:"Compare os acontecimentos e as condições dos períodos."});
+ const completedWeeks=history.slice(0,-1).filter(w=>w.score!==null&&!w.provisional);
+ if(completedWeeks.length>=3){const a=completedWeeks.at(-3),b=completedWeeks.at(-2),c=completedWeeks.at(-1);if((a.score<b.score&&b.score<c.score)||(a.score>b.score&&b.score>c.score)){const up=c.score>a.score,entry={title:up?"Evolução nas últimas semanas":"Redução nas últimas semanas",value:a.score+" → "+b.score+" → "+c.score,description:"As três últimas avaliações semanais consolidadas disponíveis mostram "+(up?"uma evolução":"uma redução")+". Esse histórico complementa os registros de execução.",action:"Revise o contexto dos períodos e preserve um ritmo sustentável."};(up?positives:attention).push(entry);}}
  const ranked=problems[0],score=current.score,weekly=weeklyStudyInsights(periodStart("week",today()),today(),true);
  const grade=score===null?"Sem nota ainda":score===100?"Excepcional":score>=90?"Excelente":score>=80?"Muito bom":score>=70?"Bom":score>=60?"Regular":score>=40?"Insatisfatório":"Crítico";
  const stateTone=score===null?"neutral":score>=80?"good":score>=60?"mid":"bad";
@@ -1197,15 +1199,17 @@ function mentorWeeklyPanel(data){
  '<p class="note">Tempo efetivamente registrado. Dias em aberto ainda podem mudar.</p></div></details>';
 }
 let mentorConsult=null;
+function storedDailyGrade(s){return s.reviewRating&&Object.hasOwn(s.reviewRating,"rate")?s.reviewRating.rate:reviewTone(s,true).rate;}
 function periodGrade(from,to,rows,open,kind=""){
  if(kind==="week"||periodStart("week",from)===from&&periodEnd("week",from)===to)return mentorWeek(from,to<periodEnd("week",from)&&to!==today()?to:null,to===today()).score;
- const rated=rows.filter(s=>!open.has(s.date)).map(s=>s.reviewRating?.rate??reviewTone(s,true).rate).filter(Number.isFinite);
+ if(from===to&&open.has(from)){const day=rows.find(s=>s.date===from);return day?reviewTone(day,false).rate:null;}
+ const rated=rows.filter(s=>!open.has(s.date)).map(s=>storedDailyGrade(s)).filter(Number.isFinite);
  return rated.length?Math.round(rated.reduce((a,b)=>a+b,0)/rated.length):null;
 }
 function mentorPeriod(from,to,kind=""){
  if(!validDate(from)||!validDate(to)||from>to||to>today()||from<first())throw Error("Selecione datas válidas do histórico.");
  const {rows,open}=mentorRows(from,to),x=mentorExecution(rows,open),rest=restContext(rows,open,to);
- const grades=rows.filter(s=>!open.has(s.date)).map(s=>({date:s.date,score:s.reviewRating?.rate??reviewTone(s,true).rate,snap:s})).filter(s=>Number.isFinite(s.score)).sort((a,b)=>b.score-a.score||a.date.localeCompare(b.date));
+ const grades=rows.filter(s=>!open.has(s.date)).map(s=>({date:s.date,score:storedDailyGrade(s),snap:s})).filter(s=>Number.isFinite(s.score)).sort((a,b)=>b.score-a.score||a.date.localeCompare(b.date));
  const prevTo=add(from,-1),prevFrom=add(prevTo,-elapsedDays(from,to));
  const prior=prevTo>=first()?mentorRows(prevFrom<first()?first():prevFrom,prevTo).rows:[];
  const avg=list=>{const known=list.filter(s=>studyEvidence(s.studies).known);return known.length>=2?known.reduce((n,s)=>n+actualStudy(s),0)/known.length:null;};
@@ -1221,7 +1225,7 @@ function mentorConsultPanel(){
  if(report){
   const x=report.execution,r=report.rest.all;
   const narrative=report.rows.length?x.st.done+" sessões concluídas e "+labelMinutes(report.studyMin)+" de estudo registrado. "+x.f.done+" de "+x.f.total+" focos com resultado registrado foram cumpridos; "+x.h.done+" de "+x.h.total+" rotinas.":"Não há resultados registrados neste período.";
-  result='<div class="evo-mentor-consult-result"><h3>'+E(fmt(c.from,false)+" — "+fmt(c.to,false))+'</h3><p>'+E(narrative)+'</p>'+line(c.kind==="week"?"Nota semanal":c.from===c.to?"Nota diária":"Média das notas diárias",report.grade==null?"—":report.grade+"/100")+line("Melhor dia avaliado",dayLabel(report.best))+facts(report.best)+line("Pior dia avaliado",dayLabel(report.worst))+facts(report.worst)+line("Descansos / pausas",r.rest+" / "+r.extra)+line("Pausas sem motivo",String(r.noReason))+
+  result='<div class="evo-mentor-consult-result"><h3>'+E(fmt(c.from,false)+" — "+fmt(c.to,false))+'</h3><p>'+E(narrative)+'</p>'+line(c.kind==="week"?"Nota semanal":c.from===c.to?(report.open.has(c.from)?"Nota diária provisória":"Nota diária"):"Média das notas diárias",report.grade==null?"—":report.grade+"/100")+line("Melhor dia avaliado",dayLabel(report.best))+facts(report.best)+line("Pior dia avaliado",dayLabel(report.worst))+facts(report.worst)+line("Descansos / pausas",r.rest+" / "+r.extra)+line("Pausas sem motivo",String(r.noReason))+
   (report.comparison?'<p>'+E("Média de estudo por dia com tempo conhecido: "+labelMinutes(report.comparison.before)+" no intervalo anterior e "+labelMinutes(report.comparison.after)+" neste. Verifique também a disponibilidade dos períodos.")+'</p>':"")+
   (report.rest.frequent?'<p>'+E(report.rest.impact?"As pausas frequentes coincidem com dificuldades de execução ou redução em condições comparáveis. É necessário investigar o contexto.":"A frequência merece atenção, mas por si só não confirma falta de disciplina.")+'</p>':"")+
   (report.tasks.issues.length?'<p>'+E(report.tasks.issues.slice(0,3).map(taskIssueText).join(" "))+'</p>':"")+
@@ -1400,7 +1404,7 @@ function overviewPeriod(x){
  if(!x.final)html+='<p class="note">Período em andamento ou com registros ainda não finalizados.</p>';
  html+='<div class="metrics-grid">'+metric("Compromissos",rate==null?"—":rate+"",n.doneFocus+" de "+n.focus+" focos concluídos")+metric("Horas reais de estudo",n.knownStudyMinutes?minutes(n.studyActualMin):"—",n.daysWithStudy+" dias com registro")+metric("Sessões concluídas",String(n.studiesDone),n.daysWithStudy+" dias com tempo registrado")+metric("Descansos",n.rest+" planejado(s)",n.unplannedPauses+" pausa(s) extraordinária(s)")+'</div>';
  const until=x.to>today()?today():x.to;
- if(x.from<=until&&x.from>=first()){const data=mentorRows(x.from,until),grade=period==="week"?mentorWeek(referenceDate,null,true).score:periodGrade(x.from,until,data.rows,data.open,period);html+='<section class="card"><div class="row-between"><h2>'+(period==="week"?"Nota semanal":period==="day"?"Nota diária":"Média das notas diárias")+'</h2><strong>'+(grade==null?"—":grade+"/100")+'</strong></div><small class="note">Avaliação independente da nota geral do Orientador.</small></section>';}
+ if(x.from<=until&&x.from>=first()){const data=mentorRows(x.from,until),grade=period==="week"?mentorWeek(referenceDate,null,true).score:periodGrade(x.from,until,data.rows,data.open,period);html+='<section class="card"><div class="row-between"><h2>'+(period==="week"?"Nota semanal":period==="day"?(data.open.has(x.from)?"Nota diária provisória":"Nota diária"):"Média das notas diárias")+'</h2><strong>'+(grade==null?"—":grade+"/100")+'</strong></div><small class="note">Avaliação independente da nota geral do Orientador.</small></section>';}
  html+=mentorActivitySummary(x);
  html+=previousComparison(x);
  html+='<section class="card evo-period-chart"><div class="card-head"><h2>Evolução do tempo de estudo</h2></div>'+studyTrendChart(x)+'</section>';
