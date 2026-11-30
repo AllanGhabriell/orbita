@@ -671,6 +671,7 @@ document.addEventListener("contextmenu",ev=>{
  ev.preventDefault();ev.stopPropagation();openMenu(b.dataset.date,ev.clientX,ev.clientY,false,b);
 },true);
 document.addEventListener("keydown",ev=>{
+ if(C.handleCompactKey?.(ev))return;
  if(!editing())return;
  if(document.querySelector?.(".diary-book")&&["ArrowLeft","ArrowRight"].includes(ev.key)&&!ev.ctrlKey&&!ev.altKey&&!ev.metaKey){ev.preventDefault();ev.stopImmediatePropagation();bookStep(ev.key==="ArrowRight"?1:-1);return;}
  if(ev.key==="Escape"&&document.getElementById("agenda-context")){menuClose();ev.preventDefault();ev.stopImmediatePropagation();return;}

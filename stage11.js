@@ -236,6 +236,7 @@ document.addEventListener("input",onFilter);
 document.addEventListener("change",ev=>{onFilter(ev);const t=ev.target;if(t?.dataset?.orgSelect){t.checked?selection.add(t.dataset.orgSelect):selection.delete(t.dataset.orgSelect);refresh();}});
 document.addEventListener("contextmenu",ev=>{if(!viewMode)return;const x=ev.target.closest?.("#org-results [data-kind][data-id]");if(!x)return;ev.preventDefault();openMenu(x.dataset.kind,x.dataset.id,x,{x:ev.clientX,y:ev.clientY});});
 document.addEventListener("keydown",ev=>{
+ if(C.handleCompactKey?.(ev))return;
  if(ev.key==="Escape"&&closeMenu(true)){ev.preventDefault();ev.stopImmediatePropagation();return;}
  if(!viewMode)return;
  const x=ev.target.closest?.("#org-results [data-kind][data-id]");if(x&&(ev.key==="ContextMenu"||ev.shiftKey&&ev.key==="F10")){ev.preventDefault();openMenu(x.dataset.kind,x.dataset.id,x);}
