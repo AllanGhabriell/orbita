@@ -50,6 +50,6 @@ try{
  await click('.org-folder-card [data-org="menu"]');await click('#org-context [data-org="deleteFolder"]');await click("#org-study-form [type=submit]");
  assert.equal(await page.$(".org-folder-card"),null);assert.equal(await page.$$eval(".org-cycle-card",nodes=>nodes.length),2);
  await page.setViewport({width:390,height:844});assert.ok(await page.$eval(".org-panel",n=>n.scrollWidth<=n.clientWidth+2));
- await click('.nav-button[data-nav="inicio"]');assert.equal(await page.$(".org-folder-card"),null);assert.equal(await page.$("[data-org=newFolder]"),null);
+ await click('.mobile-link[data-nav="inicio"]');assert.equal(await page.$(".org-folder-card"),null);assert.equal(await page.$("[data-org=newFolder]"),null);
  console.log("5.69 Chromium: criação, arraste, cópia, busca, exclusão não destrutiva e largura mobile.");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
