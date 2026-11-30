@@ -379,3 +379,6 @@ body[data-theme="light"] #view[data-area="perfil"] .evo-period-chart{--chart-act
 #view[data-area="perfil"] .orb-chart-bridge.planned{stroke:var(--chart-planned)}
 
 #view[data-area="perfil"] .profile-study-plan{margin-top:12px;border-top:1px solid var(--border);padding-top:10px} #view[data-area="perfil"] .evo-extra.evo-period-chart .orb-chart-legend{margin-top:14px}
+
+/* 5.67: consulta discreta, independente da avaliação principal. */
+.evo-mentor-consult .row{flex-wrap:wrap;gap:8px}.evo-mentor-consult form{align-items:flex-end;margin:10px 0}.evo-mentor-consult form .field{flex:1;min-width:120px}.evo-mentor-consult-result{display:grid;gap:8px;max-height:420px;overflow:auto;overflow-wrap:anywhere}.evo-mentor-consult-result h3{margin:4px 0}.evo-mentor-consult-result p{margin:4px 0}.evo-mentor-consult-result .row-between{gap:8px}
