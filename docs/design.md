@@ -87,3 +87,5 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 5.68: Organizar tem ordem Estudos, Modalidades, Atividades, com Estudos como entrada padrão pelo menu. Perfil e Organizar usam setas horizontais para abas. Planejamento mantém níveis de navegação; indicador de região aparece apenas após toque vertical curto, some com fade e não acompanha rolagem contínua. Pressionar verticalmente e manter rola a tela, soltura interrompe; campos e menus protegidos. Preservar seleção normal da aba, foco acessível e preferência de movimento reduzido. Configurar em Estudos de hoje navega e rola para o dia consultado.
 
 5.69: pastas opcionais usam cartões compactos da biblioteca, cabeçalho existente com + Pasta secundário, abertura por clique, caminho de retorno, pesquisa global e menus contextuais. Arrastar pasta/ciclo/matéria reordena dentro do escopo permitido; mover ciclo para pasta ou raiz também pelo menu. Ordenação manual persistente por padrão na biblioteca. Não exibir organização das pastas no Início.
+
+5.69: a reordenação de ciclos é metadado exclusivo da biblioteca, sem reorganizar os ciclos no Início. Cópia individual inclui assuntos.

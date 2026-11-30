@@ -105,7 +105,7 @@ function cycleProgress(c){
 function folderGlyph(){return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 3h9v11H3z"/></svg>';}
 function studyContent(){
  const s=ui.study,current=folders().find(f=>f.id===folderId);if(folderId&&!current)folderId="";
- const searching=!!s.q.trim(),result=queryRows(studyRows(),s),ids=new Set(result.list.map(x=>x.cycleId)),cycles=db().cycles.filter(c=>ids.has(c.id)&&(searching||folderOf(c)===folderId)).sort((x,y)=>s.sort==="manual"?0:result.list.findIndex(r=>r.cycleId===x.id)-result.list.findIndex(r=>r.cycleId===y.id));
+ const searching=!!s.q.trim(),result=queryRows(studyRows(),s),ids=new Set(result.list.map(x=>x.cycleId)),cycles=(s.sort==="manual"&&!searching&&S.orgCycles?S.orgCycles(folderId):db().cycles).filter(c=>ids.has(c.id)&&(searching||folderOf(c)===folderId)).sort((x,y)=>s.sort==="manual"?0:result.list.findIndex(r=>r.cycleId===x.id)-result.list.findIndex(r=>r.cycleId===y.id));
  const folderRows=folders().filter(f=>!folderId&&(s.archive==="all"||!!f.archived===(s.archive==="archived")||s.archive==="archived"&&db().cycles.some(c=>c.folderId===f.id&&ids.has(c.id)))&&(!searching||A.matchTextRows([{title:f.title}],s.q,x=>x.title).list.length||db().cycles.some(c=>c.folderId===f.id&&ids.has(c.id))));
  if(s.sort==="alpha")folderRows.sort(byName);else if(s.sort==="recent"||s.sort==="old")folderRows.sort((a,b)=>s.sort==="recent"?String(b.createdAt).localeCompare(String(a.createdAt)):String(a.createdAt).localeCompare(String(b.createdAt)));
  const nav=folderId?'<div class="org-folder-path" data-org-root-drop="true">'+btn("‹ Ciclos","folderBack")+'<strong>'+e(current?.title||"")+'</strong></div>':"";
@@ -150,7 +150,7 @@ function menuMarkup(kind,id){
  if(kind==="folder"){const x=folders().find(f=>f.id===id);return x?it("Abrir","org","folderOpen")+it("Renomear","org","renameFolder")+it("Copiar","org","copyFolder")+it("Mover para cima","org","orderFolder",'data-step="-1"')+it("Mover para baixo","org","orderFolder",'data-step="1"')+it(x.archived?"Restaurar":"Arquivar","org","archiveFolder")+it("Excluir pasta","org","deleteFolder","",true):"";}
  if(kind==="cycle"){const x=db().cycles.find(x=>x.id===id);return x?it("Editar","s3","editCycle")+it("Adicionar matéria","s3","addSubject",'data-cycle="'+a(id)+'"')+it("Consultar sequência e histórico","s3","selectCycle")+(!x.archived?it("Planejar sessões","s3","planForCycle",'data-cycle="'+a(id)+'"'):"")+it("Mover para…","org","moveCycle")+it("Mover para cima","org","orderCycle",'data-step="-1"')+it("Mover para baixo","org","orderCycle",'data-step="1"')+it("Copiar","org","copyCycle")+(x.archived&&!x.paused?"":it(x.paused?"Reativar":"Pausar","org","cycleState",'data-state="'+(x.paused?"active":"paused")+'"'))+it(x.archived&&!x.paused?"Reativar":"Arquivar","org","cycleState",'data-state="'+(x.archived&&!x.paused?"active":"archived")+'"')+it("Excluir","s3","deleteCycle","",true):"";}
  if(kind==="subject"){const x=db().subjects.find(x=>x.id===id);return x?it("Editar","s3","editSubject")+it("Adicionar assunto","s3","newTopic",'data-subject="'+a(id)+'"')+it("Subir na sequência","s3","moveSubject",'data-move="-1"')+it("Descer na sequência","s3","moveSubject",'data-move="1"')+it(x.paused?"Reativar":"Pausar","s3",x.paused?"resumeSubject":"pauseSubject")+(!x.archived&&!x.paused?it("Definir como próxima","s3","chooseNext"):"")+it("Copiar","org","copySubject")+it(x.archived?"Restaurar":"Arquivar","s3","archiveSubject")+it("Excluir","s3","deleteSubject","",true):"";}
- if(kind==="topic")return it("Editar","s3","editTopic")+it("Excluir","s3","deleteTopic","",true);
+ if(kind==="topic")return it("Editar","s3","editTopic")+it("Copiar","org","copyTopic")+it("Excluir","s3","deleteTopic","",true);
  if(kind==="method"){const x=db().methods.find(x=>x.id===id);return x?it("Editar","s3","editMethod")+it("Copiar","s3","copyMethod")+it(x.archived?"Reativar":"Arquivar","s3","archiveMethod")+it("Excluir","s3","deleteMethod","",true):"";}
  return "";
 }
@@ -187,7 +187,7 @@ function folderForm(id=""){const f=folders().find(x=>x.id===id);orgForm(f?"Renom
 function moveForm(id,copy=false){const c=db().cycles.find(x=>x.id===id);if(!c)return;orgForm(copy?"Copiar ciclo":"Mover ciclo",'<div class="field"><label for="org-folder-dest">Destino</label><select id="org-folder-dest" name="dest">'+folderOptions(folderOf(c))+'</select></div>'+ (copy?'<p class="note">Copia matérias, assuntos e configurações, sem sessões ou histórico.</p>':""),copy?"copyCycle":"moveCycle",id,copy?"Copiar":"Mover");}
 function selectFolder(id){folderId=id;cycleId="";subjectId="";ui.study.q="";const f=folders().find(f=>f.id===id);if(f?.archived)ui.study.archive="all";C.render();}
 function commitStudy(){if(C.save()===false)throw Error("Não foi possível salvar. Confira o armazenamento.");C.render();}
-function orderStudy(kind,id,step){const list=kind==="folder"?folders():db().cycles.filter(c=>folderOf(c)===folderOf(db().cycles.find(c=>c.id===id)));const i=list.findIndex(x=>x.id===id),j=i+step;if(i<0||j<0||j>=list.length)return;const rest=list.filter(x=>x.id!==id);const before=rest[j]?.id||"";if(kind==="folder")S.moveFolder(id,before);else S.moveCycle(id,folderOf(list[i]),before);ui.study.sort="manual";commitStudy();}
+function orderStudy(kind,id,step){const list=kind==="folder"?folders():S.orgCycles(folderOf(db().cycles.find(c=>c.id===id)));const i=list.findIndex(x=>x.id===id),j=i+step;if(i<0||j<0||j>=list.length)return;const rest=list.filter(x=>x.id!==id);const before=rest[j]?.id||"";if(kind==="folder")S.moveFolder(id,before);else S.moveCycle(id,folderOf(list[i]),before);ui.study.sort="manual";commitStudy();}
 document.addEventListener("click",ev=>{
  const b=ev.target.closest?.("[data-org]");
  if(!b){closeMenu();return;}
@@ -210,6 +210,7 @@ document.addEventListener("click",ev=>{
   else if(act==="moveCycle"||act==="copyCycle")moveForm(b.dataset.id,act==="copyCycle");
   else if(act==="orderFolder"||act==="orderCycle")orderStudy(act==="orderFolder"?"folder":"cycle",b.dataset.id,Number(b.dataset.step));
   else if(act==="cycleState"){S.setCycleState(b.dataset.id,b.dataset.state);commitStudy();}
+  else if(act==="copyTopic"){const t=db().topics.find(q=>q.id===b.dataset.id);if(t)orgForm("Copiar assunto",'<div class="field"><label>Matéria de destino</label><select name="dest">'+opts(db().subjects.filter(s=>!s.archived).map(s=>[s.id,(db().cycles.find(c=>c.id===s.cycleId)?.title||"")+" · "+s.title]),t.subjectId)+'</select></div>',"copyTopic",t.id,"Copiar");}
   else if(act==="copySubject"){const x=db().subjects.find(q=>q.id===b.dataset.id);if(x)orgForm("Copiar matéria",'<div class="field"><label>Ciclo de destino</label><select name="dest">'+opts(db().cycles.map(c=>[c.id,c.title]),x.cycleId)+'</select></div>',"copySubject",x.id,"Copiar");}
   else if(act==="cycle"){cycleId=b.dataset.id;subjectId="";refresh();}
   else if(act==="subject"){subjectId=subjectId===b.dataset.id?"":b.dataset.id;refresh();}
@@ -245,6 +246,7 @@ document.addEventListener("submit",ev=>{
   else if(act==="moveCycle")S.moveCycle(id,dest);
   else if(act==="copyCycle")S.copyCycleStructure(id,dest);
   else if(act==="copySubject")S.copySubjectStructure(id,dest);
+  else if(act==="copyTopic")S.copyTopicStructure(id,dest);
   else return;
   C.closeModal();commitStudy();
  }catch(err){C.notify(err.message);}

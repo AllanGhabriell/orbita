@@ -20,6 +20,7 @@ function editable(date){if(blocked(date)){notify("Este dia já foi finalizado e 
 const cycle=id=>db.cycles.find(c=>c.id===id);
 const folder=id=>db.folders.find(x=>x.id===id);
 const folderOf=c=>folder(c?.folderId)?.id||"";
+const orgCycles=id=>db.cycles.filter(c=>folderOf(c)===id).sort((a,b)=>(Number.isFinite(a.orgOrder)?a.orgOrder:db.cycles.indexOf(a))-(Number.isFinite(b.orgOrder)?b.orgOrder:db.cycles.indexOf(b)));
 const subject=id=>db.subjects.find(x=>x.id===id);
 const method=id=>db.methods.find(x=>x.id===id);
 const session=id=>db.sessions.find(x=>x.id===id);
@@ -85,15 +86,15 @@ function saveFolder(title,id=""){
  const x={id:unique(),title:name,archived:false,createdAt:now()};db.folders.push(x);return x;
 }
 function archiveFolder(id){const x=folder(id);if(!x)throw Error("Pasta não encontrada.");x.archived=!x.archived;return x;}
-function deleteFolder(id){if(!folder(id))throw Error("Pasta não encontrada.");for(const c of db.cycles)if(c.folderId===id)c.folderId="";db.folders=db.folders.filter(x=>x.id!==id);}
+function deleteFolder(id){if(!folder(id))throw Error("Pasta não encontrada.");for(const c of orgCycles(id))moveCycle(c.id,"");db.folders=db.folders.filter(x=>x.id!==id);}
 function moveCycle(id,destination="",before=""){
  const c=cycle(id);if(!c)throw Error("Ciclo não encontrado.");
  if(destination&&!folder(destination))throw Error("Pasta não encontrada.");
  if(before===id)return c;
  const target=before?cycle(before):null;if(before&&(!target||folderOf(target)!==destination))throw Error("Destino inválido.");
  c.folderId=destination;
- const list=db.cycles.filter(x=>x.id!==id),index=target?list.findIndex(x=>x.id===target.id):list.length;
- list.splice(index,0,c);db.cycles=list;return c;
+ const list=orgCycles(destination).filter(x=>x.id!==id),index=target?list.findIndex(x=>x.id===target.id):list.length;
+ list.splice(index,0,c);list.forEach((x,i)=>x.orgOrder=i);return c;
 }
 function moveFolder(id,before=""){
  const x=folder(id);if(!x||before&&!folder(before))throw Error("Pasta não encontrada.");if(id===before)return;
@@ -104,6 +105,10 @@ function reorderStudySubject(id,before){
  if(id===before)return;const list=studiedSubjects(cycle(x.cycleId)).filter(q=>q.id!==id);list.splice(list.findIndex(q=>q.id===before),0,x);list.forEach((q,i)=>q.order=i);
 }
 function copyTitle(title){return String(title).slice(0,92)+" (cópia)";}
+function copyTopicStructure(id,destination){
+ const t=db.topics.find(x=>x.id===id),sub=subject(destination);if(!t||!sub)throw Error("Assunto ou matéria não encontrado.");
+ const x={id:unique(),subjectId:sub.id,title:copyTitle(t.title),archived:false,createdAt:now()};db.topics.push(x);return x;
+}
 function copySubjectStructure(id,destination,title){
  const x=subject(id),c=cycle(destination);if(!x||!c)throw Error("Matéria ou ciclo não encontrado.");
  const y={id:unique(),cycleId:c.id,title:validName(title||copyTitle(x.title)),targetSessions:x.targetSessions||1,order:studiedSubjects(c).length,paused:!!x.paused,archived:!!x.archived,reason:"",returnDate:"",createdAt:now()};
@@ -120,7 +125,7 @@ function copyCycleStructure(id,destination,title){
 }
 function copyFolder(id){
  const x=folder(id);if(!x)throw Error("Pasta não encontrada.");
- const children=db.cycles.filter(c=>c.folderId===id);
+ const children=orgCycles(id);
  for(const c of children){validName(c.title);validName(c.area,80);positiveInt(c.defaultMin,90,1,720);for(const sub of studiedSubjects(c))validName(sub.title);}
  if(children.length&&!C.availabilityReady())throw Error("Configure sua disponibilidade antes de copiar ciclos.");
  const y=saveFolder(copyTitle(x.title));
@@ -146,7 +151,7 @@ function saveCycle(data,id){
   return c;
  }
  const folderId=data.folderId||"";if(folderId&&!folder(folderId))throw Error("Pasta não encontrada.");
- const c={id:unique(),title,area,goalId,defaultMin:duration,archived:false,folderId,currentSubjectId:null,stepNo:1,history:[],createdAt:now()};
+ const c={id:unique(),title,area,goalId,defaultMin:duration,archived:false,folderId,orgOrder:Math.max(-1,...orgCycles(folderId).map(x=>Number.isFinite(x.orgOrder)?x.orgOrder:db.cycles.indexOf(x)))+1,currentSubjectId:null,stepNo:1,history:[],createdAt:now()};
  db.cycles.push(c);logs("cycle_created",{cycleId:c.id});return c;
 }
 function saveSubject(data,id){
@@ -1444,6 +1449,6 @@ document.addEventListener("pointerup",ev=>{
 document.addEventListener("pointercancel",ev=>{if(homeDrag?.pointer===ev.pointerId)homeDragClear();});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&homeDrag)homeDragClear();});
 window.addEventListener?.("blur",homeDragClear);
-window.OrbitaStage3={release:"20261130-v5-69-pastas",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,moveCycle,moveFolder,reorderStudySubject,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
+window.OrbitaStage3={release:"20261130-v5-69-pastas",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
 render();
 })();

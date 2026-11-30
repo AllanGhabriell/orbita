@@ -29,7 +29,7 @@ T.model.topics.push({id:"topic",subjectId:x.id,title:"Fonética",archived:false}
 const session=T.planCreate({cycleId:c.id,date:today,mode:"specific",subjectId:x.id,topicId:"topic",plannedMin:"60",count:1})[0];
 T.setSessionStatus(session.id,"done",60,"");
 const data=JSON.stringify(T.model.sessions),history=JSON.stringify(c.history),step=c.stepNo;
-T.moveCycle(c.id,b.id);assert.equal(c.folderId,b.id);assert.equal(JSON.stringify(T.model.sessions),data);assert.equal(JSON.stringify(c.history),history);assert.equal(c.stepNo,step);
+const cycleOrder=T.model.cycles.map(x=>x.id).join(",");T.moveCycle(c.id,b.id);assert.equal(c.folderId,b.id);assert.equal(T.model.cycles.map(x=>x.id).join(","),cycleOrder);assert.equal(JSON.stringify(T.model.sessions),data);assert.equal(JSON.stringify(c.history),history);assert.equal(c.stepNo,step);
 T.moveCycle(c.id,"");assert.equal(c.folderId,"");T.moveCycle(c.id,a.id);
 assert.throws(()=>T.moveCycle(c.id,"invalid"),/Pasta/);assert.equal(c.folderId,a.id);
 T.reorderStudySubject(y.id,x.id);assert.equal(y.order,0);assert.equal(x.order,1);assert.equal(c.currentSubjectId,x.id);
@@ -37,7 +37,7 @@ T.moveFolder(b.id,a.id);assert.equal(T.model.folders[0].id,b.id);
 const clone=T.copyCycleStructure(c.id,b.id);assert.notEqual(clone.id,c.id);assert.equal(clone.folderId,b.id);assert.equal(clone.stepNo,1);assert.equal(clone.history.length,0);assert.equal(T.model.subjects.filter(s=>s.cycleId===clone.id).length,2);
 const cx=T.model.subjects.find(s=>s.cycleId===clone.id&&s.title===x.title);assert.notEqual(cx.id,x.id);assert.equal(T.model.topics.find(t=>t.subjectId===cx.id).title,"Fonética");assert.equal(T.model.sessions.filter(s=>s.cycleId===clone.id).length,0);
 const copiedFolder=T.copyFolder(a.id);assert.notEqual(copiedFolder.id,a.id);assert.equal(T.model.cycles.filter(c=>c.folderId===copiedFolder.id).length,1);assert.equal(JSON.stringify(T.model.sessions),data);
-const copiedSubject=T.copySubjectStructure(x.id,d.id);assert.ok(T.model.topics.some(t=>t.subjectId===copiedSubject.id&&t.title==="Fonética"));
+const copiedSubject=T.copySubjectStructure(x.id,d.id);const copiedTopic=T.copyTopicStructure("topic",copiedSubject.id);assert.notEqual(copiedTopic.id,"topic");assert.equal(copiedTopic.subjectId,copiedSubject.id);assert.ok(T.model.topics.some(t=>t.subjectId===copiedSubject.id&&t.title==="Fonética"));
 T.archiveFolder(a.id);assert.equal(a.archived,true);assert.equal(c.archived,false);T.archiveFolder(a.id);
 T.setCycleState(c.id,"paused");assert.equal(c.paused,true);assert.equal(c.archived,true);assert.throws(()=>T.planCreate({cycleId:c.id,date:today,mode:"rotation",plannedMin:"60",count:1}),/indisponível/);
 T.setCycleState(c.id,"active");assert.equal(c.paused,false);assert.equal(c.archived,false);

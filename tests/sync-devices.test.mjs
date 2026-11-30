@@ -83,3 +83,15 @@ assert.equal(dot.title,undefined);
 assert.equal(phone.node("s5-status-flag").textContent,"Ativo");assert.equal(dot.dataset.persistent,"false");
 phone.nav.onLine=false;await phone.t.checkRemoteUpdates(true);assert.equal(dot.dataset.persistent,"true");assert.equal(phone.node("s5-status-flag").textContent,"Offline");assert.equal(panel.hidden,true);
 phone.nav.onLine=true;await phone.t.checkRemoteUpdates(true);assert.equal(phone.node("s5-status-flag").textContent,"Ativo");assert.equal(dot.dataset.persistent,"false");assert.equal(panel.hidden,true);
+
+ // 5.69: older backups omit folders; concurrent creations merge by identity.
+ {
+ const common=clone(base),local=clone(common),remote=clone(common);
+ local.studies.folders=[{id:"folder-a",title:"Letras"}];remote.studies.folders=[{id:"folder-b",title:"ENEM"}];
+ let merged=api.mergeDocuments(local,remote,common);
+ assert.equal(merged.conflicts.length,0);assert.equal(merged.blocked.length,0);assert.equal(merged.document.studies.folders.length,2);
+ const prev=clone(merged.document);prev.studies.cycles=[{id:"cycle-a",title:"Período",folderId:"folder-a"}];
+ const left=clone(prev),right=clone(prev);left.studies.folders=left.studies.folders.filter(x=>x.id!=="folder-a");left.studies.cycles[0].folderId="";right.studies.cycles.push({id:"cycle-new",title:"Novo",folderId:"folder-a"});
+ merged=api.mergeDocuments(left,right,prev);assert.ok(merged.blocked.some(x=>x.includes("pasta removida")));
+ const old=clone(base),newer=clone(old);newer.studies.folders=[{id:"folder-new",title:"Pasta"}];merged=api.mergeDocuments(newer,old,old);assert.equal(merged.conflicts.length,0);assert.equal(merged.document.studies.folders[0].id,"folder-new");
+ }
