@@ -651,7 +651,7 @@ let plannerWeek=s.date,plannerSelectedDate=s.date,plannerSelection=new Set(),pla
  const clampPlannerDate=date=>datesOkay(date)&&date>=first()?date:first();
  const canPreviousStudyWeek=()=>planWeekStart(plannerWeek)>planWeekStart(first());
  function setPlannerDate(date){plannerWeek=clampPlannerDate(date);plannerSelectedDate=plannerWeek;}
- function openPlannerAt(date){screen="planner";setPlannerDate(date);plannerSelection.clear();const selected=plannerSelectedDate,token=++plannerScrollToken;C.go("estudos");if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>requestAnimationFrame(()=>{const view=document.getElementById("view");if(token!==plannerScrollToken||view?.dataset.area!=="planejamento"||screen!=="planner"||plannerSelectedDate!==selected)return;const target=view.querySelector?.('.study-plan-day[data-plan-date="'+selected+'"]');target?.scrollIntoView?.({block:"start",behavior:window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||s.settings?.motion===false?"auto":"smooth"});}));}
+ function openPlannerAt(date,forceScroll=false){screen="planner";setPlannerDate(date);plannerSelection.clear();const selected=plannerSelectedDate,token=++plannerScrollToken;C.go("estudos");if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>requestAnimationFrame(()=>{const view=document.getElementById("view");if(token!==plannerScrollToken||view?.dataset.area!=="planejamento"||screen!=="planner"||plannerSelectedDate!==selected)return;const target=view.querySelector?.('.study-plan-day[data-plan-date="'+selected+'"]');if(!target)return;if(!forceScroll&&target.getBoundingClientRect&&view.getBoundingClientRect){const r=target.getBoundingClientRect(),v=view.getBoundingClientRect();if(r.top>=v.top&&r.bottom<=v.bottom)return;}target.scrollIntoView?.({block:"start",behavior:window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||s.settings?.motion===false?"auto":"smooth"});}));}
 const plannerDow=["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"];
 // A previsão da agenda simula conclusões futuras, mas não move o ciclo real.
 // Caso o usuário não conclua sessões previstas, a projeção se recalcula.
@@ -1006,7 +1006,7 @@ let studySummaryHidden=false; try{studySummaryHidden=localStorage.getItem("orbit
 const actions={
  toggleStudySummary(el){studySummaryHidden=!studySummaryHidden;try{localStorage.setItem("orbita.studySummaryHidden",studySummaryHidden?"1":"0")}catch{} C.render();if(el)document.querySelector?.('[data-s3="toggleStudySummary"]')?.focus?.({preventScroll:true})},
  loadInfo(){C.openModal("Analisador de carga",'<p class="note">As horas vêm das sessões cadastradas. Atividades vinculadas a um foco são contadas uma única vez.</p>');},
- configureTodayStudies(){openPlannerAt(s.date);},
+ configureTodayStudies(){openPlannerAt(s.date,true);},
  openPlanner(){openPlannerAt(day());},
  openLibrary(){screen="library";C.go("estudos");},
  planPreviewDay(el){if(!datesOkay(el.dataset.date)||el.dataset.date<first())return;plannerSelectedDate=el.dataset.date;render();},

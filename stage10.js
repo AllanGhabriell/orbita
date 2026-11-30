@@ -602,7 +602,7 @@ function paintNav(){
 function showNav(){navUntil=Date.now()+850;clearTimeout(navTimer);paintNav();navTimer=setTimeout(hideNav,850);}
 document.addEventListener("pointerdown",hideNav,{passive:true});
 function navigateKey(key,route){
- if(document.getElementById("agenda-context")||document.getElementById("s3-plan-context")||document.getElementById("org-context"))return false;
+ if(["agenda-context","s3-plan-context","org-context"].some(id=>{const el=document.getElementById(id);return el&&!el.hidden&&el.getClientRects?.().length>0;}))return false;
  const v=document.getElementById("view"),area=v?.dataset.area;
  if(!["planejamento","organizar","perfil"].includes(area))return false;
  paintNav();const study=route==="estudos"&&area==="planejamento";

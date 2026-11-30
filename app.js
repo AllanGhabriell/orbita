@@ -316,7 +316,7 @@ function shortcutBlocked(target,allowMural=false){
 }
 // Short vertical press changes navigation level; hold scrolls without changing it.
 function cancelVertical(){const p=verticalPress;if(!p)return;verticalPress=null;clearTimeout(p.timer);if(p.frame!=null&&typeof cancelAnimationFrame==="function")cancelAnimationFrame(p.frame);}
-function verticalAllowed(){return ["planejamento","organizar","perfil"].includes(activeArea())&&!document.hidden&&!shortcutBlocked(document.activeElement)&&!document.querySelector?.("#agenda-context, #s3-plan-context, #org-context");}
+function verticalAllowed(){return ["planejamento","organizar","perfil"].includes(activeArea())&&!document.hidden&&!shortcutBlocked(document.activeElement)&&!Array.from(document.querySelectorAll?.("#agenda-context, #s3-plan-context, #org-context")||[]).some(el=>!el.hidden&&el.getClientRects?.().length>0);}
 function startVertical(key){
  if(verticalPress||!verticalAllowed())return;
  const p={key,route,area:activeArea(),held:false,timer:null,frame:null,last:null};verticalPress=p;

@@ -28,6 +28,7 @@ function checks(assert){
  assert.equal(api.periodTitle("2026-11-28","week"),"22–28 de novembro de 2026");
  assert.equal(api.stepDate("2026-11-30",1,"month"),"2026-12-30");
  assert.equal(api.stepDate("2026-01-31",1,"month"),"2026-02-28");
+ assert.equal(api.canPrevious("2026-11-28","week"),false);assert.equal(api.canPrevious("2026-11-29","week"),true);assert.equal(api.canPrevious("2026-11-22","day"),false);assert.equal(api.canPrevious("2026-11-23","day"),true);assert.equal(api.canPrevious("2026-11-30","month"),false);assert.equal(api.canPrevious("2026-12-01","month"),true);
  const rows=[{id:"1",title:"Álgebra",type:"task",created:"2026-11-26",completed:"",occurrences:[]},{id:"2",title:"Física",type:"habit",created:"2026-11-22",completed:"2026-11-25",occurrences:[{date:"2026-11-25",status:"done"}]}];
  const s={q:"algebra",type:"all",sort:"recent",filter:"all",from:"",to:""};
  assert.equal(api.searchRecords(rows,s)[0].id,"1");
