@@ -28,7 +28,7 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>window.ORBITA_VERSION==="5.67"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
+ await page.waitForFunction(()=>window.ORBITA_VERSION==="5.68"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.save();C.render();});
  const click=async selector=>{await page.waitForSelector(selector,{visible:true});await page.click(selector);};
  const area=()=>page.$eval("#view",e=>e.dataset.area);

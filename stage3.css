@@ -585,3 +585,6 @@
 .study-batch-available input:checked{background:var(--accent);border-color:var(--accent)}
 .study-batch-available input:checked:after{content:"";width:8px;height:4px;transform:rotate(-45deg);border-left:2px solid white;border-bottom:2px solid white}
 @media(hover:none){.study-plan-context-trigger{opacity:1}}
+
+/* 5.68: inactive dates preserve the week grid without exposing actions. */
+.study-plan-day.is-unavailable{opacity:.48;filter:saturate(.4)}.study-plan-day.is-unavailable .study-plan-day-title{cursor:default}.study-plan-day.is-unavailable .study-plan-day-title:hover strong{color:inherit}

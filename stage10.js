@@ -76,6 +76,7 @@ function stepDate(d,n,view=mode){
  if(view==="month"){const t=C.parse(d),y=t.getFullYear(),m=t.getMonth()+n,last=new Date(y,m+1,0,12).getDate();return C.iso(new Date(y,m,Math.min(t.getDate(),last),12));}
  return C.addDays(d,n*(view==="week"?7:1));
 }
+function canPrevious(d,view=mode){const first=C.state.firstAccess;return view==="week"?C.firstDayOfWeek(d)>C.firstDayOfWeek(first):view==="month"?monthStart(d)>monthStart(first):d>first;}
 function loadOn(d){
  const snap=C.state.evolution?.closed?.[d],av=snap?snap.availability:C.resolveAvailability(d),v=window.OrbitaStage3?.inspect?.loadFor(d)||{};
  return {study:Number(v.studyPlanned)||0,other:Number(v.otherPlanned)||0,available:av?Number(v.available)||0:null,rest:!!(snap?.pause||C.state.planner?.dayPauses?.[d]||av?.mode==="rest"),conflicts:v.overlap?.length||0};
@@ -575,7 +576,7 @@ function daily(d){
  return '<div class="agenda-day-layout"><section class="card agenda-day-panel"><div class="agenda-day-head"><div><h2>'+e(C.dateLabel(d,true))+'</h2><small>'+e(l.rest?"Descanso":l.available==null?"Disponibilidade —":hours(l.available)+" livres")+(l.conflicts?' · '+l.conflicts+' conflitos':'')+'</small></div>'+button("⋯","menu",'aria-label="Opções do dia" data-date="'+a(d)+'"')+'</div><div class="agenda-metrics agenda-load"><span>Estudos <b>'+e(hours(l.study))+'</b></span><span>Atividades <b>'+e(hours(l.other))+'</b></span><span>Disponível <b>'+e(l.rest?"Descanso":l.available==null?"—":hours(l.available))+'</b></span></div>'+'<div class="agenda-list-head"><div class="agenda-filters">'+["all","focus","task","habit"].map(t=>button(t==="all"?"Tudo":labels[t],"scope",'data-type="'+t+'" aria-pressed="'+(scope===t)+'"')).join("")+'</div>'+(!closed?button("+ Adicionar","addMenu"):"")+'</div><div class="agenda-tasks">'+(rows||(!routineGroup?'<p class="agenda-empty">Sem atividades</p>':""))+'</div>'+(pages>1?'<div class="agenda-pager">'+button("‹","page",'data-step="-1" '+(page===0?"disabled":""))+'<small>'+(page+1)+' / '+pages+'</small>'+button("›","page",'data-step="1" '+(page+1>=pages?"disabled":""))+'</div>':"")+routineGroup+(busy.length?'<details class="agenda-day-detail"><summary>Compromissos <small>'+busy.length+'</small></summary>'+busy.map(x=>'<div class="agenda-detail-line">'+e(x.title)+'<small>'+e(x.start+"–"+x.end)+'</small></div>').join("")+'</details>':"")+'</section><section class="card agenda-side"><div class="agenda-side-head"><h2>Dia</h2>'+iconBtn("book","Abrir diário","diary")+'</div>'+journalInline(d)+(C.state.evolution?.closed?.[d]?button("Balanço do dia","balance",'data-date="'+a(d)+'"'):"")+'<div class="agenda-record-links">'+button("Criadas "+ev.created.length,"daySearch",'data-filter="created"')+button("Concluídas "+ev.completed.length,"daySearch",'data-filter="completed"')+'</div>'+button("Consultar registros","search")+button("Outros diários","diary",'data-date="'+a(d)+'"')+(ss.length?'<section class="agenda-side-summary"><h3>Estudos</h3>'+ss.slice(0,4).map(x=>'<div class="agenda-detail-line">'+e(x.discipline||window.OrbitaStage3?.inspect?.plannerLabel?.(x)||"Sessão")+'<small>'+e(hours(x.plannedMin))+'</small></div>').join("")+(ss.length>4?'<details class="agenda-day-detail"><summary>Mais '+(ss.length-4)+' sessões</summary>'+ss.slice(4).map(x=>'<div class="agenda-detail-line">'+e(x.discipline||window.OrbitaStage3?.inspect?.plannerLabel?.(x)||"Sessão")+'<small>'+e(hours(x.plannedMin))+'</small></div>').join("")+'</details>':"")+'</section>':"")+'</section></div>';
 }
 function toolbar(d){
- return '<div class="agenda-toolbar"><div class="agenda-nav"><div class="date-nav">'+button("‹","period",'aria-label="Período anterior" data-step="-1" '+(stepDate(d,-1)<C.state.firstAccess&&C.firstDayOfWeek(d)<=C.state.firstAccess?"disabled":""),"btn square")+'<button class="btn date-button" data-action="jumpDate" title="Escolher data">'+e(periodTitle(d))+' ▾</button>'+button("›","period",'aria-label="Próximo período" data-step="1"',"btn square")+'</div>'+button("Hoje","today")+'</div><div class="agenda-tools">'+iconBtn("search","Buscar","search")+iconBtn("filter","Exibição","settings")+iconBtn("mail","Mensagens para o futuro","messages")+'<select class="agenda-view-select" aria-label="Visualização" data-agenda-view><option value="day" '+(mode==="day"?"selected":"")+'>Dia</option><option value="week" '+(mode==="week"?"selected":"")+'>Semana</option><option value="month" '+(mode==="month"?"selected":"")+'>Mês</option></select></div></div>';
+ return '<div class="agenda-toolbar"><div class="agenda-nav"><div class="date-nav">'+button("‹","period",'aria-label="Período anterior" data-step="-1" '+(!canPrevious(d)?"disabled":""),"btn square")+'<button class="btn date-button" data-action="jumpDate" title="Escolher data">'+e(periodTitle(d))+' ▾</button>'+button("›","period",'aria-label="Próximo período" data-step="1"',"btn square")+'</div>'+button("Hoje","today")+'</div><div class="agenda-tools">'+iconBtn("search","Buscar","search")+iconBtn("filter","Exibição","settings")+iconBtn("mail","Mensagens para o futuro","messages")+'<select class="agenda-view-select" aria-label="Visualização" data-agenda-view><option value="day" '+(mode==="day"?"selected":"")+'>Dia</option><option value="week" '+(mode==="week"?"selected":"")+'>Semana</option><option value="month" '+(mode==="month"?"selected":"")+'>Mês</option></select></div></div>';
 }
 function decorate(route,base){
  if(route==="inicio")return homeMessages()+base+comparison(C.state.date);
@@ -587,16 +588,32 @@ function decorate(route,base){
 function selectDate(d){if(!validDate(d))return false;if(C.state.date!==d){C.state.date=d;C.save();}page=0;scope="all";C.render();return true;}
 function currentWeek(render=true){mode="week";runRetention();if(render)selectDate(day());else{page=0;scope="all";if(C.state.date!==day()){C.state.date=day();C.save();}}}
 function shiftDate(n){return selectDate(C.addDays(C.state.date,n));}
-let navLevel=2;
-function paintNav(){const v=document.getElementById("view");if(v?.dataset.area==="planejamento")v.dataset.agendaLevel=String(navLevel);}
+let navLevel=2,navArea="",navUntil=0,navTimer=null;
+function hideNav(){navUntil=0;clearTimeout(navTimer);navTimer=null;const v=document.getElementById("view");if(v)delete v.dataset.agendaHint;}
+function paintNav(){
+ const v=document.getElementById("view");if(!v)return;
+ const area=v.dataset.area;
+ if(!["planejamento","organizar","perfil"].includes(area)){hideNav();delete v.dataset.agendaLevel;navArea="";return;}
+ if(area!==navArea){hideNav();navArea=area;navLevel=area==="planejamento"?2:0;}
+ if(area==="planejamento")navLevel=Math.min(v.dataset.route==="estudos"?1:2,navLevel);else navLevel=0;
+ v.dataset.agendaLevel=String(navLevel);
+ if(navUntil>Date.now())v.dataset.agendaHint="true";else delete v.dataset.agendaHint;
+}
+function showNav(){navUntil=Date.now()+850;clearTimeout(navTimer);paintNav();navTimer=setTimeout(hideNav,850);}
+document.addEventListener("pointerdown",hideNav,{passive:true});
 function navigateKey(key,route){
- if(document.getElementById("agenda-context")||document.getElementById("s3-plan-context"))return false;
- const study=route==="estudos";
- if(key==="ArrowUp"||key==="ArrowDown"){navLevel=Math.min(study?1:2,Math.max(0,navLevel+(key==="ArrowUp"?-1:1)));paintNav();return true;}
+ if(["agenda-context","s3-plan-context","org-context"].some(id=>{const el=document.getElementById(id);return el&&!el.hidden&&el.getClientRects?.().length>0;}))return false;
+ const v=document.getElementById("view"),area=v?.dataset.area;
+ if(!["planejamento","organizar","perfil"].includes(area))return false;
+ paintNav();const study=route==="estudos"&&area==="planejamento";
+ if(key==="ArrowUp"||key==="ArrowDown"){if(area==="planejamento")navLevel=Math.min(study?1:2,Math.max(0,navLevel+(key==="ArrowUp"?-1:1)));showNav();return true;}
  const n=key==="ArrowRight"?1:-1;
- if(navLevel===0){if(study&&n<0)document.querySelector('.orb-area-tabs [data-section-route="planejamento"]')?.click();else if(!study&&n>0)document.querySelector('.orb-area-tabs [data-s3="openPlanner"]')?.click();paintNav();return true;}
+ if(navLevel===0||area!=="planejamento"){
+  const tabs=Array.from(v.querySelectorAll(".orb-area-tabs .orb-area-tab")),index=tabs.findIndex(b=>b.classList.contains("is-active"));
+  const next=tabs[index+n];if(next&&index>=0)next.click();paintNav();return true;
+ }
  if(study){document.querySelector('[data-s3="'+(n<0?"planPrevWeek":"planNextWeek")+'"]')?.click();paintNav();return true;}
- if(navLevel===1){const next=stepDate(C.state.date,n);selectDate(next<C.state.firstAccess?C.state.firstAccess:next);}else shiftDate(n);paintNav();return true;
+ if(navLevel===1){if(n>0||canPrevious(C.state.date)){const next=stepDate(C.state.date,n);selectDate(next<C.state.firstAccess?C.state.firstAccess:next);}}else shiftDate(n);paintNav();return true;
 }
 function menuClose(){const menu=document.getElementById("agenda-context");if(!menu)return false;menu.remove();return true;}
 function actionMarkup(d,onlyAdd=false){
@@ -672,7 +689,7 @@ document.addEventListener("click",ev=>{
  if(act==="menu"||act==="addMenu"){ev.preventDefault();const rect=b.getBoundingClientRect();openMenu(C.state.date,rect.left,rect.bottom,act==="addMenu");return;}
  menuClose();ev.preventDefault();
  if(act==="date"){navLevel=2;selectDate(b.dataset.date);}
- else if(act==="period"){navLevel=1;const next=stepDate(C.state.date,Number(b.dataset.step));selectDate(next<C.state.firstAccess?C.state.firstAccess:next);}
+ else if(act==="period"){navLevel=1;const n=Number(b.dataset.step);if(n<0&&!canPrevious(C.state.date))return;const next=stepDate(C.state.date,n);selectDate(next<C.state.firstAccess?C.state.firstAccess:next);}
  else if(act==="today")selectDate(day());
  else if(act==="scope"){scope=b.dataset.type;page=0;C.render();}
  else if(act==="page"){page=Math.max(0,page+Number(b.dataset.step));C.render();}
@@ -752,6 +769,6 @@ document.addEventListener("submit",ev=>{
  const data=new FormData(f),raw=String(data.get("score")??"");
  try{put(f.dataset.date,f.dataset.kind==="score"?{score:raw===""?null:Number(raw),comment:String(data.get("text")||"")}:{note:String(data.get("text")||"")});if(f.dataset.return==="diary")diaryModal(f.dataset.date);else C.closeModal();C.render();}catch(err){C.notify(err.message);}
 });
-window.OrbitaAgenda={release:"20261130-v5-67-orientador-geral",decorate,currentWeek,shiftDate,navigateKey,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:menuClose,inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,matchTextRows,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
+window.OrbitaAgenda={release:"20261130-v5-68-navegacao",decorate,currentWeek,shiftDate,navigateKey,hideNav,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:menuClose,inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,canPrevious,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,matchTextRows,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
 C.render();
 })();

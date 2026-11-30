@@ -131,3 +131,6 @@ Refinamento 5.56: cópia preserva duração de sequência quando conhecida e nã
 ## 5.67 — Orientador longitudinal
 - Nota geral desde o primeiro acesso; consulta contextual por intervalo independente; notas periódicas em Estatísticas e gráfico secundário. Preservar critérios e dados de fechamentos anteriores.
 - Testes dedicados: mentor-longitudinal.test.mjs, mentor-live.test.mjs, browser-area-sections.test.mjs, release-cache.test.mjs e regressão integral. A 5.66 registrou falhas de regressão no workflow 46442250894; corrigido o uso de seletor singular em uma asserção de contagem do teste de objetivos. Não pressupor correção das outras falhas. Verificar resultados reais antes de publicar a nova versão.
+
+## 5.68 — Navegação e ergonomia
+Limites do primeiro acesso, indicador transitório, rolagem por pressão, abas por setas, ordem de Organizar e animação de Configurar. Atualizar cache, versão e testes. Entrega autorizada integra à main; validar Pages separadamente. Regressões devem ser comunicadas e corrigidas; não declarar validação inexistente. Teste dedicado browser-navigation-568.test.mjs e casos de limite em stage3/stage10. Preservar dados e Início.

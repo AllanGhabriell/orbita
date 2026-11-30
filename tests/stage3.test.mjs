@@ -281,6 +281,7 @@ assert.equal(T.plannerLabel(visualFuture[0]),"Física II","projeção continua c
 assert.match(element("view").innerHTML,/study-plan-day is-today/,"dia real recebe destaque independente da seleção");
 assert.match(element("view").innerHTML,/HOJE/,"o destaque inclui identificação textual");
 const historicalDate=C.addDays(date,-7),newDate=C.addDays(date,3);
+C.state.firstAccess=historicalDate; // historical fixture belongs to the account
 const pastSession={...T.session(visualExtra[0].id),id:"history-copy-01",date:historicalDate,status:"done",actualMin:38,actualTime:"09:00",completedAt:"2026-11-01T12:00:00.000Z",evidence:{questions:8},archived:false};
 T.model.sessions.push(pastSession);
 P.model.closedDays.push(historicalDate);
@@ -301,6 +302,7 @@ T.actions.planPrevWeek();
 assert.match(element("view").innerHTML,/study-plan-day is-past/,"semana anterior fica acinzentada");
 assert.match(element("view").innerHTML,/data-s3="planContext"/,"sessão passada oferece menu de contexto");assert.match(read("stage3.js"),/item\("Copiar para outra data","planCopyOne"\)/,"menu mantém cópia de sessão");
 assert.doesNotMatch(element("view").innerHTML,/study-plan-day is-today/,"dia selecionado no passado não vira hoje");
+assert.equal(T.canPreviousStudyWeek(),false);const initialWeek=element("view").innerHTML;T.actions.planPrevWeek();assert.equal(element("view").innerHTML,initialWeek);assert.match(initialWeek,/data-s3="planPrevWeek" title="Semana anterior" disabled/);T.actions.planPreviewDay({dataset:{date:C.addDays(historicalDate,-1)}});assert.equal(element("view").innerHTML,initialWeek);T.actions.planNextWeek();assert.equal(T.canPreviousStudyWeek(),true);
 assert.match(read("stage3.css"),/\.study-plan-day\.is-today[\s\S]*#bc913c/,"dia de hoje recebe dourado");
 assert.match(read("stage3.css"),/\.study-plan-day\.is-past/,"dia anterior recebe tema cinza");
 

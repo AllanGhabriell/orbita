@@ -28,14 +28,14 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>window.ORBITA_VERSION==="5.67"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
+ await page.waitForFunction(()=>window.ORBITA_VERSION==="5.68"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.save();C.render();});
  const click=async selector=>{await page.waitForSelector(selector,{visible:true});await page.click(selector);};
  const area=()=>page.$eval("#view",e=>e.dataset.area);
  assert.equal(await page.$("#view .orb-area-tabs"),null);
  await click('.sidebar [data-nav="planejamento"], .nav-button[data-nav="planejamento"]');
  assert.equal(await area(),"planejamento");
- await click('.orb-area-tabs [data-s3="openPlanner"]');assert.equal(await area(),"planejamento");assert.ok(await page.$(".study-plan-week"));const cards=await page.$$eval(".study-plan-day",nodes=>nodes.map(n=>({width:Math.round(n.getBoundingClientRect().width),height:Math.round(n.getBoundingClientRect().height),top:Math.round(n.getBoundingClientRect().top),overflow:getComputedStyle(n.querySelector(".study-plan-day-items")).overflowY})));assert.equal(cards.length,7);assert.equal(cards.filter(x=>x.top===cards[0].top).length,4);assert.ok(cards.every(x=>x.height===cards[0].height&&Math.abs(x.width-cards[0].width)<=1&&x.overflow==="auto"));await page.click(".study-plan-day-head",{button:"right"});assert.ok(await page.$('#s3-plan-context [data-s3="planCopyDay"]'));await page.keyboard.press("Escape");assert.equal(await page.$("#s3-plan-context"),null);
+ await click('.orb-area-tabs [data-s3="openPlanner"]');assert.equal(await area(),"planejamento");assert.ok(await page.$(".study-plan-week"));const cards=await page.$$eval(".study-plan-day",nodes=>nodes.map(n=>({width:Math.round(n.getBoundingClientRect().width),height:Math.round(n.getBoundingClientRect().height),top:Math.round(n.getBoundingClientRect().top),overflow:getComputedStyle(n.querySelector(".study-plan-day-items")).overflowY})));assert.equal(cards.length,7);assert.equal(cards.filter(x=>x.top===cards[0].top).length,4);assert.ok(cards.every(x=>x.height===cards[0].height&&Math.abs(x.width-cards[0].width)<=1&&x.overflow==="auto"));await page.click(".study-plan-day[data-plan-date] .study-plan-day-head",{button:"right"});assert.ok(await page.$('#s3-plan-context [data-s3="planCopyDay"]'));await page.keyboard.press("Escape");assert.equal(await page.$("#s3-plan-context"),null);
  await click('.orb-area-tabs [data-section-route="planejamento"]');assert.ok(await page.$(".week-grid"));
  assert.ok(await page.$(".agenda-load"));assert.ok(await page.$(".agenda-journal"));assert.equal(await page.$(".agenda-history"),null);
  await page.click(".day-tile.selected",{button:"right"});assert.ok(await page.$("#agenda-context"));await page.keyboard.press("Escape");assert.equal(await page.$("#agenda-context"),null);

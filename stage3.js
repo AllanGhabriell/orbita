@@ -647,7 +647,11 @@ function methodsView(){
  (methods.length?'<div class="task-list study-method-list">'+methods.map(x=>'<div class="task-row study-method-row"><div class="task-mark">◈</div><div class="task-main"><strong>'+E(x.title)+'</strong><div class="task-meta">'+E(x.description||"Sem descrição")+(x.archived?" · arquivada":"")+'</div></div><div class="task-actions study-method-actions"><button class="btn small ghost" data-s3="editMethod" data-id="'+A(x.id)+'">Editar</button><button class="btn small ghost" data-s3="copyMethod" data-id="'+A(x.id)+'">Copiar</button><button class="btn small ghost" data-s3="archiveMethod" data-id="'+A(x.id)+'">'+(x.archived?"Reativar":"Arquivar")+'</button><button class="btn small danger" data-s3="deleteMethod" data-id="'+A(x.id)+'">Excluir</button></div></div>').join("")+'</div>':'<p class="note">Nenhuma modalidade cadastrada. Exemplos opcionais: teoria, questões, revisão, flashcards, Feynman e laboratório.</p>')+'</section>';
 }
 // Plano da semana: só planejamento. Nenhuma execução é permitida nesta tela.
-let plannerWeek=s.date,plannerSelectedDate=s.date,plannerSelection=new Set();
+let plannerWeek=s.date,plannerSelectedDate=s.date,plannerSelection=new Set(),plannerScrollToken=0;
+ const clampPlannerDate=date=>datesOkay(date)&&date>=first()?date:first();
+ const canPreviousStudyWeek=()=>planWeekStart(plannerWeek)>planWeekStart(first());
+ function setPlannerDate(date){plannerWeek=clampPlannerDate(date);plannerSelectedDate=plannerWeek;}
+ function openPlannerAt(date,forceScroll=false){screen="planner";setPlannerDate(date);plannerSelection.clear();const selected=plannerSelectedDate,token=++plannerScrollToken;C.go("estudos");if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>requestAnimationFrame(()=>{const view=document.getElementById("view");if(token!==plannerScrollToken||view?.dataset.area!=="planejamento"||screen!=="planner"||plannerSelectedDate!==selected)return;const target=view.querySelector?.('.study-plan-day[data-plan-date="'+selected+'"]');if(!target)return;if(!forceScroll&&target.getBoundingClientRect&&view.getBoundingClientRect){const r=target.getBoundingClientRect(),v=view.getBoundingClientRect();if(r.top>=v.top&&r.bottom<=v.bottom)return;}target.scrollIntoView?.({block:"start",behavior:window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||s.settings?.motion===false?"auto":"smooth"});}));}
 const plannerDow=["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"];
 // A previsão da agenda simula conclusões futuras, mas não move o ciclo real.
 // Caso o usuário não conclua sessões previstas, a projeção se recalcula.
@@ -679,7 +683,7 @@ function plannerLabel(x){
  return x.discipline||subject(x.subjectId)?.title||"Conteúdo não especificado";
 }
 function plannerNavigation(){
- return '<div class="row study-plan-nav"><button class="btn small ghost" data-s3="planPrevWeek" title="Semana anterior">←</button>'+
+ return '<div class="row study-plan-nav"><button class="btn small ghost" data-s3="planPrevWeek" title="Semana anterior" '+(canPreviousStudyWeek()?"":"disabled")+'>←</button>'+
  '<button class="btn small ghost" data-s3="planCurrentWeek">Esta semana</button>'+
  '<button class="btn small ghost" data-s3="planNextWeek" title="Próxima semana">→</button>'+
  '<label class="study-plan-date-pick">Ir para <input type="date" id="s3-plan-go-date" value="'+A(plannerWeek)+'" min="'+A(first())+'"></label></div>';
@@ -691,10 +695,12 @@ function plannerPreview(date){
  '<p class="note">Carga: '+E(minuteLabel(load.studyPlanned))+'</p></section>';
 }
 function plannerView(){
+ plannerWeek=clampPlannerDate(plannerWeek);plannerSelectedDate=clampPlannerDate(plannerSelectedDate);
  const start=planWeekStart(plannerWeek),dates=planWeekDates(plannerWeek);
- const count=dates.reduce((n,d)=>n+planDayEntries(d).length,0);
- const minutes=dates.reduce((n,d)=>n+loadFor(d).studyPlanned,0);
+ const count=dates.filter(d=>d>=first()).reduce((n,d)=>n+planDayEntries(d).length,0);
+ const minutes=dates.filter(d=>d>=first()).reduce((n,d)=>n+loadFor(d).studyPlanned,0);
  const weekdayCards=dates.map((date,i)=>{
+  if(date<first())return '<div class="study-plan-day is-unavailable" aria-disabled="true"><div class="study-plan-day-head"><span class="study-plan-day-title"><strong>'+plannerDow[i]+'</strong><small>'+E(spanDate(date))+'</small></span></div><div class="study-plan-day-items"><p class="study-plan-placeholder">Antes do primeiro acesso</p></div></div>';
   const items=planDayEntries(date),daily=loadFor(date),finished=blocked(date),past=date<day(),today=date===day(),
    remaining=daily.available>0&&daily.totalPlanned>daily.available;
   const plan=items.map((x,j)=>{
@@ -1000,13 +1006,13 @@ let studySummaryHidden=false; try{studySummaryHidden=localStorage.getItem("orbit
 const actions={
  toggleStudySummary(el){studySummaryHidden=!studySummaryHidden;try{localStorage.setItem("orbita.studySummaryHidden",studySummaryHidden?"1":"0")}catch{} C.render();if(el)document.querySelector?.('[data-s3="toggleStudySummary"]')?.focus?.({preventScroll:true})},
  loadInfo(){C.openModal("Analisador de carga",'<p class="note">As horas vêm das sessões cadastradas. Atividades vinculadas a um foco são contadas uma única vez.</p>');},
- configureTodayStudies(){screen="planner";plannerWeek=s.date;plannerSelectedDate=s.date;plannerSelection.clear();C.go("estudos");},
- openPlanner(){screen="planner";plannerWeek=day();plannerSelectedDate=day();plannerSelection.clear();C.go("estudos");if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>requestAnimationFrame(()=>{const view=document.getElementById("view");if(view?.dataset.area!=="planejamento"||screen!=="planner")return;const target=view.querySelector('.study-plan-day[data-plan-date="'+day()+'"]');if(!target)return;const r=target.getBoundingClientRect(),v=view.getBoundingClientRect();if(r.top>=v.top&&r.bottom<=v.bottom)return;target.scrollIntoView({block:"start",behavior:window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||s.settings?.motion===false?"auto":"smooth"});}));},
+ configureTodayStudies(){openPlannerAt(s.date,true);},
+ openPlanner(){openPlannerAt(day());},
  openLibrary(){screen="library";C.go("estudos");},
- planPreviewDay(el){plannerSelectedDate=el.dataset.date;render();},
- planPrevWeek(){plannerWeek=add(planWeekStart(plannerWeek),-7);plannerSelectedDate=planWeekStart(plannerWeek);render();},
- planNextWeek(){plannerWeek=add(planWeekStart(plannerWeek),7);plannerSelectedDate=planWeekStart(plannerWeek);render();},
- planCurrentWeek(){plannerWeek=s.date;plannerSelectedDate=s.date;render();},
+ planPreviewDay(el){if(!datesOkay(el.dataset.date)||el.dataset.date<first())return;plannerSelectedDate=el.dataset.date;render();},
+ planPrevWeek(){if(!canPreviousStudyWeek())return;setPlannerDate(add(planWeekStart(plannerWeek),-7));render();},
+ planNextWeek(){setPlannerDate(add(planWeekStart(plannerWeek),7));render();},
+ planCurrentWeek(){setPlannerDate(day());render();},
  planForCycle(el){screen="planner";plannerWeek=s.date;plannerSelectedDate=s.date;C.go("estudos");planQuickModal("",s.date);
   const sel=$("s3-quick-cycle");if(sel&&el.dataset.cycle){sel.value=el.dataset.cycle;updateQuickFields("cycle");}},
  planAdd(el){planQuickModal("",el?.dataset?.date||s.date);},
@@ -1247,7 +1253,7 @@ document.addEventListener("change",event=>{
  else if(el?.id==="s3-quick-mode")updateQuickFields("mode");
  else if(el?.id==="s3-quick-subject")updateQuickFields("subject");
  if(el?.id==="s3-bulk-mode"||el?.id==="s3-bulk-cycle")updateBulkFields();
- if(el?.id==="s3-plan-go-date"&&datesOkay(el.value)){plannerWeek=el.value;plannerSelectedDate=el.value;render();}
+ if(el?.id==="s3-plan-go-date"){if(!datesOkay(el.value)||el.value<first()){el.value=plannerWeek;return;}setPlannerDate(el.value);render();}
  if(el?.name==="subjectId"){
   const sub=subject(el.value),form=$("s3-session");if(sub&&form){const discipline=form.querySelector('[name="discipline"]');if(discipline)discipline.value=sub.title;}
  }
@@ -1380,6 +1386,6 @@ document.addEventListener("pointerup",ev=>{
 document.addEventListener("pointercancel",ev=>{if(homeDrag?.pointer===ev.pointerId)homeDragClear();});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&homeDrag)homeDragClear();});
 window.addEventListener?.("blur",homeDragClear);
-window.OrbitaStage3={release:"20261130-v5-67-orientador-geral",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
+window.OrbitaStage3={release:"20261130-v5-68-navegacao",decorate,area,dismissOverlay:closeStudyPlanMenu,section:()=>screen,inspect:{get model(){return db},saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
 render();
 })();
