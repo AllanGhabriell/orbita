@@ -552,6 +552,6 @@ function handleCompactKey(ev){
 }
 window.matchMedia?.("(prefers-color-scheme: light)")?.addEventListener?.("change",()=>{if(state.settings.theme==="system")render();});
 window.addEventListener("resize",()=>{for(const root of document.querySelectorAll(".orb-menu-popup[data-orb-compact]")){const r=root.getBoundingClientRect(),opened=root.querySelector('.orb-menu-group-trigger[aria-expanded="true"]');if(opened){compactClose(root);opened.focus?.({preventScroll:true});}compactPosition(root,r.left,r.top);}});
-window.OrbitaCore={prefSwitch,prefRow,prefSelect,compactGroup,compactPosition,handleCompactKey,release:"20261201-v5-100-datas-preferencias",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
+window.OrbitaCore={prefSwitch,prefRow,prefSelect,compactGroup,compactPosition,handleCompactKey,release:"20261201-v6-00-datas-preferencias",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
 save();render();
 })();

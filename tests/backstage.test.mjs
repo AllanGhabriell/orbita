@@ -98,4 +98,4 @@ assert.ok(ids().includes("halloween"));assert.ok(ids().includes("junina"));
 currentDay="2026-12-25";assert.equal(ids().filter(x=>x==="christmas").length,1);
 assert.ok(!t.label("Natal",1,true,100).includes("seasonalEdit"));
 rendered.length=0;C.state.date=currentDay;t.home("fechamento");assert.ok(!rendered.join("").includes("seasonalEdit"));
-console.log("5.100: personalização exclusiva em Preferências, datas alcançadas e configurações salvas.");
+console.log("6.00: personalização exclusiva em Preferências, datas alcançadas e configurações salvas.");
