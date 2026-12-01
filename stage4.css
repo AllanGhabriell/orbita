@@ -561,3 +561,12 @@ body.motion-off .s4-date-special[data-label-state="2"],body.motion-off .s4-typin
 @media(hover:hover) and (pointer:fine){.s4-date-star,.s4-date-special-name,.s4-date-edit{transition:background .15s,color .15s,transform .15s}.s4-date-star:hover,.s4-date-special-name:hover,.s4-date-edit:hover{background:var(--surface2);color:var(--accent);border-radius:6px}.s4-date-star:hover{transform:scale(1.12)}}
 @media(prefers-reduced-motion:reduce){.s4-date-star,.s4-date-special-name,.s4-date-edit{transition:none!important;transform:none!important}}
 body.motion-off .s4-date-star,body.motion-off .s4-date-special-name,body.motion-off .s4-date-edit{transition:none!important;transform:none!important}
+
+.s4-seasonal-preview-line{display:flex;align-items:center;gap:7px;min-height:28px;font-size:calc(13px * var(--seasonal-zoom,1));overflow-wrap:anywhere}
+.s4-seasonal-preview-star{color:var(--accent)}
+.s4-seasonal-preview-mark{margin-inline-start:auto;flex:none}
+.s4-seasonal-preview[data-preview-festival="christmas"]{background:linear-gradient(110deg,color-mix(in srgb,#328460 14%,var(--surface2)),var(--surface2))}
+.s4-seasonal-preview[data-preview-festival="halloween"]{background:linear-gradient(110deg,color-mix(in srgb,#dc792e 16%,var(--surface2)),var(--surface2))}
+.s4-seasonal-preview-motion{animation:s4-date-expand .25s ease-out}
+@media(prefers-reduced-motion:reduce){.s4-seasonal-preview-motion{animation:none}}
+body.motion-off .s4-seasonal-preview-motion{animation:none}
