@@ -8,7 +8,7 @@ function environment({ua="",hint,touch=0,coarse=false,noHover=false,width=1280,h
  new Function("window","document","localStorage",src)(window,doc,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)});
  return {window,C,body,handlers,storage,winHandlers,inspect:window.OrbitaMobile.inspect};
 }
-const desktop=environment(),{classify,swipeDirection}=desktop.inspect;
+const desktop=environment(),{classify,calendarColumns}=desktop.inspect;
 const cases=[
  [{ua:"Mozilla Windows NT",touch:0,coarse:false,noHover:false,short:360},false],
  [{ua:"Mozilla Windows NT",touch:10,coarse:true,noHover:false,short:480},false],
@@ -29,11 +29,12 @@ const override=environment({ua:"Android 16 Mobile",touch:5,mode:"desktop"});asse
 assert.equal(environment({mode:"phone"}).inspect.active,true);
 const ev={target:{id:"orb-mobile-mode",value:"desktop"}};phone.handlers.change[0](ev);assert.equal(phone.inspect.active,false);assert.equal(phone.storage.get("orbita:mobile-mode:v1"),"desktop");assert.equal(phone.C.renders,1);
 phone.handlers.change[0]({target:{id:"orb-mobile-mode",value:"auto"}});assert.equal(phone.inspect.active,true);
-for(const [dx,dy,ms,w,dir] of [[-110,12,200,390,1],[110,12,300,390,-1],[80,120,200,390,0],[20,5,200,390,0],[110,0,1200,390,0],[95,55,220,390,-1],[100,70,200,390,0],[125,5,200,844,-1]])assert.equal(swipeDirection(dx,dy,ms,w),dir);
+for(let i=-1;i<7;i++){const cols=calendarColumns(i);assert.equal((cols.match(/minmax\(/g)||[]).length,7);assert.equal((cols.match(/2\.25fr/g)||[]).length,i<0?0:1);}
+assert.ok(!src.includes("function swipeAction("));assert.ok(!src.includes("function swipeTarget("));assert.ok(!src.includes("orb-mobile-tab-icon"));assert.ok(src.includes('aria-expanded",String(active)'));assert.ok(src.includes('const narrow')||src.includes('narrow=(cal.clientWidth'));assert.ok(css.includes('grid-template-columns:36px minmax(0,1fr) 36px'));assert.ok(css.includes('grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 34px'));
 assert.ok(css.includes('body[data-orb-mobile="true"] #view[data-route="inicio"] .view-inner>.study-load-panel{order:20}'));
 assert.ok(css.includes("repeat(var(--mobile-tab-count,5),minmax(0,1fr))"));
 assert.ok(css.includes(".agenda-calendar .day-meta{display:none}"));
-for(const line of css.split("\n").filter(x=>x.trim()&&!/^\s*(\/\*|@media|})/.test(x)))assert.ok(line.trim().startsWith('body[data-orb-mobile="true"]'),"CSS exclusivo: "+line);
+for(const line of css.split("\n").filter(x=>x.trim()&&!/^\s*(\/\*|@media|@keyframes|})/.test(x)))assert.ok(line.trim().startsWith('body[data-orb-mobile="true"]'),"CSS exclusivo: "+line);
 console.log("Mobile adaptativo: detecção, override local, gestos, escopo de CSS e ordem do Início.");
 
 function gestureHarness(isPhone=true){
@@ -52,9 +53,9 @@ function gestureHarness(isPhone=true){
  return {events,handle,blank,fire};
 }
 const g=gestureHarness();
-g.fire("pointerdown",g.blank,280,100);g.fire("pointermove",g.blank,120,104);g.fire("pointerup",g.blank,100,104);assert.deepEqual(g.events,["next"]);
-g.fire("pointerdown",g.blank,100,100);g.fire("pointermove",g.blank,105,280);g.fire("pointerup",g.blank,107,320);assert.deepEqual(g.events,["next"],"rolagem vertical não navega");
-g.fire("pointerdown",g.handle,20,115);g.fire("pointermove",g.handle,40,160);g.fire("pointerup",g.handle,40,160);assert.deepEqual(g.events,["next",["a","b",true]]);
-g.fire("pointerdown",g.handle,20,115);g.fire("pointermove",g.handle,40,160);g.fire("pointercancel",g.handle,40,160);assert.equal(g.events.length,2,"cancelamento não move");
-g.fire("pointerdown",g.handle,20,115);g.fire("pointermove",g.handle,40,160);g.fire("pointerdown",g.blank,90,150,2,false);g.fire("pointerup",g.handle,40,160);assert.equal(g.events.length,2,"multitoque cancela");
+g.fire("pointerdown",g.blank,280,100);g.fire("pointermove",g.blank,120,104);g.fire("pointerup",g.blank,100,104);assert.deepEqual(g.events,[],"deslizamento horizontal não navega");
+g.fire("pointerdown",g.blank,100,100);g.fire("pointermove",g.blank,105,280);g.fire("pointerup",g.blank,107,320);assert.deepEqual(g.events,[],"rolagem vertical não navega");
+g.fire("pointerdown",g.handle,20,115);g.fire("pointermove",g.handle,40,160);g.fire("pointerup",g.handle,40,160);assert.deepEqual(g.events,[["a","b",true]]);
+g.fire("pointerdown",g.handle,20,115);g.fire("pointermove",g.handle,40,160);g.fire("pointercancel",g.handle,40,160);assert.equal(g.events.length,1,"cancelamento não move");
+g.fire("pointerdown",g.handle,20,115);g.fire("pointermove",g.handle,40,160);g.fire("pointerdown",g.blank,90,150,2,false);g.fire("pointerup",g.handle,40,160);assert.equal(g.events.length,1,"multitoque cancela");
 const desk=gestureHarness(false);desk.fire("pointerdown",desk.blank,280,100);desk.fire("pointerup",desk.blank,100,100);assert.equal(desk.events.length,0);

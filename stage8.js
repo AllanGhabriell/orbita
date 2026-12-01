@@ -8,6 +8,8 @@ if(!Array.isArray(root.reminders))root.reminders=[];
 const notes=root.reminders;
 const E=C.esc,A=C.attr;
 const $=id=>document.getElementById(id);
+const mobileMural=()=>document.body?.dataset?.orbMobile==="true";
+
 const labels={high:"Alta",medium:"Média",low:"Baixa"};
 const important=n=>n?.priority==="high";
 const notePriority=v=>v==="high"||v==="yes"?"high":"low";
@@ -30,6 +32,8 @@ function bounds(){
 }
 function position(){
  const {width,height,bottom}=bounds(),size=width<=760?46:49;
+ const dock=mobileMural()&&!opened?$("s8-floating-root")?.closest?.(".top-actions")&&$("s8-floating-root")?.getBoundingClientRect?.():null;
+ if(dock&&dock.width>0)return {size:dock.width,width,height,bottom,x:dock.left,y:dock.top};
  if(!Number.isFinite(ui.x))ui.x=width-size-22;
  if(!Number.isFinite(ui.y))ui.y=height-size-bottom-20;
  const x=clamp(ui.x,8,Math.max(8,width-size-8)),y=clamp(ui.y,8,Math.max(8,height-size-bottom));
@@ -52,6 +56,7 @@ function headerSide(rect=panelRect()){const b=position();return b.x+b.size/2<rec
 function headerVertical(rect=panelRect()){const b=position();return b.y+b.size/2<rect.top+rect.height/2?"top":"bottom";}
 function place(){
  const floater=$("s8-floating-root");if(!floater)return;
+ if(mobileMural()&&!opened&&floater.closest?.(".top-actions")){for(const key of ["left","top","width","height"])floater.style[key]="";return;}
  const b=position(),rect=opened?panelRect():{left:b.x,top:b.y,width:b.size,height:b.size};
  Object.assign(floater.style,{left:rect.left+"px",top:rect.top+"px",width:rect.width+"px",height:rect.height+"px"});
 }
@@ -76,6 +81,7 @@ function pointerStart(ev){
  if(contextAnchor&&!ev.target.closest?.("#s8-context"))closeContext();
  const target=ev.target.closest?.('[data-s8="toggle"],[data-s8="resize"],[data-s8="movePanel"]');
  if(!target||ui.locked||ev.button!==undefined&&ev.button!==0)return;
+ if(mobileMural()&&target.dataset.s8==="toggle"&&target.closest?.(".top-actions"))return;
  const kind=target.dataset.s8==="resize"?"resize":target.dataset.s8==="movePanel"?"panel":"move",p=panelRect();
  drag={id:ev.pointerId,kind,edge:target.dataset.edge||"se",target,startX:ev.clientX,startY:ev.clientY,x:position().x,y:position().y,w:p.width,h:p.height,left:p.left,top:p.top,moved:false};
  if(kind!=="move")ev.preventDefault?.();
@@ -539,7 +545,7 @@ function quickNoteOptions(idValue,kind){
  const n=note(idValue),anchor=$("s8-note-"+idValue);if(!n)return;
  showContext(anchor,'<div class="s8-quick-colors"><div class="s8-swatches">'+swatches.map(color=>'<button type="button" class="s8-swatch" data-s8="quickPreset" data-id="'+A(idValue)+'" data-color="'+color+'" style="--swatch:'+color+'" aria-label="Cor '+color+'"></button>').join("")+'<input type="color" data-s8-color="'+A(idValue)+'" value="'+noteColor(n)+'" aria-label="Outra cor"></div><button type="button" class="btn small ghost" data-s8="autoNoteColor" data-id="'+A(idValue)+'">Cor automática</button></div>');
 }
-function selectionMenu(anchor){showContext(anchor,'<div class="orb-manage-group">'+contextItem("selectAllContext","all","Selecionar visíveis · Ctrl+A")+contextItem("clearSelection","select","Desmarcar todos · Esc")+contextItem("invertSelection","sort","Inverter seleção · Ctrl+Shift+A")+contextItem("exitSelection","close","Sair da seleção")+'</div>',true);}
+function selectionMenu(anchor){showContext(anchor,'<div class="orb-manage-group">'+contextItem("selectAllContext","all",mobileMural()?"Selecionar visíveis":"Selecionar visíveis · Ctrl+A")+contextItem("clearSelection","select",mobileMural()?"Desmarcar todos":"Desmarcar todos · Esc")+contextItem("invertSelection","sort",mobileMural()?"Inverter seleção":"Inverter seleção · Ctrl+Shift+A")+contextItem("exitSelection","close","Sair da seleção")+'</div>',true);}
 const appearanceKeys=["opacity","blur","background","backgroundColor","paperOpacity","spacing","radius","cardWidth","columns","layoutMode","fontSize","fontWeight","textAlign","shadow","showPriority","showAge","showDate","showLinks","showObservations"];
 const ranges={opacity:[0,100],blur:[0,25],paperOpacity:[55,100],spacing:[2,24],radius:[0,20],cardWidth:[120,360],fontSize:[10,22],fontWeight:[400,800],columns:[0,6]};
 const choices={background:["glass","transparent","solid","original"],layoutMode:["masonry","uniform","list"],textAlign:["left","center","right"]};
@@ -678,11 +684,11 @@ function markup(){
  const list=visible.length?'<div class="s8-note-group">'+visible.map(renderNote).join("")+'</div>':"";
  const z=clamp((Number(ui.zoom)||100)/100,.5,2);
  const headTitle='<div data-s8="movePanel" title="'+(ui.locked?"Mural travado":"Arraste para mover o mural")+'"><strong>Lembretes <small>'+visibleNotes().length+(visibleNotes().length!==notes.length?"/"+notes.length:"")+'</small></strong></div>';
- const tools=[smallButton("new","plus","Novo lembrete"),smallButton("lock",ui.locked?"lock":"unlock",ui.locked?"Destravar mural":"Travar posição e tamanho",'aria-pressed="'+!!ui.locked+'"'),smallButton("settings","more","Aparência do mural"),smallButton("close","close","Fechar mural (Esc ou L)")];
+ const tools=[smallButton("new","plus","Novo lembrete"),smallButton("lock",ui.locked?"lock":"unlock",ui.locked?"Destravar mural":"Travar posição e tamanho",'aria-pressed="'+!!ui.locked+'"'),smallButton("settings","more","Aparência do mural"),smallButton("close","close",mobileMural()?"Fechar mural":"Fechar mural (Esc ou L)")];
  const headTools='<div class="s8-head-tools">'+(controlsSide==="left"?tools.reverse():tools).join("")+'</div>';
  const header='<header class="s8-panel-head" data-controls-side="'+controlsSide+'" data-controls-vertical="'+controlsVertical+'">'+(controlsSide==="left"?headTools+headTitle:headTitle+headTools)+'</header>';
  return '<div id="s8-floating-root" class="s8-float s8-open" aria-label="Lembretes"><section id="s8-panel" class="s8-panel" style="--s8-opacity:'+clamp(Number(ui.opacity),0,100)+'%" aria-label="Mural de lembretes">'+(controlsVertical==="top"?header:"")+
- '<div class="s8-toolbar"><div class="s8-toolbar-group">'+smallButton("selectMode","select","Selecionar · botão direito para opções",'aria-pressed="'+selecting+'"')+smallButton("resetOrder","sort","Organizar por importância",'aria-pressed="'+(ui.orderMode==="auto")+'"')+'</div><select id="s8-filter" aria-label="Filtrar lembretes">'+[["all","Todos"],["pinned","Fixados"],["high","Importantes"],["low","Comuns"]].map(([k,l])=>'<option value="'+k+'" '+(ui.filter===k?"selected":"")+'>'+l+'</option>').join("")+'</select></div>'+
+ '<div class="s8-toolbar"><div class="s8-toolbar-group">'+smallButton("selectMode","select",mobileMural()?"Selecionar · segure para opções":"Selecionar · botão direito para opções",'aria-pressed="'+selecting+'"')+smallButton("resetOrder","sort","Organizar por importância",'aria-pressed="'+(ui.orderMode==="auto")+'"')+'</div><select id="s8-filter" aria-label="Filtrar lembretes">'+[["all","Todos"],["pinned","Fixados"],["high","Importantes"],["low","Comuns"]].map(([k,l])=>'<option value="'+k+'" '+(ui.filter===k?"selected":"")+'>'+l+'</option>').join("")+'</select></div>'+
  (selecting?'<div class="s8-bulk-tools"><span id="s8-selection-count">'+selectedNotes.size+' selecionado'+(selectedNotes.size===1?"":"s")+'</span><button type="button" class="s8-bulk-edit" data-s8="bulkEdit" '+(!selectedNotes.size?"disabled":"")+'>'+glyph("edit")+' Editar</button>'+smallButton("selectMode","close","Sair da seleção")+'</div>':"")+
  '<div class="s8-note-list" style="--s8-z:'+z+';--s8-card-width:'+Math.round(ui.cardWidth*z)+'px">'+(list||'<p class="s8-empty">'+(notes.length?"Sem lembretes neste filtro.":"Nenhum lembrete.")+'</p>')+'</div>'+
  '<div class="s8-zoom-bar">'+smallButton("reset","reset","Restaurar posição e tamanho")+'<span class="s8-footer-divider"></span>'+smallButton("zoomOut","minus","Diminuir zoom")+'<input id="s8-zoom-slider" type="range" min="50" max="200" step="5" value="'+(Number(ui.zoom)||100)+'" aria-label="Zoom dos lembretes"><output id="s8-zoom-value">'+Math.round(Number(ui.zoom)||100)+'%</output>'+smallButton("zoomIn","plus","Aumentar zoom")+'</div>'+
@@ -715,7 +721,7 @@ function edit(idValue,preselected){
  '<div class="field"><label for="s8-title">Título</label><div class="s8-composer"><input id="s8-title" name="title" maxlength="140" required value="'+A(n?.title||"")+'" placeholder="O que você quer lembrar?">'+
  '<div class="s8-image-edit-list" id="s8-image-edit-list-title">'+imageEditorMarkup(titleAttachments,"title")+'</div>'+
  '<div class="s8-composer-tools"><small id="s8-image-edit-status-title" aria-live="polite"></small><button type="button" class="s8-composer-attach" data-s8="chooseImages" data-area="title" aria-label="Adicionar imagens ao título" title="Adicionar imagens ao título">'+glyph("imageAdd")+'</button><input class="s8-image-file" id="s8-image-input-title" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple tabindex="-1" aria-label="Selecionar imagens do título"></div></div></div>'+
- '<div class="field"><label for="s8-description">Observações (opcional)</label><div class="s8-composer" id="s8-composer"><textarea id="s8-description" name="description" maxlength="1200" rows="3" placeholder="Escreva ou cole uma imagem (Ctrl + V)…">'+E(n?.description||"")+'</textarea>'+
+ '<div class="field"><label for="s8-description">Observações (opcional)</label><div class="s8-composer" id="s8-composer"><textarea id="s8-description" name="description" maxlength="1200" rows="3" placeholder="'+(mobileMural()?"Escreva ou adicione uma imagem…":"Escreva ou cole uma imagem (Ctrl + V)…")+'">'+E(n?.description||"")+'</textarea>'+
  '<div class="s8-image-edit-list" id="s8-image-edit-list">'+imageEditorMarkup(attachments)+'</div>'+
  '<div class="s8-composer-tools"><small id="s8-image-edit-status" aria-live="polite">'+(attachments.length?attachments.length+'/'+IMAGE_LIMIT+' imagens':'')+'</small><button type="button" class="s8-composer-attach" data-s8="chooseImages" data-area="observation" aria-label="Adicionar imagens à observação" title="Adicionar imagens de uma pasta">'+glyph("imageAdd")+'</button><input class="s8-image-file" id="s8-image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple tabindex="-1" aria-label="Selecionar arquivos de imagem"></div></div></div>'+
  '<fieldset class="s8-importance-field"><legend>Este lembrete precisa de atenção especial?</legend><div class="s8-importance-choice">'+[["low","Não"],["high","Sim"]].map(([key,label])=>'<label><input type="radio" name="priority" value="'+key+'" '+((important(n)? "high":"low")===key?"checked":"")+'><span>'+label+'</span></label>').join("")+'</div></fieldset>'+
@@ -977,11 +983,12 @@ if(opened){controlsSide=headerSide();controlsVertical=headerVertical();}
 window.OrbitaStage8={togglePanel,dismissContext,dismissPanel,draftBusy:()=>!!(imageDraft?.form?.isConnected&&imageDraft.busy),draftChanged:()=>{if(!imageDraft?.form?.isConnected)return false;const n=note(imageDraft.id);return JSON.stringify(imageDraft.items)!==JSON.stringify(noteImages(n,"observation"))||JSON.stringify(imageDraft.titleItems)!==JSON.stringify(noteImages(n,"title"));},decorate(route,base){if(route==="inicio"){prune();return base+markup();}return base},indicatorFor:indicators,afterRender(route){
  if(contextAnchor&&!contextAnchor.isConnected)closeContext();
  const incoming=document.querySelector?.('#view #s8-floating-root');
- const detached=document.querySelectorAll?.('body > #s8-floating-root')||[];
+ const detached=document.querySelectorAll?.('body > #s8-floating-root, .top-actions > #s8-floating-root')||[];
  if(route!=="inicio"){closeImageViewer();closeContext();layoutObserver?.disconnect();for(const node of detached)node.remove?.();return;}
  if(incoming&&document.body?.appendChild){
   for(const node of detached)if(node!==incoming)node.remove?.();
-  document.body.appendChild(incoming);
+  const host=mobileMural()&&!opened?document.querySelector?.(".top-actions")||document.body:document.body;
+  host.appendChild(incoming);
  }
  if(contextAnchor&&!contextAnchor.isConnected)closeContext();
  place();observeLayout();

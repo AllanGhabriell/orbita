@@ -984,12 +984,12 @@ function openTimerMenu(name){
 function timerMenus(){
  const a=timing.active,r=activeRecord(),paused=a.phase==="paused",soundOn=pauseSoundEnabled();
  const pauseAction=(kind,label)=>'<button type="button" class="btn small ghost" data-s7="'+(paused?"pauseKind":"pause")+'" data-kind="'+kind+'">'+E(label)+(paused&&r.pauses.at(-1)?.kind===kind?' ✓':'')+'</button>';
- const button=(id,label,extra="")=>'<button type="button" class="btn ghost s7-menu-trigger '+extra+'" id="s7-trigger-'+id+'" data-s7-menu="'+id+'" aria-expanded="false" aria-controls="s7-flyout-'+id+'" '+(id==="pause"?'title="Modalidades de pausa" aria-label="Modalidades de pausa"':'')+'>'+label+'</button>';
+ const button=(id,label,extra="")=>'<button type="button" class="btn ghost s7-menu-trigger '+extra+'" id="s7-trigger-'+id+'" data-s7-menu="'+id+'" aria-expanded="false" aria-controls="s7-flyout-'+id+'" '+(id==="pause"?'title="Modalidades de pausa" aria-label="Modalidades de pausa"':id==="more"&&document.body?.dataset?.orbMobile==="true"?'title="Mais opções" aria-label="Mais opções"':'')+'>'+label+'</button>';
  const panel=(id,body)=>'<div id="s7-flyout-'+id+'" class="s7-flyout'+(id==="more"?" orb-menu-timer":"")+'" '+(id==="more"?'data-orb-compact':"")+' popover="manual" hidden data-anchor="s7-trigger-'+id+'">'+body+'</div>';
  return '<div class="s7-primary-actions"><div class="s7-pause-split">'+
  (paused?'<button type="button" class="btn primary" data-s7="resume" data-s7-context>▶ Retomar estudo</button>':'<button type="button" class="btn primary" data-s7="pause" data-kind="rest" data-s7-context>Ⅱ Pausar estudo</button>')+button("pause","▾")+'</div>'+
  '<button type="button" class="btn ghost" data-s7="finishChoices">Finalizar sessão</button>'+
- button("more","⋯ Mais opções","s7-more")+'</div>'+
+ button("more",document.body?.dataset?.orbMobile==="true"?"⋯":"⋯ Mais opções","s7-more")+'</div>'+
  panel("pause",'<strong class="s7-flyout-title">'+(paused?"Alterar motivo da pausa":"Modalidades de pausa")+'</strong>'+pauseAction("rest","Descanso livre")+pauseAction("preparation","Preparar flashcards")+
  '<button type="button" class="btn small ghost" data-s7="timedPause" '+(paused?'disabled title="Retome antes de programar uma nova pausa"':'')+'>◷ Pausa com timer</button>'+
  (r.mode!=="continuous"||paused?pauseAction("scheduled","Pausa programada"):"")+pauseAction("other","Interrupção")+'<hr class="s7-menu-divider">'+
