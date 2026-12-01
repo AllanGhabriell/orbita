@@ -263,6 +263,17 @@ function dragDestination(ev){
  if(kind==="subject"&&t==="subject"&&id!==target&&db().subjects.find(x=>x.id===id)?.cycleId===db().subjects.find(x=>x.id===target)?.cycleId)return {el,kind:"subject",before:target};
  return null;
 }
+// Resolve touch drops through the existing destination rules and transaction.
+function mobileStudyDrop(source,target,commit=false){
+ if(viewMode!=="study"||!source||!target||!source.isConnected||!target.isConnected)return null;
+ const old=studyDrag;studyDrag={kind:source.dataset.kind,id:source.dataset.id};
+ try{
+  const d=dragDestination({target});if(!d)return null;
+  if(!commit)return d.el;
+  S.structureTransaction(()=>{if(d.kind==="folder")S.moveFolder(studyDrag.id,d.before);else if(d.kind==="cycle")S.moveCycle(studyDrag.id,d.dest,d.before);else S.reorderStudySubject(studyDrag.id,d.before);});
+  ui.study.sort="manual";C.render();return true;
+ }finally{studyDrag=old;}
+}
 function clearDrag(){studyDrag=null;for(const el of document.querySelectorAll?.(".org-drop-target")||[])el.classList.remove("org-drop-target");}
 document.addEventListener("dragstart",ev=>{if(viewMode!=="study")return;const el=ev.target.closest?.("#org-results [draggable='true'][data-kind]");if(!el||!ev.dataTransfer)return;studyDrag={kind:el.dataset.kind,id:el.dataset.id};ev.dataTransfer.setData("application/x-orbita-study",studyDrag.id);ev.dataTransfer.effectAllowed="move";});
 document.addEventListener("dragover",ev=>{const d=dragDestination(ev);if(!d)return;ev.preventDefault();ev.dataTransfer.dropEffect="move";for(const el of document.querySelectorAll(".org-drop-target"))if(el!==d.el)el.classList.remove("org-drop-target");d.el.classList.add("org-drop-target");});
@@ -325,6 +336,6 @@ document.addEventListener("click",ev=>{const b=ev.target.closest?.("[data-profil
  else if(b.dataset.profileAct==="group"){studyFilter.group=b.dataset.value;C.render();}
  else if(b.dataset.profileAct==="timerMore"){timerFilter.limit+=40;profileRefresh("timer");}
 });
-window.OrbitaOrganize={release:"20261201-v5-87-memoria",decorate,profileGoals,profileStudies,profileTimer,dismissOverlay:()=>closeMenu(true),inspect:{queryRows,defaults,studyRows,setPins,goalRows,studyDuration}};
+window.OrbitaOrganize={release:"20261201-v5-88-mobile",decorate,profileGoals,profileStudies,profileTimer,mobileStudyDrop,dismissOverlay:()=>closeMenu(true),inspect:{queryRows,defaults,studyRows,setPins,goalRows,studyDuration}};
 C.render();
 })();

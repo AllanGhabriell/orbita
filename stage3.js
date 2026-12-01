@@ -1025,6 +1025,16 @@ function planDropModal(id,target){
  '<button type="button" class="btn primary" data-s3="planDropCopy" data-id="'+A(id)+'" data-date="'+A(target)+'">Copiar</button>'+
  (canMove?'<button type="button" class="btn" data-s3="planDropMove" data-id="'+A(id)+'" data-date="'+A(target)+'">Mover</button>':"")+'</div>');
 }
+// Touch adapter: same validation and copy/move confirmation as the desktop drop.
+function mobilePlanDrop(id,date,targetId,after=false){
+ if(screen!=="planner"||document.getElementById("view")?.dataset.area!=="planejamento")return false;
+ const x=session(id);if(!x||x.archived||!datesOkay(date)||date<day()||blocked(date))throw Error("Escolha um dia atual ou futuro aberto.");
+ if(x.date!==date){planDropModal(id,date);return true;}
+ if(targetId===id)return false;
+ const peers=planDayEntries(date).filter(q=>q.id!==id),target=peers.findIndex(q=>q.id===targetId);
+ const order=target<0?peers.length+1:target+1+(after?1:0);
+ plannerSelectedDate=date;plannerSelection.clear();planMove(id,date,order);notify("Sessão reorganizada. Pode desfazer a última edição.");return true;
+}
 function planMoveModal(id){
  const x=session(id);planIsEditable(x);
  modal("Mover sessão",'<form id="s3-plan-move" class="section-stack"><input type="hidden" name="id" value="'+A(id)+'">'+
@@ -1527,6 +1537,6 @@ document.addEventListener("pointerup",ev=>{
 document.addEventListener("pointercancel",ev=>{if(homeDrag?.pointer===ev.pointerId)homeDragClear();});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&homeDrag)homeDragClear();});
 window.addEventListener?.("blur",homeDragClear);
-window.OrbitaStage3={release:"20261201-v5-87-memoria",decorate,area,dismissOverlay:()=>closeStudyPlanMenu(true),section:()=>screen,inspect:{get model(){return db},commandSession(date,minutes){if(blocked(date))return false;sessionModal(null,"","supplement",date);const field=document.querySelector?.('#s3-session [name="plannedMin"]');if(field)field.value=String(minutes);return true;},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,undoableStructure,hasUnfiled,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,openFolderPlanner,visiblePlanEntries,cycleFolderOptions,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
+window.OrbitaStage3={release:"20261201-v5-88-mobile",decorate,area,dismissOverlay:()=>closeStudyPlanMenu(true),section:()=>screen,inspect:{get model(){return db},mobilePlanDrop,commandSession(date,minutes){if(blocked(date))return false;sessionModal(null,"","supplement",date);const field=document.querySelector?.('#s3-session [name="plannedMin"]');if(field)field.value=String(minutes);return true;},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,undoableStructure,hasUnfiled,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,openFolderPlanner,visiblePlanEntries,cycleFolderOptions,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
 render();
 })();

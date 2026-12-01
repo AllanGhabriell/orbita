@@ -25,7 +25,7 @@ const clamp=(v,low,high)=>Math.min(Math.max(v,low),high);
 function bounds(){
  const width=window.innerWidth||document.documentElement?.clientWidth||1024;
  const height=window.innerHeight||document.documentElement?.clientHeight||768;
- const bottom=width<=760?82:10;
+ const bottom=document.body?.dataset?.orbMobile==="true"?Math.max(10,document.querySelector?.(".mobile-nav")?.getBoundingClientRect?.()?.height||58)+8:width<=760?82:10;
  return {width,height,bottom};
 }
 function position(){
@@ -910,7 +910,7 @@ document.addEventListener("pointerdown",ev=>{
  const select=ev.target.closest?.('[data-s8="selectMode"]');
  if(select?.dataset?.s8==="selectMode"&&ev.pointerType==="touch"){selectionHeld=false;selectionHold=setTimeout(()=>{selectionHeld=true;selectionMenu(select);},500);}
  const card=ev.target.closest?.("[data-s8-card]");
- if(card?.dataset?.s8Card&&!selecting&&ev.button===0&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey&&!ev.altKey&&!note(card.dataset.s8Card)?.pinned&&!ev.target.closest?.(".s8-mini,.s8-fold,.s8-gallery,.s8-note-link")){
+ if(!(document.body?.dataset?.orbMobile==="true"&&ev.pointerType==="touch")&&card?.dataset?.s8Card&&!selecting&&ev.button===0&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey&&!ev.altKey&&!note(card.dataset.s8Card)?.pinned&&!ev.target.closest?.(".s8-mini,.s8-fold,.s8-gallery,.s8-note-link")){
   cardDrag={id:card.dataset.s8Card,pointer:ev.pointerId,x:ev.clientX,y:ev.clientY,card,moved:false,target:null,after:false};return;
  }
  pointerStart(ev);
