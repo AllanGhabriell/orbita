@@ -382,3 +382,18 @@ body[data-theme="light"] #view[data-area="perfil"] .evo-period-chart{--chart-act
 
 /* 5.67: consulta discreta, independente da avaliação principal. */
 .evo-mentor-consult .row{flex-wrap:wrap;gap:8px}.evo-mentor-consult form{align-items:flex-end;margin:10px 0}.evo-mentor-consult form .field{flex:1;min-width:120px}.evo-mentor-consult-result{display:grid;gap:8px;max-height:420px;overflow:auto;overflow-wrap:anywhere}.evo-mentor-consult-result h3{margin:4px 0}.evo-mentor-consult-result p{margin:4px 0}.evo-mentor-consult-result .row-between{gap:8px}
+
+/* Identidade localizada do Orientador. */
+.s4-boss-identity{display:inline-flex;align-items:center;gap:.45rem;font-weight:600;line-height:1.35}
+.s4-boss-robot{width:28px;height:28px;flex:none;vertical-align:middle}
+.s4-boss-info{padding:.55rem 0;border-bottom:1px solid var(--border)}
+.s4-boss-info:last-child{border-bottom:0}
+.s4-boss-info p{margin:.25rem 0}
+.s4-boss-term{display:flex;align-items:flex-start;gap:.55rem;margin:.85rem 0}
+.s4-boss-term input{flex:none;margin-top:.2rem}
+.s4-boss-admission h3{margin:.8rem 0}
+.s4-boss-command.btn{background:#A52D3C;color:#fff;border-color:#A52D3C}
+.s4-boss-attribution{margin:0 0 .5rem}
+body.s4-boss-activation::after{content:"";position:fixed;inset:0;z-index:10000;pointer-events:none;background:radial-gradient(ellipse at 90% 90%,rgba(191,38,56,.23),transparent 70%);animation:s4-boss-flare 2.4s ease-in-out both}
+@keyframes s4-boss-flare{0%,100%{opacity:0}45%{opacity:1}}
+@media(prefers-reduced-motion:reduce){body.s4-boss-activation::after{animation:none;display:none}}

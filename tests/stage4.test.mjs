@@ -404,3 +404,14 @@ V.actions.mentorOpen();assert.equal(el("view").dataset.area,"perfil");assert.doe
 V.actions.viewTiming();assert.equal(window.OrbitaStage4.section(),"timing");assert.equal(el("view").dataset.area,"perfil");
 T.actions.studyStats();assert.equal(el("view").dataset.area,"perfil");assert.match(el("view").innerHTML,/Estatísticas de estudo/);
 const d0=C.addDays(C.today(),-2),d1=C.addDays(C.today(),-1),d2=C.today();const xSeries={kind:"week",from:d0,to:d2,days:[{date:d0,studyKnown:true,studyMin:60},{date:d1,studyKnown:false,studyMin:0},{date:d2,studyKnown:true,studyMin:120}]};assert.deepEqual(Array.from(V.timeSeries(xSeries),p=>p.value),[1,null,2]);assert.match(V.studyTrendChart(xSeries),/orb-chart-grid/);assert.match(V.studyTrendChart(xSeries),/class="orb-chart-line actual"/);assert.equal((V.studyTrendChart(xSeries).match(/class="orb-chart-point actual"/g)||[]).length,2);
+
+ // 5.79: alterações prospectivas, liberdade de troca e autoria.
+ V.model.settings.strictness="strict";delete V.model.mentor.profileEvents;delete V.model.mentor.operation;
+ const originalClosed579=JSON.stringify(V.model.closed);
+ assert.equal(V.setBoss("hard"),true);assert.equal(V.profileForDate(C.today()),"strict");
+ assert.equal(V.profileForDate(C.addDays(C.today(),1)),"hard");
+ assert.equal(V.setBoss("firm"),true);assert.equal(V.profileForDate(C.addDays(C.today(),1)),"firm");
+ assert.equal(V.bossRecurring(),false,"exploração no mesmo dia não desencadeia evento");
+ assert.equal(JSON.stringify(V.model.closed),originalClosed579);
+ assert.equal(V.setBoss("hard",{operation:true}),true);assert.equal(V.setBoss("strict"),true);
+ assert.equal(V.model.mentor.operation.end,C.today(),"saída voluntária preservada");

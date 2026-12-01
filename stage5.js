@@ -147,7 +147,7 @@ function mergeDocuments(local,remote,base=null,choices={}){
   if(["planner.registryArchive","planner.registryPinned","planner.routineExceptions","planner.futureMessages"].includes(name)){const out={};for(const k of new Set([...Object.keys(object(l)?l:{}),...Object.keys(object(r)?r:{}),...Object.keys(object(b)?b:{})])){if(["__proto__","constructor","prototype"].includes(k))continue;const v=choose(own(l,k),own(r,k),own(b,k),[...path,k],({"planner.registryArchive":"Arquivo de registro","planner.registryPinned":"Destaque","planner.routineExceptions":"Exceções de rotina","planner.futureMessages":"Mensagem agendada"})[name]);if(v!==MISSING)out[k]=v;}return out;}
    if(name==="planner.dayJournal"){const out={};for(const k of new Set([...Object.keys(object(l)?l:{}),...Object.keys(object(r)?r:{}),...Object.keys(object(b)?b:{})])){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const v=choose(own(l,k),own(r,k),own(b,k),[...path,k],"Registro do dia · "+k);if(v!==MISSING)out[k]=v;}return out;}
   if(name==="planner.closedDays")return [...new Set([...(Array.isArray(l)?l:[]),...(Array.isArray(r)?r:[])])].sort();
-  if(name.endsWith(".events")&&(Array.isArray(l)||Array.isArray(r))){
+  if((name.endsWith(".events")||name==="evolution.mentor.profileEvents")&&(Array.isArray(l)||Array.isArray(r))){
    const vals=[...(Array.isArray(r)?r:[]),...(Array.isArray(l)?l:[])];const unique=new Map();
    for(const x of vals)unique.set(stringify(x),x);
    return [...unique.values()].sort((a,b)=>String(a.at||"").localeCompare(String(b.at||"")));

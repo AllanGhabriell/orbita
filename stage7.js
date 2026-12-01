@@ -33,7 +33,18 @@ function settings(){
 }
 function persist(){C.save();}
 function audioUnlock(){try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(AudioCtx){audioContext=audioContext||new AudioCtx();audioContext.resume?.().catch(()=>{});}}catch{}}
-function tone(kind){
+
+let bossSource=null,bossGain=null,bossCueSource=null,previewAudio=null,previewToneNodes=[];
+function stopBossTrack(){try{bossSource?.stop();bossSource?.disconnect();bossGain?.disconnect();}catch{}bossSource=null;bossGain=null;}
+function bossBuffer(loop){const rate=audioContext.sampleRate||22050,seconds=loop?8:2.4,b=audioContext.createBuffer(1,Math.round(rate*seconds),rate),d=b.getChannelData(0),notes=[130.81,130.81,196,155.56,130.81,196,174.61,130.81];for(let i=0;i<d.length;i++){const t=i/rate,beat=Math.floor(t/.5),p=t%.5,f=notes[beat%notes.length];d[i]=(.38*Math.sin(2*Math.PI*f*t)+.13*Math.sin(2*Math.PI*f*2*t))*Math.min(1,p*25)*Math.max(0,1-p/.43)+.12*Math.sin(2*Math.PI*65*t)*Math.max(0,1-p/.09);}return b;}
+function stopBossCue(){const s=bossCueSource;bossCueSource=null;if(s)try{s.stop();s.disconnect();}catch{}}
+function bossCue(){if(activeAlarm()||timing.active?.phase==="paused")return;audioUnlock();try{if(!audioContext)return;stopBossCue();stopBossTrack();const s=audioContext.createBufferSource(),g=audioContext.createGain();s.buffer=bossBuffer(false);g.gain.value=.35*Number(settings().volume)/100;s.connect(g);g.connect(audioContext.destination);bossCueSource=s;s.onended=()=>{try{s.disconnect();g.disconnect();}catch{}if(bossCueSource===s)bossCueSource=null;};s.start();}catch{}}
+function syncBossTrack(){const e=root.evolution?.settings,enabled=e?.mentorEnabled!==false&&e?.strictness==="hard"&&e?.bossTrack===true&&timing.active?.phase==="running"&&!activeAlarm()&&!bossCueSource&&!previewAudio&&!previewToneNodes.length&&Number(settings().volume)>0;if(!enabled){stopBossTrack();return;}if(bossSource){if(bossGain)bossGain.gain.value=.22*Number(settings().volume)/100;return;}if(!audioContext||audioContext.state!=="running")return;try{bossSource=audioContext.createBufferSource();bossGain=audioContext.createGain();bossSource.buffer=bossBuffer(true);bossSource.loop=true;bossGain.gain.value=.22*Number(settings().volume)/100;bossSource.connect(bossGain);bossGain.connect(audioContext.destination);bossSource.start();}catch{stopBossTrack();}}
+function stopPreview(){if(previewAudio){try{previewAudio.pause();previewAudio.currentTime=0;}catch{}previewAudio=null;}for(const n of previewToneNodes){try{n.stop();n.disconnect();}catch{}}previewToneNodes=[];}
+function previewSelected(which){if(activeAlarm())return C.notify("Dispense o alarme ativo antes de testar.");if(timing.active?.phase==="paused")return C.notify("Retome o estudo ou encerre a pausa antes de testar.");audioUnlock();stopPreview();stopBossTrack();stopBossCue();const q=settings(),selected=q[which+"Sound"];if(selected==="none")return C.notify("Som desativado.");const data=selected==="orbita"?presetSound:selected==="custom"?q[which+"Upload"]:null;if(data){const a=new Audio(data);previewAudio=a;a.volume=Math.max(0,Math.min(1,Number(q.volume)/100));a.addEventListener("ended",()=>{if(previewAudio===a)previewAudio=null;},{once:true});a.play()?.catch(()=>{if(previewAudio===a){stopPreview();C.notify("Áudio indisponível. Selecione outro arquivo ou toque novamente.");}});}else if(selected==="custom")C.notify("Importe um áudio para testar.");else tone(selected,true);}
+function resetSound(which){const q=settings();for(const suffix of ["Upload","UploadName","UploadSeconds","UploadBytes"])delete q[which+suffix];q[which+"Sound"]=which==="finish"?"orbita":"digital";stopPreview();persist();C.render();}
+
+function tone(kind,preview=false){
  if(kind==="none"||settings().volume===0)return;
  if(kind==="orbita"){try{const a=new Audio(presetSound);a.volume=Math.max(0,Math.min(1,Number(settings().volume)/100));a.play()?.catch(()=>{});}catch{}return;}
  const data=settings()[kind==="__pause"?"pauseUpload":"finishUpload"];
@@ -54,7 +65,7 @@ function tone(kind){
    gain.gain.setValueAtTime(.0001,start);
    gain.gain.exponentialRampToValueAtTime(Math.max(.001,Number(settings().volume)/100*.12),start+.025);
    gain.gain.exponentialRampToValueAtTime(.0001,start+.16);
-   oscillator.connect(gain);gain.connect(audioContext.destination);oscillator.start(start);oscillator.stop(start+.18);
+   oscillator.connect(gain);gain.connect(audioContext.destination);if(preview)previewToneNodes.push(oscillator);oscillator.onended=()=>{try{oscillator.disconnect();gain.disconnect();}catch{}previewToneNodes=previewToneNodes.filter(n=>n!==oscillator);};oscillator.start(start);oscillator.stop(start+.18);
   });
  }catch{}
 }
@@ -79,6 +90,7 @@ function pauseSynthLoop(manual=false){
 }
 function startPauseReminder(){
  stopPauseReminder();
+ if(activeAlarm()&&!activeAlarm().silenced)return;
  if(timing.active?.phase!=="paused"||pauseReminderSilenced||timing.active.pauseSoundSilenced)return;
  const mode=settings().pauseReminderMode;
  if(mode==="off"||Number(settings().volume)===0)return;
@@ -199,11 +211,11 @@ function alarmSound(which){
  const key=which==="pause"?"pauseSound":"finishSound";
  const selected=settings()[key];
  const loop=which==="pause"?settings().loopPause:settings().loopFinish;
+ stopAlarmAudio();stopPreview();stopBossTrack();stopBossCue();stopPauseReminder();
  if(selected==="none"||Number(settings().volume)===0)return;
- stopAlarmAudio();
  if(selected==="custom"||selected==="orbita"){
   const data=selected==="orbita"?presetSound:settings()[which==="pause"?"pauseUpload":"finishUpload"];
-  if(!data)return;
+  if(!data){tone("digital");return;}
   try{
    const audio=new Audio(data);
    // Não utilizar loop nativo infinito quando há limite de inatividade:
@@ -220,7 +232,7 @@ function alarmSound(which){
    audio.volume=Math.max(0,Math.min(1,Number(settings().volume)/100));
    alarmAudio=audio;
    const playing=audio.play();
-   if(playing?.catch)playing.catch(()=>{if(timing.alarm&&!timing.alarm.silenced)C.notify("O navegador bloqueou o som automático. Toque em Reproduzir som no aviso.");});
+   if(playing?.catch)playing.catch(()=>{if(alarmAudio===audio&&activeAlarm()&&!activeAlarm().silenced){stopAlarmAudio();C.notify("Não foi possível reproduzir o áudio. Toque em Reproduzir som no aviso.");}});
   }catch{C.notify("Não foi possível reproduzir o arquivo de áudio. Confira o formato.");}
   return;
  }
@@ -1067,6 +1079,8 @@ function settingsPanel(){
  s7SettingRow("Desligar som por inatividade",'<select class="pref-select" id="s7-setting-alarmIdleMinutes" aria-label="Tempo até desligar alarme">'+[["0","Não desligar automaticamente"],["5","5 minutos"],["10","10 minutos"],["15","15 minutos (padrão)"],["30","30 minutos"]].map(([v,t])=>option(v,t,String(q.alarmIdleMinutes))).join("")+'</select>',"O som é silenciado; a sessão e a pausa continuam")+
  s7SettingRow("Áudio próprio · conclusão",s7AudioPicker("finish","áudio de conclusão"),"Recorte e compressão automáticos","s7-setting-row-file")+
  s7SettingRow("Áudio próprio · pausa",s7AudioPicker("pause","áudio de pausa"),"Até 5 segundos de áudio salvo","s7-setting-row-file")+
+ s7SettingRow("Prévia de áudio",'<div class="s7-test-actions"><button class="btn small ghost" data-s7="previewFinish">Conclusão</button><button class="btn small ghost" data-s7="previewPause">Pausa</button><button class="btn small ghost" data-s7="stopPreview">Parar</button></div>')+
+ s7SettingRow("Restaurar sons",'<div class="s7-test-actions"><button class="btn small ghost" data-s7="resetFinish">Conclusão</button><button class="btn small ghost" data-s7="resetPause">Pausa</button></div>')+
  s7SettingRow("Volume",'<div class="s7-volume"><span aria-hidden="true">♪</span><input id="s7-setting-volume" aria-label="Volume do alarme" type="range" min="0" max="100" value="'+Number(q.volume)+'"></div>')+
  s7SettingRow("Efeito visual ao concluir",s7Switch("s7-setting-visual",q.visual,"Efeito visual ao concluir"))+
  '</section>'+
@@ -1079,6 +1093,7 @@ function settingsPanel(){
  '</div></section>';
 }
 function tick(){
+ window.OrbitaStage4?.inspect?.finishBossOperation?.();syncBossTrack();
  if(timing.active?.phase!=="paused"&&(pauseReminderAudio||pauseReminderSource||pauseReminderInterval!==null))stopPauseReminder();
  autoPauseForInactivity();
  autoSilenceAlarm();
@@ -1232,6 +1247,11 @@ document.addEventListener("click",e=>{
     C.notify(p==="granted"?"Notificações do dispositivo ativadas.":"Permissão não concedida. Verifique as configurações do navegador.");
    }).catch(()=>C.notify("Não foi possível solicitar permissão de notificações."));
   }
+  else if(act==="previewFinish")previewSelected("finish");
+  else if(act==="previewPause")previewSelected("pause");
+  else if(act==="stopPreview")stopPreview();
+  else if(act==="resetFinish")resetSound("finish");
+  else if(act==="resetPause")resetSound("pause");
   else if(act==="testNotification")showDemoAlarm("test");
   else if(act==="testPauseNotification")showDemoAlarm("pause");
  }catch(err){C.notify(err.message||"Não foi possível controlar o cronômetro.");console.error(err);}
@@ -1299,6 +1319,6 @@ document.addEventListener("change",e=>{
 document.addEventListener("visibilitychange",()=>{tick();});
 window.addEventListener("focus",tick);
 setInterval(tick,1000);
-window.OrbitaStage7={keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
+window.OrbitaStage7={keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},bossCue,syncBossTrack,previewSelected,resetSound,tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
 C.render();renderAlarm();if(timing.active?.phase==="paused")startPauseReminder();if(timing.alarm&&!timing.alarm.silenced&&!autoSilenceAlarm()){alarmSound(timing.alarm.which);scheduleAlarmTimeout();}tick();
 })();

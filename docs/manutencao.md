@@ -157,3 +157,5 @@ Validar browser-folder-context.test.mjs e browser-all-sections-boot.test.mjs, br
 
 
 5.78: tema claro em stylesheet final isolado, com tokens e correções de cores fixas de estados. Atualizar todos os identificadores de release, incluindo cache offline. Testar contraste de texto, troca de tema, equivalência de estilo escuro e geometria, desktop/mobile e rotas. Verificar CI e Pages separadamente; nenhuma migração ou alteração de dados.
+
+5.79: testar alternâncias de personalidade, datas, autoria de notas definitivas, saída e retorno, efeitos de admissão, áudio e sincronização. Sem migração SQL.
