@@ -17,7 +17,7 @@ let testClockOffset=0;
 class TestDate extends Date{constructor(...args){super(...(args.length?args:[Date.now()+testClockOffset]));}static now(){return Date.now()+testClockOffset;}}
 const ctx={document,window,location,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},
 history:{replaceState(a,b,h){location.hash=h}},crypto:{randomUUID:()=>("generated-"+(++counter))},
-setTimeout:()=>1,clearTimeout(){},requestAnimationFrame(){},structuredClone,FormData:class{},Date:TestDate,Intl,console};
+setTimeout:()=>1,clearTimeout(){},requestAnimationFrame(){},structuredClone,FormData:class{constructor(target){return target.data;}},Date:TestDate,Intl,console};
 vm.createContext(ctx);
 for(const file of ["app.js","stage2.js","stage3.js","stage4.js"])vm.runInContext(code(file),ctx,{filename:file});
 const C=window.OrbitaCore, P=window.OrbitaStage2.inspect, T=window.OrbitaStage3.inspect, V=window.OrbitaStage4.inspect;
@@ -35,4 +35,10 @@ assert.deepEqual(read(),[529,529,529,529]);
 V.writeStudyCorrection(previous,study.id,120,"timer");assert.deepEqual(read(),[120,120,120,120]);
 V.writeStudyCorrection(previous,study.id,null,"unknown");assert.deepEqual(read(),[0,0,0,0]);assert.equal(V.correctionRows().find(x=>x.id===study.id).actualMin,null);
 V.writeStudyCorrection(previous,study.id,null,"undo",true);assert.deepEqual(read(),[529,529,529,529]);assert.equal(JSON.stringify(V.model.closed[previous]),original);
+// Simula a propriedade nomeada form.id sombreada pelo campo oculto, como no DOM.
+function submitCorrection(data){let prevented=false;const target={id:{value:study.id},getAttribute:k=>k==="id"?"s4-correction-form":null,data:form(data)};for(const handler of handlers.submit||[])handler({target,preventDefault(){prevented=true;}});assert.equal(prevented,true,"envio nativo precisa ser cancelado");}
+submitCorrection({date:previous,sessionId:study.id,reason:"timer",hours:"2",minutes:"15",confirmed:"on"});assert.deepEqual(read(),[135,135,135,135]);
+const persisted=JSON.parse(store.get("orbita:stage1:v1"));assert.equal(persisted.evolution.events.at(-1).minutes,135);assert.equal(persisted.evolution.closed[previous].result.actualStudyMin,529);
+submitCorrection({date:previous,id:study.id,reason:"unknown",confirmed:"on"});assert.deepEqual(read(),[0,0,0,0]);
+const count=V.model.events.length;submitCorrection({date:previous,sessionId:study.id,reason:"timer",hours:"",minutes:"10",confirmed:"on"});assert.equal(V.model.events.length,count);
 console.log("Retificação integrada: estatísticas, estudos, orientador, histórico e reversão.");

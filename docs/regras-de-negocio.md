@@ -107,3 +107,6 @@ Perfil → Estudos → Histórico de sessões reutiliza field/org-tools/pref-sel
 
 ### 5.97 — Consistência da retificação
 Eventos sucessivos de duração recebem timestamp estritamente crescente por sessão, inclusive no mesmo milissegundo. Projeção corrigida utilizada nas consultas e recordes; tempo desconhecido não recupera duração bruta do cronômetro no relatório para o Conselho. Registro original e nota histórica preservados. Testar fluxo integrado de fechamento → retificação → estatísticas de período, estudos, Orientador e reversão, sem necessidade de retificar novamente. Caso duração antiga ainda apareça, identificar a consulta exata; totais de várias sessões podem não equivaler à duração de uma sessão.
+
+### 5.98 — Envio do formulário de retificação
+O DOM HTML pode sobrescrever form.id com um controle name=id. Identificar formulário pelo atributo getAttribute('id'), usar sessionId como nome do campo oculto e cancelar navegação nativa antes de validar. Confirmar que o evento salvo está efetivo antes de fechar o modal. Testar primeiro envio, nova correção, tempo desconhecido, persistência após recarga, reversão e ausência de navegação nativa. Não alterar os registros originais nem a interface Início.
