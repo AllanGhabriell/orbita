@@ -31,3 +31,6 @@ Início executa; Planejamento organiza e decide; Organizar configura; Perfil e E
 
 ## Referências
 [Planejamento](funcionalidades/planejamento.md) · [Estudos](funcionalidades/estudos.md) · [Cronômetro](funcionalidades/cronometro.md) · [Dados](dados-e-sincronizacao.md).
+
+## Reversão de ações
+No computador: Ctrl+Z desfaz, Ctrl+Shift+Z refaz; nenhum botão global. No celular: oferta de desfazer por 10 segundos, sem refazer. Preservar undo nativo de campos editáveis. Histórico de sessão limitado a 40 operações e 6 MB de diferenças; reinicia na recarga. Ações locais síncronas elegíveis abrangem lembretes, planejamento editável, estruturas de estudo, diário, disponibilidade, objetivos e preferências selecionadas. Agrupar salvamentos da mesma operação. Proteger dias fechados, exclusão definitiva (erasedEntries), retificações, alterações concorrentes e operações de estudo com cronômetro ativo. Não apagar eventos anteriores: marcadores de reversão/reaplicação preservam auditoria e excluem operações revertidas da avaliação corrente. A exclusão definitiva e mecanismos específicos do cronômetro mantêm seus contratos; integração futura exige análise da imutabilidade e da sincronização.

@@ -573,7 +573,7 @@ function periodData(kind,date,preview=true,range=null){
    focus:n.foci,doneFocus:n.doneFocus,rest:!!snap.pause||snap.availability?.mode==="rest",paused:snap.pause?.kind||"",plannedMin:snap.plan.totalMin||0});
  }
  let changes=0;
- for(const x of p.events||[]){
+ for(const x of (window.OrbitaUndo?.effectiveEvents(p.events)||p.events||[])){
   const dated=x.date||"",at=dateOnly(x.at);
   if(at>=from&&at<=end&&["pause_change","focus_rescheduled"].includes(x.kind))changes++;
  }
@@ -622,7 +622,7 @@ function legacyMentorAnalysis(){
  const c=all.count,w=week.count,b=previous.count;
  const nowMs=Date.now(),recent=7*86400000;
  const inRecent=x=>{const t=Date.parse(x||"");return Number.isFinite(t)&&t<=nowMs&&nowMs-t<=recent;};
- const events=p.events||[];
+ const events=window.OrbitaUndo?.effectiveEvents(p.events)||p.events||[];
  const deleted=events.filter(x=>inRecent(x.at)&&["entry_deleted"].includes(x.kind)).reduce((n,x)=>n+(Array.isArray(x.ids)?x.ids.length:1),0);
  const created=events.filter(x=>inRecent(x.at)&&["entry_created"].includes(x.kind)).reduce((n,x)=>n+(Array.isArray(x.ids)?x.ids.length:1),0);
  const lastMinute=(p.entries||[]).filter(x=>{

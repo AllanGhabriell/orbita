@@ -45,3 +45,6 @@ Aplicativo estático/PWA, JS nativo, GitHub Pages, documento local e sincroniza�
 - app.js fornece menus compactos e navegação contextual; preservar handlers, foco e validações dos módulos. mobile é camada condicional de adaptação.
 
 Mapeamento detalhado das regras por função no [índice](indice.md). Dados e merge: [documento próprio](dados-e-sincronizacao.md). O [snapshot histórico](historico/6.00/docs/arquitetura.md) conserva decisões e identificadores anteriores; não tratar implementação histórica como atual.
+
+## Histórico de ações
+`undo.js` observa operações locais síncronas salvas pelo Core e grava diferenças dos campos autorizados, sem substituir o documento inteiro. Carregado após módulos e interface móvel. O histórico em memória é invalidado na importação de nuvem e diante de alterações externas relevantes. Consulte [contratos](regras-de-negocio.md).

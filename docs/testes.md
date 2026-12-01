@@ -29,3 +29,5 @@ Usar node --check nos scripts efetivamente alterados. Asserção simulada não s
 Dados vazios, zero e ausência; dias fechados, recarga/offline, primeiro acesso, tema claro/escuro, viewport estreita, toque e teclado; corrida/merge quando pertinente. Para retificação, testar consumidores integrados e primeira/subsequente alteração. Para boot, atraso de módulo e cache incompatível; para datas, hoje/passado/futuro e preferências exclusivas.
 
 Não presumir sucesso pelo nome de teste. CI e Pages independentes. Para documentação apenas, validar links, estrutura, preservação de blobs históricos e diff sem código; não alegar suíte funcional executada.
+
+Histórico global: `undo-history.test.mjs` valida criação, exclusão, anexos, conversão, reversão múltipla, falha de persistência, marcadores de auditoria e bloqueios. Ainda validar atalhos/edição nativa, aviso móvel, arraste, todas as telas e sincronização real em Chromium/dispositivos.

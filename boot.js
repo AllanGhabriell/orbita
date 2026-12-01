@@ -1,9 +1,9 @@
 /* Órbita: bootstrap offline-first, sem dependência de servidor no primeiro uso. */
 (async function(){
 "use strict";
-window.ORBITA_VERSION="6.00";
+window.ORBITA_VERSION="6.01";
 for(const node of document.querySelectorAll('[aria-label="Versão do Órbita"]'))node.textContent="v"+window.ORBITA_VERSION;
-const RELEASE="20261201-v6-00-datas-preferencias";
+const RELEASE="20261201-v6-01-historico-acoes";
 window.OrbitaBootState="loading";
 window.OrbitaRelease=RELEASE;
 let bootReady;window.OrbitaBootReady=new Promise(resolve=>{bootReady=resolve;});
@@ -112,7 +112,7 @@ function bootFailure(err){
 // Deferred boot runs after the render-blocking stylesheets. Fail closed if a release stylesheet is missing.
 const styles=Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
 if(styles.some(link=>!link.sheet||!link.href.includes("?v="+RELEASE))){bootFailure(Error("Estilos da versão incompletos."));return;}
-for(const file of ["config.js","smart-date.js","app.js","stage2.js","stage3.js","stage4.js","stage5.js","stage6.js","stage7.js","stage8.js","stage9.js","stage10.js","stage11.js","mobile.js"]){
+for(const file of ["config.js","smart-date.js","app.js","stage2.js","stage3.js","stage4.js","stage5.js","stage6.js","stage7.js","stage8.js","stage9.js","stage10.js","stage11.js","mobile.js","undo.js"]){
  try{
   await load("./"+file+"?v="+RELEASE);
   if(file==="app.js"&&window.OrbitaCore?.release!==RELEASE)throw Error("Versão incompatível do núcleo.");
