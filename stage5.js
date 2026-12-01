@@ -67,8 +67,8 @@ const MISSING=Symbol("missing"),cloneValue=v=>v===MISSING?MISSING:JSON.parse(JSO
 const eq=(a,b)=>a===MISSING||b===MISSING?a===b:stringify(a)===stringify(b);
 const object=v=>v!==MISSING&&v!==null&&typeof v==="object"&&!Array.isArray(v);
 const own=(o,k)=>object(o)&&Object.hasOwn(o,k)?o[k]:MISSING;
-const recordLists=new Set(["goals","reminders","planner.entries","planner.blocks","studies.folders","studies.cycles","studies.subjects","studies.topics","studies.methods","studies.sessions","studies.templates","evolution.milestones"]);
-const recordMaps=new Set(["planner.records","planner.overrides","planner.dayPauses","planner.dayJournal","availability.overrides","timing.records","extension.busyDates"]);
+const recordLists=new Set(["goals","reminders","planner.entries","planner.blocks","studies.folders","studies.cycles","studies.subjects","studies.topics","studies.methods","studies.sessions","studies.templates","evolution.milestones","availability.periods"]);
+const recordMaps=new Set(["planner.records","planner.overrides","planner.dayPauses","planner.dayJournal","availability.overrides","timing.records","extension.busyDates","extension.busyRules"]);
 const recordNames={"goals":"Objetivo","reminders":"Lembrete","planner.entries":"Foco, tarefa ou rotina","planner.blocks":"Bloco","studies.folders":"Pasta de estudos","studies.topics":"Assunto","studies.cycles":"Ciclo de estudos","studies.subjects":"Matéria","studies.methods":"Método de estudo","studies.sessions":"Sessão de estudo","evolution.milestones":"Marco","planner.records":"Registro de execução","planner.overrides":"Alteração de ocorrência","planner.dayPauses":"Pausa do dia","planner.dayJournal":"Registro do dia","availability.overrides":"Disponibilidade","timing.records":"Cronometragem","extension.busyDates":"Compromissos","timing.active":"Cronômetro ativo"};
 const laterStamp=(l,r)=>{const lt=typeof l==="string"?Date.parse(l):NaN,rt=typeof r==="string"?Date.parse(r):NaN;return Number.isFinite(lt)&&(!Number.isFinite(rt)||lt>rt)?l:r===MISSING?l:r;};
 const viewFields=new Set(["lastViewed","lastReadSignature","dismissedSignature","snoozeUntil","lastDelivery","reviewDay","lastReview","previousReview","issueHistory"]);
@@ -164,7 +164,7 @@ function mergeDocuments(local,remote,base=null,choices={}){
    }return out;
   }
   if(eq(l,r))return cloneValue(l);
-  if(name==="studies.folders"&&(Array.isArray(l)||l===MISSING)&&(Array.isArray(r)||r===MISSING)&&(Array.isArray(b)||b===MISSING))return mergeList(l===MISSING?[]:l,r===MISSING?[]:r,b===MISSING?[]:b,path,name);
+  if((name==="studies.folders"||name==="availability.periods")&&(Array.isArray(l)||l===MISSING)&&(Array.isArray(r)||r===MISSING)&&(Array.isArray(b)||b===MISSING))return mergeList(l===MISSING?[]:l,r===MISSING?[]:r,b===MISSING?[]:b,path,name);
    if(recordLists.has(name)&&Array.isArray(l)&&Array.isArray(r))return mergeList(l,r,b,path,name);
   if(path.slice(0,-1).join(".")==="extension.busyDates"&&(Array.isArray(l)||l===MISSING)&&(Array.isArray(r)||r===MISSING)&&(Array.isArray(b)||b===MISSING)){const list=mergeList(l===MISSING?[]:l,r===MISSING?[]:r,b,path,"extension.busyDates");return list.length?list:MISSING;}
   if(recordMaps.has(path.slice(0,-1).join(".")))return choose(l,r,b,path,(recordNames[path.slice(0,-1).join(".")]||"Registro")+" · "+path.at(-1));
@@ -639,7 +639,7 @@ function conflictView(item,data){
  else if(root==="evolution.settings")title="Preferências do Orientador";
  else if(path[0]==="timing")title=kind||"Cronômetro";
  else if(path[0]==="availability")title="Disponibilidade";
- else if(root==="extension.busyWeekly"||root==="extension.busyDates")title="Compromisso";
+ else if(root==="extension.busyWeekly"||root==="extension.busyDates"||root==="extension.busyRules")title="Compromisso";
  else if(path[0]==="settings")title="Preferência";
  if(root==="planner.records"||root==="planner.overrides"){
   const [id,date]=String(last||"").split("@");

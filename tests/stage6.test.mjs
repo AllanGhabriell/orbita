@@ -110,3 +110,36 @@ C.state.evolution.closed[date]={date,confirmed:new Date().toISOString(),activiti
 assert.throws(()=>Z.addBusy({kind:"date",date,title:"Outro",start:"13:00",end:"14:00"}),/finalizado/i);
 assert.equal(g.steps[0].done,false);
 console.log("Etapa 6: objetivos, vínculos, agenda ocupada, desconto preciso, feedback de aprendizagem e imutabilidade verificados.");
+
+ // 5.83 — vigência, horários adicionais, suspensão, exceção e retorno.
+ const D=n=>C.addDays(date,n),title="Compromisso de teste";
+ const data={kind:"weekly",title,start:"13:00",end:"17:00",weekdays:[0,1,2,3,4,5,6],from:D(1),to:D(20),additional:[{day:C.parse(D(2)).getDay(),start:"09:00",end:"10:00"}],exceptions:[{kind:"pause",from:D(3),to:D(6)},{kind:"extra",from:D(4),start:"08:00",end:"12:00"},{kind:"replace",from:D(8),to:D(9),start:"14:00",end:"18:00"}]};
+ Z.updateBusy(data);
+ const schedule=n=>Z.occupied(D(n)).filter(x=>x.title===title);
+ assert.equal(schedule(0).length,0);
+ assert.equal(schedule(1)[0].start,"13:00");
+ assert.equal(schedule(2).length,2);
+ assert.equal(schedule(3).length,0);
+ assert.equal(schedule(4)[0].start,"08:00");
+ assert.equal(schedule(5).length,0);
+ assert.equal(schedule(7)[0].start,"13:00");
+ assert.equal(schedule(8).length,1);
+ assert.equal(schedule(8)[0].start,"14:00");
+ assert.equal(schedule(10).some(x=>x.start==="13:00"),true);
+ assert.equal(schedule(21).length,0);
+ assert.throws(()=>Z.normalizeBusyRules({from:D(4),to:D(2)}),/término/);
+ assert.throws(()=>Z.normalizeBusyRules({exceptions:[{kind:"replace",from:D(1),to:D(3),start:"10:00",end:"12:00"},{kind:"replace",from:D(2),to:D(4),start:"11:00",end:"12:00"}]}),/sobrepor/);
+ assert.deepEqual(Z.subtract([{start:"08:00",end:"18:00"}],[{start:"09:00",end:"12:00"},{start:"10:00",end:"14:00"}]),[{start:"08:00",end:"09:00"},{start:"14:00",end:"18:00"}]);
+ const savedGroup=Z.groupedWeekly().find(g=>g.title===title);
+ Z.updateBusy({...data,exceptions:[{kind:"pause",from:D(1)}],to:""},{kind:"weekly",day:savedGroup.members[0].day,id:savedGroup.members[0].id});
+ assert.equal(schedule(40).length,0);
+ // Formulário de disponibilidade temporária usa prioridade por data e preserva snapshots.
+ C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:4}));
+ const periodForm={id:"availability-form",data:{day:"-1",mode:"hours",hours:"8",period:"yes",periodTitle:"Férias de teste",periodFrom:D(1),periodTo:D(10),copyDay:["0","1","2","3","4","5","6"]}};
+ for(const callback of handlers.submit||[])callback({target:periodForm,preventDefault(){}});
+ assert.equal(C.resolveAvailability(D(1)).hours,8);
+ assert.equal(C.resolveAvailability(D(11)).hours,4);
+ C.state.availability.overrides[D(2)]={mode:"rest"};
+ assert.equal(C.resolveAvailability(D(2)).mode,"rest");
+ assert.equal(JSON.parse(store.get("orbita:stage1:v1")).availability.periods[0].title,"Férias de teste");
+ console.log("5.83: vigência, suspensão, exceções, retorno, sobreposição e períodos temporários.");

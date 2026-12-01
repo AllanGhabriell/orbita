@@ -43,8 +43,32 @@ function refreshCalendarDay(){
 function save(){const dot=$("storage-indicator");try{const json=JSON.stringify(state);localStorage.setItem(STORAGE,json);dot.dataset.storageError="false";if(!window.OrbitaStage5){dot.dataset.sync="signedout";dot.dataset.persistent="true";dot.removeAttribute?.("title");dot.setAttribute?.("aria-label","Salvo somente neste dispositivo · detalhes da conexão");const flag=$("s5-status-flag");if(flag)flag.textContent="Deslogado";}if(window.OrbitaStorage?.onSave)window.OrbitaStorage.onSave(json);return true;}catch(e){dot.dataset.storageError="true";dot.dataset.sync="storage-error";dot.removeAttribute?.("title");dot.setAttribute?.("aria-label","Não foi possível salvar · detalhes da conexão");window.OrbitaStage5?.afterRender?.();notify("Erro ao salvar. Verifique o armazenamento do navegador.");return false;}}
 function notify(message,undo=null){const el=$("toast");toastUndo=typeof undo==="function"?{run:undo,expires:Date.now()+15000}:null;el.textContent=message;if(toastUndo){el.innerHTML='<span>'+esc(message)+'</span><button type="button" class="btn small ghost" data-action="undoToast">Desfazer</button>';el.classList.add("has-undo");}else el.classList.remove("has-undo");el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toastUndo=null;el.classList.remove("show","has-undo");el.textContent="";},toastUndo?15000:3500);}
 function runToastUndo(){const undo=toastUndo;if(!undo||Date.now()>undo.expires)return false;toastUndo=null;try{undo.run();notify("Ação desfeita.");}catch(err){notify(err.message||"Não foi possível desfazer.");}return true;}
-function availabilityReady(){return state.availability.weekly.some(Boolean)||Object.keys(state.availability.overrides).length>0;}
-function resolveAvailability(date){return state.availability.overrides[date]||state.availability.weekly[parse(date).getDay()]||null;}
+function availabilityReady(){return state.availability.weekly.some(Boolean)||Object.keys(state.availability.overrides).length>0||(state.availability.periods||[]).length>0;}
+function resolveAvailability(date){
+ const closed=state.evolution?.closed?.[date];
+ if(closed&&Object.hasOwn(closed,"availability"))return closed.availability;
+ const weekday=parse(date).getDay();
+ const period=(state.availability.periods||[]).find(p=>p.from<=date&&p.to>=date&&p.days.includes(weekday));
+ return state.availability.overrides[date]||period?.entry||state.availability.weekly[weekday]||null;
+}
+function availabilityPeriods(){return (state.availability.periods||[]).filter(p=>p&&p.to>=today()).sort((a,b)=>a.from.localeCompare(b.from));}
+function validAvailabilityDate(d){return /^\d{4}-\d{2}-\d{2}$/.test(d)&&iso(parse(d))===d;}
+function saveAvailabilityPeriod(id,title,from,to,days,entry){
+ const old=(state.availability.periods||[]).find(p=>p.id===id),current=today();
+ if(!title||title.length>90||!validAvailabilityDate(from)||!validAvailabilityDate(to)||to<from||to<current)throw Error("Confira o nome e o período.");
+ if(from<current&&(!old||from!==old.from))throw Error("Escolha uma data a partir de hoje.");
+ if(!days.length)throw Error("Selecione os dias da semana.");
+ const effective=from<current?current:from;
+ const others=(state.availability.periods||[]).filter(p=>p.id!==id);
+ if(others.some(p=>p.from<=to&&effective<=p.to&&days.some(d=>p.days.includes(d))))throw Error("Já existe outro período para esses dias. Ajuste as datas.");
+ if(old&&old.from<current)others.push({...old,id:uid(),to:addDays(current,-1)});
+ state.availability.periods=[...others,{id:id||uid(),title,from:effective,to,days,entry:structuredClone(entry)}];
+}
+function removeAvailabilityPeriod(id){
+ const current=today(),old=(state.availability.periods||[]).find(p=>p.id===id);
+ state.availability.periods=(state.availability.periods||[]).filter(p=>p.id!==id);
+ if(old&&old.from<current)state.availability.periods.push({...old,to:addDays(current,-1)});
+}
 function availabilityMinutes(a){if(!a||a.mode==="rest")return 0;if(a.mode==="slots")return (a.slots||[]).reduce((sum,s)=>sum+(toMinutes(s.end)-toMinutes(s.start)),0);return Math.round(Number(a.hours||0)*60);}
 function availabilityText(a){if(!a)return "Não configurado";if(a.mode==="rest")return "Descanso";if(a.mode==="slots")return hoursLabel(availabilityMinutes(a)/60)+" disponíveis";if(a.mode==="broad")return "Dia livre · "+hoursLabel(a.hours);return hoursLabel(a.hours)+" disponíveis";}
 function toMinutes(t){const v=String(t||"").split(":").map(Number);return v[0]*60+v[1];}
@@ -205,8 +229,11 @@ function renderAvailability(){
  const order=Array.from({length:7},(_,i)=>(Number(state.settings.weekStart||0)+i)%7);
  let out='<section class="hero-row"><div><h1>Minha disponibilidade</h1></div>'+btn("ⓘ","availabilityHelp","small ghost",'aria-label="Sobre a disponibilidade"')+'</section>';
  out+='<section class="card availability-week"><div class="card-head"><h2>Tempo livre semanal</h2>'+btn("Editar dias","editAvailBatch","small ghost")+'</div><div class="availability-grid">';
- for(const i of order){const a=state.availability.weekly[i];out+='<button type="button" class="availability-day" data-action="editAvailDay" data-day="'+i+'" aria-label="Editar '+esc(DAYS[i])+'"><small>'+esc(SHORT[i])+'</small><strong>'+esc(a?.mode==="rest"?"Descanso":a?hoursLabel(availabilityMinutes(a)/60):"—")+'</strong>'+(a?.mode==="slots"?'<small>'+a.slots.map(s=>esc(s.start)+"–"+esc(s.end)).join(" · ")+'</small>':"")+'</button>';}
- out+='</div></section>';
+ const week=firstDayOfWeek(today());
+ for(const i of order){const date=addDays(week,(i-Number(state.settings.weekStart||0)+7)%7),a=window.OrbitaCore?.resolveAvailability(date)||resolveAvailability(date);out+='<button type="button" class="availability-day" data-action="editAvailDay" data-day="'+i+'" aria-label="Editar '+esc(DAYS[i])+'"><small>'+esc(SHORT[i])+'</small><strong>'+esc(a?.mode==="rest"?"Descanso":a?hoursLabel(availabilityMinutes(a)/60):"—")+'</strong>'+(a?.mode==="slots"?'<small>'+a.slots.map(s=>esc(s.start)+"–"+esc(s.end)).join(" · ")+'</small>':"")+'</button>';}
+ out+='</div><p class="note">Semana atual · Editar dias ajusta a rotina habitual.</p></section>';
+ const periods=availabilityPeriods();
+ out+='<section class="card availability-exceptions"><div class="card-head"><h2>Períodos</h2>'+btn("+ Período","newAvailPeriod","small ghost")+'</div>'+(periods.length?'<div class="simple-list availability-list">'+periods.map(p=>'<div class="list-entry"><div class="list-main"><strong>'+esc(p.title)+'</strong><small>'+esc(dateLabel(p.from))+' – '+esc(dateLabel(p.to))+' · '+p.days.map(d=>esc(SHORT[d])).join(", ")+' · '+esc(availabilityText(p.entry))+'</small></div><div class="row">'+btn("Editar","editAvailPeriod","small ghost",'data-id="'+attr(p.id)+'"')+btn("Excluir","removeAvailPeriod","small ghost",'data-id="'+attr(p.id)+'"')+'</div></div>').join("")+'</div>':'<p class="note">Sem alterações temporárias.</p>')+'</section>';
  const overrides=Object.entries(state.availability.overrides).sort((a,b)=>a[0].localeCompare(b[0]));
  out+='<section class="card availability-exceptions"><div class="card-head"><h2>Exceções</h2>'+btn("+ Data","newException","small ghost")+'</div>'+(overrides.length?'<div class="simple-list availability-list">'+overrides.map(([d,a])=>'<div class="list-entry"><div class="list-main"><strong>'+esc(dateLabel(d,true))+'</strong><small>'+esc(availabilityText(a))+'</small></div><div class="row"><button class="btn small ghost" data-action="editException" data-date="'+d+'">Editar</button><button class="btn small danger" data-action="removeException" data-date="'+d+'">Excluir</button></div></div>').join("")+'</div>':'<p class="note">Nenhuma exceção.</p>')+'</section>';
  return out;
@@ -231,7 +258,7 @@ function renderSettings(){
  prefRow("Controles de visibilidade",prefSelect("setting-visibility-controls",[["hover","Ao passar o mouse"],["always","Sempre visíveis"]],state.settings.visibilityControls||"hover","Controles de visibilidade"))+
  prefRow("Início da semana",prefSelect("setting-weekstart",[[0,"Domingo"],[1,"Segunda"]],state.settings.weekStart||0,"Início da semana"))+
  '</section><section class="card pref-card"><div class="card-head"><h2>Utilização</h2></div>'+prefDetails("Atalhos de teclado",shortcutsMarkup(),"pref-root")+'</section>';
- if(preferenceSection==="about")return header+'<section class="card pref-card pref-about"><img src="./assets/orbita.svg" alt="" width="54" height="54"><h2>Órbita</h2><span class="status">v'+esc(window.ORBITA_VERSION||"5.82")+'</span><p>O Órbita foi idealizado por Allan Ghabriell, estudante que buscava organizar estudos, tarefas e compromissos de forma prática, rápida e intuitiva. Nasceu para simplificar a rotina e dar mais espaço ao que realmente importa: a evolução.</p></section><section class="card pref-card">'+prefDetails("Guia de utilização",prefGuideContent(),"pref-root")+prefDetails("Referências",prefReferencesContent(),"pref-root")+prefDetails("História do projeto",'<p>Idealizado por Allan Ghabriell a partir da necessidade de organizar estudos e compromissos com rapidez e clareza. O projeto busca favorecer a constância e a evolução, sem tornar a organização um fim em si mesma.</p>',"pref-root")+prefDetails("Histórico de versões",'<p>Versão atual: '+esc(window.ORBITA_VERSION||"")+'</p><a class="btn small ghost" href="https://github.com/AllanGhabriell/orbita/commits/main/" target="_blank" rel="noopener noreferrer">Consultar histórico ↗</a>',"pref-root")+prefDetails("Enviar feedback",feedbackForm(true),"pref-root")+prefOpen("Verificar atualizações","prefUpdate")+'</section>';
+ if(preferenceSection==="about")return header+'<section class="card pref-card pref-about"><img src="./assets/orbita.svg" alt="" width="54" height="54"><h2>Órbita</h2><span class="status">v'+esc(window.ORBITA_VERSION||"5.83")+'</span><p>O Órbita foi idealizado por Allan Ghabriell, estudante que buscava organizar estudos, tarefas e compromissos de forma prática, rápida e intuitiva. Nasceu para simplificar a rotina e dar mais espaço ao que realmente importa: a evolução.</p></section><section class="card pref-card">'+prefDetails("Guia de utilização",prefGuideContent(),"pref-root")+prefDetails("Referências",prefReferencesContent(),"pref-root")+prefDetails("História do projeto",'<p>Idealizado por Allan Ghabriell a partir da necessidade de organizar estudos e compromissos com rapidez e clareza. O projeto busca favorecer a constância e a evolução, sem tornar a organização um fim em si mesma.</p>',"pref-root")+prefDetails("Histórico de versões",'<p>Versão atual: '+esc(window.ORBITA_VERSION||"")+'</p><a class="btn small ghost" href="https://github.com/AllanGhabriell/orbita/commits/main/" target="_blank" rel="noopener noreferrer">Consultar histórico ↗</a>',"pref-root")+prefDetails("Enviar feedback",feedbackForm(true),"pref-root")+prefOpen("Verificar atualizações","prefUpdate")+'</section>';
  return header;
 }
 function feedbackForm(inline=false){return '<form id="orb-feedback" class="section-stack"><div class="field"><label for="feedback-category">Categoria</label>'+prefSelect("feedback-category",[["suggestion","Ideia de atualização"],["improvement","Sugestão de melhoria"],["bug","Relatar bug"],["positive","Elogio"],["other","Outro"]],"suggestion","Categoria")+'</div><div class="field"><label for="feedback-subject">Título</label><input id="feedback-subject" name="subject" required maxlength="120"></div><div class="field"><label for="feedback-message">Mensagem</label><textarea id="feedback-message" name="message" required maxlength="2000" rows="5"></textarea></div><p class="note">Por enquanto, o envio é concluído no seu aplicativo de e-mail.</p><div class="modal-footer">'+(inline?"":'<button type="button" class="btn ghost" data-action="closeModal">Cancelar</button>')+'<button class="btn primary" type="submit">Abrir e-mail</button></div></form>';}
@@ -244,9 +271,10 @@ openModal(g.id?"Editar objetivo":"Novo objetivo",body,"");}
 function dateModal(){openModal("Escolher data",'<form id="date-form" class="section-stack"><div class="field"><label for="jump-date">Data</label><input id="jump-date" type="date" name="date" min="'+state.firstAccess+'" value="'+state.date+'" required></div><p class="note">Você pode consultar datas desde o seu primeiro acesso.</p><div class="modal-footer"><button class="btn ghost" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Ir para a data</button></div></form>',"");}
 function chooseMode(mode){const hours=$("hours-area"),slots=$("slots-area");for(const [el,hide] of [[hours,mode!=="hours"&&mode!=="broad"],[slots,mode!=="slots"]])if(el){el.hidden=hide;for(const input of el.querySelectorAll?.("input")||[])input.disabled=hide;}}
 function slotRow(start,end){return '<div class="slot-row"><div class="field"><label>Início</label><input type="time" name="slotStart" value="'+attr(start||"08:00")+'" required></div><div class="field"><label>Fim</label><input type="time" name="slotEnd" value="'+attr(end||"12:00")+'" required></div><button class="btn small danger" type="button" data-action="removeSlot" aria-label="Remover intervalo">×</button></div>';}
-function availabilityModal(day,date){
+function availabilityModal(day,date,period=null){
 if(date&&(state.evolution?.closed?.[date]||state.planner?.closedDays?.includes(date)))return notify("A disponibilidade desse dia já finalizado não pode ser alterada.");
-const exception=!!date,batch=day===-1;const a=exception?state.availability.overrides[date]:state.availability.weekly[day];const mode=a?a.mode:"hours";let body='<form id="availability-form" class="section-stack availability-form"><input type="hidden" name="day" value="'+(exception?"":day)+'"><input type="hidden" name="exception" value="'+(exception?"yes":"no")+'">';
+const exception=!!date,batch=day===-1;const a=period?period.entry:exception?state.availability.overrides[date]:state.availability.weekly[day];const mode=a?a.mode:"hours";let body='<form id="availability-form" class="section-stack availability-form"><input type="hidden" name="day" value="'+(exception?"":day)+'"><input type="hidden" name="exception" value="'+(exception?"yes":"no")+'">';
+if(period)body+='<input type="hidden" name="period" value="yes"><input type="hidden" name="periodId" value="'+attr(period.id||"")+'"><div class="field"><label>Nome</label><input name="periodTitle" maxlength="90" required value="'+attr(period.title||"")+'" placeholder="Ex.: Férias"></div><div class="form-grid"><div class="field"><label>De</label><input type="date" name="periodFrom" value="'+attr(period.from||today())+'" required></div><div class="field"><label>Até</label><input type="date" name="periodTo" value="'+attr(period.to||today())+'" required></div></div>';
 if(exception)body+='<div class="field"><label>Data da exceção</label><input type="date" name="exceptionDate" min="'+state.firstAccess+'" value="'+attr(date)+'" required></div>';
 body+='<div class="field"><span class="label">Como é sua disponibilidade?</span><div class="mode-grid">';
 [["hours","Horas livres"],["slots","Faixas de horário"],["broad","Dia amplamente livre"],["rest","Descanso"]].forEach(([key,label])=>{body+='<label class="mode-card"><input type="radio" name="mode" value="'+key+'" '+(mode===key?"checked":"")+'>'+label+'</label>';});
@@ -254,11 +282,11 @@ body+='</div></div><div id="hours-area" class="field" '+(mode==="slots"||mode===
 body+='<div id="slots-area" class="section-stack" '+(mode!=="slots"?"hidden":"")+'><div class="row-between"><span class="label">Intervalos livres</span><button type="button" class="btn small" data-action="addSlot">+ Intervalo</button></div><div id="slot-list" class="section-stack">'+((a&&a.slots&&a.slots.length?a.slots:[{start:"08:00",end:"12:00"}]).map(s=>slotRow(s.start,s.end)).join(""))+'</div></div>';
 if(!exception){
  body+='<div class="field"><span class="label">'+(batch?"Dias da semana":"Aplicar também")+'</span><div class="availability-day-presets">'+btn("Seg–sex","availBusiness","small ghost")+btn("Todos","availAll","small ghost")+btn("Limpar","availNone","small ghost")+'</div><div class="availability-day-picker">';
- DAYS.forEach((d,i)=>{if(i!==day)body+='<label class="availability-choice"><input type="checkbox" name="copyDay" value="'+i+'"><span>'+esc(SHORT[i])+'</span></label>';});
+ DAYS.forEach((d,i)=>{if(i!==day)body+='<label class="availability-choice"><input type="checkbox" name="copyDay" value="'+i+'" '+(period?.days?.includes(i)?"checked":"")+'><span>'+esc(SHORT[i])+'</span></label>';});
  body+='</div></div>';
 }
 body+='<div class="modal-footer"><button class="btn ghost" type="button" data-action="closeModal">Cancelar</button>'+(!exception&&a?'<button type="button" class="btn danger" data-action="clearAvailDay" data-day="'+day+'">Limpar dia</button>':"")+'<button type="submit" class="btn primary">Salvar disponibilidade</button></div></form>';
-openModal(exception?"Exceção por data":batch?"Editar dias":DAYS[day],body,"");chooseMode(mode);
+openModal(period?"Disponibilidade temporária":exception?"Exceção por data":batch?"Editar dias":DAYS[day],body,"");chooseMode(mode);
 }
 function exceptionDateModal(){openModal("Adicionar exceção",'<form id="exception-date-form" class="section-stack"><div class="field"><label>Escolha uma data</label><input type="date" name="date" min="'+state.firstAccess+'" value="'+(state.date>=state.firstAccess?state.date:today())+'" required></div><p class="note">A exceção terá prioridade sobre a disponibilidade habitual daquele dia.</p><div class="modal-footer"><button class="btn ghost" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Continuar</button></div></form>',"");}
 function moduleModal(kind){const dictionary={target:["Focos do dia","Compromissos obrigatórios, remanejamentos e histórico serão implementados na etapa 2."],tasks:["Tarefas secundárias","Prioridades, tarefas flexíveis, conclusão e repetição serão implementadas na etapa 2."],habits:["Rotinas e hábitos","Horário-alvo, frequência e pontualidade serão implementados na etapa 2."],folders:["Blocos e pastas","Agrupamentos com cores, cópias e organização serão implementados na etapa 2."],cycles:["Ciclos de estudo","Sessões, matérias, reforços e estudos complementares serão implementados na etapa 3. A disponibilidade será necessária."]};
@@ -289,6 +317,9 @@ case "restoreGoal":{const g=state.goals.find(x=>x.id===id);if(g){g.archived=fals
 case "deleteGoal":confirmModal("Excluir objetivo","O objetivo será removido deste dispositivo. Esta ação não pode ser desfeita.",()=>{state.goals=state.goals.filter(g=>g.id!==id);if(state.primaryGoalId===id)state.primaryGoalId=null;notify("Objetivo excluído.");});break;
 case "editAvailDay":availabilityModal(Number(button.dataset.day),null);break;
 case "editAvailBatch":availabilityModal(-1,null);break;
+case "newAvailPeriod":availabilityModal(-1,null,{});break;
+case "editAvailPeriod":{const p=availabilityPeriods().find(x=>x.id===id);if(p)availabilityModal(-1,null,p);break;}
+case "removeAvailPeriod":confirmModal("Encerrar período","A rotina habitual volta a valer a partir de hoje. Os dias anteriores serão preservados.",()=>{removeAvailabilityPeriod(id);notify("Período removido.");});break;
 case "availabilityHelp":openModal("Tempo livre",'<p class="note">Informe o tempo livre da sua rotina. Não é uma meta nem uma obrigação de estudo. Em dias de descanso, você também pode estudar.</p>',btn("Fechar","closeModal","ghost"));break;
 case "availBusiness":case "availAll":case "availNone":{const days=action==="availBusiness"?[1,2,3,4,5]:action==="availAll"?[0,1,2,3,4,5,6]:[];for(const input of document.querySelectorAll('#availability-form input[name="copyDay"]'))input.checked=days.includes(Number(input.value));break;}
 case "clearAvailDay":{const d=Number(button.dataset.day);confirmModal("Limpar disponibilidade","O dia voltará ao estado não configurado. Esta ação não remove outras datas.",()=>{state.availability.weekly[d]=null;notify("Disponibilidade limpa.");});break;}
@@ -328,7 +359,10 @@ for(let i=0;i<starts.length;i++){const start=String(starts[i]),end=String(ends[i
 slots.sort((a,b)=>a.start.localeCompare(b.start));for(let i=1;i<slots.length;i++)if(toMinutes(slots[i].start)<toMinutes(slots[i-1].end))return notify("Os intervalos não podem se sobrepor.");
 entry.slots=slots;
 }
-if(data.get("exception")==="yes"){
+if(data.get("period")==="yes"){
+const selected=[...new Set(data.getAll("copyDay").map(Number))].filter(i=>Number.isInteger(i)&&i>=0&&i<=6);
+try{saveAvailabilityPeriod(String(data.get("periodId")||""),String(data.get("periodTitle")||"").trim(),String(data.get("periodFrom")||""),String(data.get("periodTo")||""),selected,entry);}catch(e){return notify(e.message);}
+}else if(data.get("exception")==="yes"){
 const date=String(data.get("exceptionDate")||"");if(!date||date<state.firstAccess)return notify("Selecione uma data válida.");if(state.evolution?.closed?.[date]||state.planner?.closedDays?.includes(date))return notify("Esse dia já foi finalizado.");
 state.availability.overrides[date]=entry;
 }else{
@@ -518,6 +552,6 @@ function handleCompactKey(ev){
 }
 window.matchMedia?.("(prefers-color-scheme: light)")?.addEventListener?.("change",()=>{if(state.settings.theme==="system")render();});
 window.addEventListener("resize",()=>{for(const root of document.querySelectorAll(".orb-menu-popup[data-orb-compact]")){const r=root.getBoundingClientRect(),opened=root.querySelector('.orb-menu-group-trigger[aria-expanded="true"]');if(opened){compactClose(root);opened.focus?.({preventScroll:true});}compactPosition(root,r.left,r.top);}});
-window.OrbitaCore={prefSwitch,prefRow,prefSelect,compactGroup,compactPosition,handleCompactKey,release:"20261201-v5-82-perspective",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
+window.OrbitaCore={prefSwitch,prefRow,prefSelect,compactGroup,compactPosition,handleCompactKey,release:"20261201-v5-83-availability",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
 save();render();
 })();

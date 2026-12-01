@@ -9,15 +9,54 @@ const X=s.extension||(s.extension={version:6,busyWeekly:[[],[],[],[],[],[],[]],b
 if(!Array.isArray(X.busyWeekly))X.busyWeekly=Array.from({length:7},()=>[]);
 for(let i=0;i<7;i++)if(!Array.isArray(X.busyWeekly[i]))X.busyWeekly[i]=[];
 if(!X.busyDates||typeof X.busyDates!=="object")X.busyDates={};
+ if(!X.busyRules||typeof X.busyRules!=="object"||Array.isArray(X.busyRules))X.busyRules={};
 const weekdays=["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
 const clock=t=>Number(String(t).slice(0,2))*60+Number(String(t).slice(3,5));
 const fromMinute=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
 const validDate=x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x))&&C.iso(C.parse(x))===x;
 const validClock=x=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(x));
 const dayLocked=d=>!!s.evolution?.closed?.[d]||!!s.planner?.closedDays?.includes(d);
+const inPeriod=(d,from,to)=>(!from||d>=from)&&(!to||d<=to);
+function groupSchedule(g,r,d){
+ if(!inPeriod(d,r.from,r.to))return [];
+ const weekday=C.parse(d).getDay(),usual=[];
+ if(g.days.includes(weekday))usual.push({start:g.start,end:g.end});
+ for(const a of r.additional||[])if(a.day===weekday)usual.push(a);
+ const matches=(r.exceptions||[]).filter(a=>inPeriod(d,a.from,a.to));
+ const suspended=matches.some(a=>a.kind==="pause"),replacement=matches.find(a=>a.kind==="replace");
+ const slots=suspended?[]:replacement&&usual.length?[replacement]:usual;
+ return [...slots,...matches.filter(a=>a.kind==="extra")].map(a=>({id:g.id,title:g.title,start:a.start,end:a.end}));
+}
 function occupied(d){
- const weekday=C.parse(d).getDay();
- return [...X.busyWeekly[weekday],...(X.busyDates[d]||[])].filter(b=>b&&validClock(b.start)&&validClock(b.end)&&b.start<b.end).sort((a,b)=>a.start.localeCompare(b.start));
+ const groups=new Map(groupedWeekly().map(g=>[g.id,g])),out=[...(X.busyDates[d]||[])];
+ for(const id of new Set([...groups.keys(),...Object.keys(X.busyRules)])){
+  const r=X.busyRules[id]||{},g=groups.get(id);
+  const h=(r.history||[]).find(x=>inPeriod(d,x.since,x.until));
+  if(h)out.push(...groupSchedule(h.group,h.rules,d));
+  else if(g&&(!r.since||d>=r.since))out.push(...groupSchedule(g,r,d));
+ }
+ return out.filter(b=>b&&validClock(b.start)&&validClock(b.end)&&b.start<b.end).sort((a,b)=>a.start.localeCompare(b.start));
+}
+function normalizeBusyRules(data){
+ const date=value=>{const v=String(value||"");if(v&&!validDate(v))throw Error("Informe uma data válida.");return v;};
+ const from=date(data.from),to=date(data.to);
+ if(from&&to&&from>to)throw Error("O término deve ser posterior ou igual ao início.");
+ const interval=a=>{const start=String(a.start||""),end=String(a.end||"");if(!validClock(start)||!validClock(end)||start>=end)throw Error("Confira os horários adicionais.");return {start,end};};
+ const additional=(data.additional||[]).map(a=>{const day=Number(a.day);if(!Number.isInteger(day)||day<0||day>6)throw Error("Dia adicional inválido.");return {day,...interval(a)};});
+ const exceptions=(data.exceptions||[]).map(a=>{
+  const kind=String(a.kind),from=date(a.from),to=date(a.to)||(kind==="pause"?"":from);
+  if(!["pause","extra","replace"].includes(kind)||!from||to&&to<from)throw Error("Confira o período da exceção.");
+  return {kind,from,to,...(kind==="pause"?{}:interval(a))};
+ });
+ const replacements=exceptions.filter(a=>a.kind==="replace");
+ for(let i=0;i<replacements.length;i++)for(let j=i+1;j<replacements.length;j++)if(replacements[i].from<=replacements[j].to&&replacements[j].from<=replacements[i].to)throw Error("Alterações temporárias não podem se sobrepor.");
+ return {from,to,additional,exceptions};
+}
+function preserveBusyGroup(group,next){
+ const old=X.busyRules[group.id]||{},since=old.since||s.firstAccess,today=C.today();
+ const history=[...(old.history||[])];
+ if(since<today)history.push({since,until:C.addDays(today,-1),group:{id:group.id,title:group.title,start:group.start,end:group.end,days:group.days},rules:{from:old.from||"",to:old.to||"",additional:old.additional||[],exceptions:old.exceptions||[]}});
+ return {...next,since:today,history};
 }
 function subtract(slots,busy){
  let spans=(slots||[]).map(w=>[clock(w.start),clock(w.end)]).filter(([a,b])=>a<b);
@@ -33,6 +72,8 @@ function subtract(slots,busy){
 }
 const baseAvailability=C.resolveAvailability.bind(C);
 function freeAvailability(date){
+ const frozen=s.evolution?.closed?.[date];
+ if(frozen&&Object.hasOwn(frozen,"availability"))return frozen.availability?structuredClone(frozen.availability):null;
  const a=baseAvailability(date);
  if(!a||a.mode!=="slots")return a;
  return {...a,slots:subtract(a.slots,occupied(date))};
@@ -125,6 +166,8 @@ function updateBusy(data,original=null){
   }
  }
  const sameGroup=group?.id||ID();
+ const rules=kind==="weekly"?normalizeBusyRules(data):null;
+ const nextRules=group?preserveBusyGroup(group,rules||{}):rules?{...rules,since:C.today(),history:[]}:null;
  // Prepara todas as mudanças antes de alterar o estado real.
  const weekly=X.busyWeekly.map(list=>list.map(x=>({...x})));
  const dated=Object.fromEntries(Object.entries(X.busyDates).map(([k,list])=>[k,list.map(x=>({...x}))]));
@@ -134,7 +177,7 @@ function updateBusy(data,original=null){
  let result=null;
  if(kind==="weekly"){
   for(const day of days){
-   const item={id:ID(),groupId:sameGroup,title,start,end,createdAt};
+   const item={id:group?.members.find(m=>m.day===day)?.id||ID(),groupId:sameGroup,title,start,end,createdAt};
    weekly[day].push(item);
    if(!result)result=item;
   }
@@ -143,6 +186,7 @@ function updateBusy(data,original=null){
   (dated[date]||(dated[date]=[])).push(item);
   result=item;
  }
+ if(nextRules)X.busyRules[sameGroup]=nextRules;
  // Mantém os arrays originais, usados por outros módulos na sessão atual.
  for(let i=0;i<7;i++)X.busyWeekly[i].splice(0,X.busyWeekly[i].length,...weekly[i]);
  for(const day of Object.keys(X.busyDates))if(!(day in dated))delete X.busyDates[day];
@@ -157,6 +201,7 @@ function deleteBusyGroup(kind,day,id){
  if(kind!=="weekly"){removeBusy(kind,day,id);return;}
  const group=groupedWeekly().find(g=>g.members.some(x=>x.day===Number(day)&&x.id===id));
  if(!group)throw Error("Compromisso não encontrado.");
+ X.busyRules[group.id]=preserveBusyGroup(group,{});
  for(const x of group.members)X.busyWeekly[x.day]=X.busyWeekly[x.day].filter(entry=>entry.id!==x.id);
  C.save();
  C.render();
@@ -211,6 +256,7 @@ function goalPanel(){
  }
  return html+'</section>';
 }
+function busyStatus(g,d){const r=X.busyRules[g.id]||{};if(r.from&&d<r.from)return "Início: "+C.dateLabel(r.from);if(r.to&&d>r.to)return "Encerrado";const pause=(r.exceptions||[]).find(x=>x.kind==="pause"&&inPeriod(d,x.from,x.to));if(pause)return pause.to?"Suspenso até "+C.dateLabel(pause.to):"Suspenso";return "";}
 function busyPanel(){
  const today=C.today();
  let html='<section class="card s6-busy"><div class="card-head"><h2>Horários ocupados</h2><button class="btn small ghost" data-s6="newBusy">+ Compromisso</button></div>';
@@ -218,7 +264,7 @@ function busyPanel(){
  for(const group of groupedWeekly()){
   count++;
   const entry=group.members[0];
-  html+='<div class="s6-busy-row"><div><strong>'+E(group.title)+'</strong><small>'+E(busyDaysLabel(group.days))+' · '+E(group.start)+'–'+E(group.end)+'</small></div><div class="row"><button class="btn small ghost" data-s6="editBusy" data-kind="weekly" data-day="'+entry.day+'" data-id="'+A(entry.id)+'">Editar</button><button class="btn small ghost" data-s6="deleteBusy" data-kind="weekly" data-day="'+entry.day+'" data-id="'+A(entry.id)+'">Excluir</button></div></div>';
+  html+='<div class="s6-busy-row"><div><strong>'+E(group.title)+'</strong><small>'+E(busyDaysLabel(group.days))+' · '+E(group.start)+'–'+E(group.end)+'</small>'+((X.busyRules[group.id]?.additional||[]).length?'<small>Outros horários semanais</small>':"")+(busyStatus(group,today)?'<small>'+E(busyStatus(group,today))+'</small>':"")+'</div><div class="row"><button class="btn small ghost" data-s6="editBusy" data-kind="weekly" data-day="'+entry.day+'" data-id="'+A(entry.id)+'">Editar</button><button class="btn small ghost" data-s6="deleteBusy" data-kind="weekly" data-day="'+entry.day+'" data-id="'+A(entry.id)+'">Excluir</button></div></div>';
  }
  for(const [d,list] of Object.entries(X.busyDates).sort((a,b)=>a[0].localeCompare(b[0])))for(const x of list){
   count++;
@@ -294,6 +340,16 @@ function openStepForm(goalId,id){
  if(!g)return;
  C.openModal(step?"Editar etapa":"Nova etapa",'<form id="s6-step-form" class="section-stack"><input type="hidden" name="goal" value="'+A(goalId)+'"><input type="hidden" name="id" value="'+A(id||"")+'"><div class="field"><label>Título da etapa</label><input name="title" required maxlength="150" value="'+A(step?.title||"")+'" placeholder="Ex.: Resolver um conjunto de exercícios"></div><div class="modal-footer"><button class="btn ghost" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Salvar etapa</button></div></form>');
 }
+function additionalBusyRow(a={}){
+ return '<div class="s6-rule-row s6-extra-row"><div class="field"><label>Dia</label><select name="extraDay">'+weekdays.map((x,i)=>'<option value="'+i+'" '+(Number(a.day)===i?"selected":"")+'>'+E(x)+'</option>').join("")+'</select></div><div class="form-grid"><div class="field"><label>Início</label><input type="time" name="extraStart" value="'+A(a.start||"08:00")+'"></div><div class="field"><label>Fim</label><input type="time" name="extraEnd" value="'+A(a.end||"12:00")+'"></div></div><button type="button" class="btn small ghost" data-s6="removeBusyRule">Remover</button></div>';
+}
+function exceptionBusyRow(a={}){
+ const k=a.kind||"pause";
+ return '<div class="s6-rule-row s6-exception-row"><div class="field"><label>Alteração</label><select name="ruleKind">'+[["pause","Suspender"],["extra","Adicionar horário"],["replace","Substituir horários habituais"]].map(([v,t])=>'<option value="'+v+'" '+(v===k?"selected":"")+'>'+t+'</option>').join("")+'</select></div><div class="form-grid"><div class="field"><label>De</label><input type="date" name="ruleFrom" value="'+A(a.from||C.today())+'"></div><div class="field"><label>Até (opcional)</label><input type="date" name="ruleTo" value="'+A(a.to||"")+'"></div></div><div class="form-grid s6-rule-times" '+(k==="pause"?"hidden":"")+'><div class="field"><label>Início</label><input type="time" name="ruleStart" value="'+A(a.start||"08:00")+'"></div><div class="field"><label>Fim</label><input type="time" name="ruleEnd" value="'+A(a.end||"12:00")+'"></div></div><small class="note">Sem término: suspensão indefinida ou horário em uma única data.</small><button type="button" class="btn small ghost" data-s6="removeBusyRule">Remover</button></div>';
+}
+function busyAdvanced(r,kind){
+ return '<details class="pref-details s6-busy-advanced" id="s6-busy-advanced" '+(kind==="date"?"hidden":"")+'><summary>Períodos e exceções</summary><div class="pref-detail-body section-stack"><div class="form-grid"><div class="field"><label>Ativo a partir de</label><input type="date" name="validFrom" value="'+A(r.from||"")+'"></div><div class="field"><label>Ativo até</label><input type="date" name="validTo" value="'+A(r.to||"")+'"></div></div><div class="row-between"><strong>Outros horários semanais</strong><button type="button" class="btn small ghost" data-s6="addBusyExtra">+ Horário</button></div><div id="s6-extra-rows" class="section-stack">'+(r.additional||[]).map(additionalBusyRow).join("")+'</div><div class="row-between"><strong>Suspensões e exceções</strong><button type="button" class="btn small ghost" data-s6="addBusyException">+ Período</button></div><div id="s6-exception-rows" class="section-stack">'+(r.exceptions||[]).map(exceptionBusyRow).join("")+'</div></div></details>';
+}
 function openBusyForm(kind="weekly",weekday=null,id=null){
  const day=kind==="date"?String(weekday||s.date):Number(weekday??C.parse(s.date).getDay());
  const entry=kind==="date"?(X.busyDates[day]||[]).find(x=>x.id===id):X.busyWeekly[day]?.find(x=>x.id===id);
@@ -311,7 +367,7 @@ function openBusyForm(kind="weekly",weekday=null,id=null){
   '<fieldset class="s6-weekdays" id="s6-day-field" '+(kind==="date"?'hidden':'')+'><legend>Dias da semana</legend><div class="s6-weekday-actions"><button type="button" class="btn small ghost" data-s6="weekBusiness" data-selection="business">Segunda a sexta</button><button type="button" class="btn small ghost" data-s6="weekAll" data-selection="all">Todos os dias</button><button type="button" class="btn small ghost" data-s6="weekNone" data-selection="none">Limpar</button></div><div class="s6-weekday-grid">'+weekdaysHtml+'</div></fieldset>'+
   '<div class="field" id="s6-date-field" '+(kind==="weekly"?'hidden':'')+'><label for="s6-busy-date">Data</label><input id="s6-busy-date" type="date" name="date" value="'+A(kind==="date"?day:s.date)+'" min="'+A(s.firstAccess)+'" '+(kind==="weekly"?'disabled':'')+'></div>'+
   '<div class="form-grid"><div class="field"><label for="s6-busy-start">Início</label><input id="s6-busy-start" type="time" name="start" value="'+A(entry?.start||"08:00")+'" required></div><div class="field"><label for="s6-busy-end">Fim</label><input id="s6-busy-end" type="time" name="end" value="'+A(entry?.end||"12:00")+'" required></div></div>'+
-  
+  busyAdvanced(group?X.busyRules[group.id]||{}:{},kind)+
   '<p id="s6-form-error" class="s6-form-error" role="alert" hidden></p>'+
   '<div class="modal-footer"><button class="btn ghost" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Salvar compromisso</button></div></form>');
 }
@@ -337,6 +393,9 @@ function onAction(b){
  else if(type==="deleteStep"){if(window.confirm("Excluir esta etapa?"))removeStep(b.dataset.goal,id);}
  else if(type==="newBusy")openBusyForm();
  else if(type==="editBusy")openBusyForm(kind,day,id);
+ else if(type==="addBusyExtra")$("s6-extra-rows")?.insertAdjacentHTML("beforeend",additionalBusyRow());
+ else if(type==="addBusyException")$("s6-exception-rows")?.insertAdjacentHTML("beforeend",exceptionBusyRow());
+ else if(type==="removeBusyRule")b.closest(".s6-rule-row")?.remove();
  else if(type==="deleteBusy"){if(window.confirm("Excluir este compromisso dos dias selecionados?"))deleteBusyGroup(kind,day,id);}
  else if(["weekBusiness","weekAll","weekNone"].includes(type)){
   const chosen=type==="weekAll"?[0,1,2,3,4,5,6]:type==="weekBusiness"?[1,2,3,4,5]:[];
@@ -350,12 +409,14 @@ document.addEventListener("click",event=>{
  try{onAction(b);}catch(e){C.notify(e.message||"Não foi possível concluir esta ação.");}
 });
 document.addEventListener("change",event=>{
+ if(event.target?.name==="ruleKind"){const row=event.target.closest(".s6-rule-row");const times=row?.querySelector(".s6-rule-times");if(times)times.hidden=event.target.value==="pause";}
  if(event.target?.id==="s6-frequency"){
   const isDate=event.target.value==="date";
   const a=$("s6-day-field"),b=$("s6-date-field");
   if(a)a.hidden=isDate;if(b)b.hidden=!isDate;
   const dateInput=$("s6-busy-date");
   if(dateInput)dateInput.disabled=!isDate;
+  const advanced=$("s6-busy-advanced");if(advanced)advanced.hidden=isDate;
  }
 });
 document.addEventListener("submit",event=>{
@@ -371,7 +432,9 @@ document.addEventListener("submit",event=>{
    const previousId=String(d.get("id")||"");
    const previous=previousId?{id:previousId,kind:String(d.get("oldKind")),day:String(d.get("oldDay"))}:null;
    const saved=updateBusy({kind,title:d.get("title"),start:d.get("start"),end:d.get("end"),
-      weekdays:d.getAll("weekdays"),date:d.get("date")},previous);
+      weekdays:d.getAll("weekdays"),date:d.get("date"),from:d.get("validFrom"),to:d.get("validTo"),
+      additional:d.getAll("extraDay").map((day,i)=>({day,start:d.getAll("extraStart")[i],end:d.getAll("extraEnd")[i]})),
+      exceptions:d.getAll("ruleKind").map((kind,i)=>({kind,from:d.getAll("ruleFrom")[i],to:d.getAll("ruleTo")[i],start:d.getAll("ruleStart")[i],end:d.getAll("ruleEnd")[i]}))},previous);
    // Evita apresentar "salvo" se a operação não ficou registrada na coleção.
    if(kind==="weekly"&&!groupedWeekly().some(g=>g.members.some(member=>member.id===saved.id)))
     throw Error("O compromisso não apareceu na lista após o salvamento.");
@@ -395,6 +458,6 @@ document.addEventListener("submit",event=>{
   C.notify(e.message||"Confira os campos.");
  }
 });
-window.OrbitaStage6={decorate,goalDetails,inspect:{occupied,subtract,freeAvailability,warnCollisions,addBusy,removeBusy,saveStep,toggleStep,removeStep,analyzeStudy,currentGoalRelations,steps,updateBusy,deleteBusyGroup,groupedWeekly,busyDaysLabel,get model(){return X;}}};
+window.OrbitaStage6={decorate,goalDetails,inspect:{occupied,subtract,freeAvailability,normalizeBusyRules,groupSchedule,warnCollisions,addBusy,removeBusy,saveStep,toggleStep,removeStep,analyzeStudy,currentGoalRelations,steps,updateBusy,deleteBusyGroup,groupedWeekly,busyDaysLabel,get model(){return X;}}};
 C.render();
 })();

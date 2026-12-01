@@ -113,6 +113,19 @@ try{
  await page.click('.s6-busy-row [data-s6="editBusy"]');
  await page.waitForSelector("#s6-busy-form");
  assert.equal(await page.$eval("#s6-busy-form",form=>new FormData(form).getAll("weekdays").join(",")),"1,2,3,4,5");
+ await page.click("#s6-busy-advanced > summary");
+ await page.click('[data-s6="addBusyException"]');
+ const exceptionDate=await page.evaluate(()=>window.OrbitaCore.addDays(window.OrbitaCore.today(),2));
+ await page.$eval('[name="ruleFrom"]',(el,date)=>{el.value=date;el.dispatchEvent(new Event("input",{bubbles:true}));},exceptionDate);
+ await page.$eval('[name="ruleTo"]',(el,date)=>{el.value=date;el.dispatchEvent(new Event("input",{bubbles:true}));},exceptionDate);
+ await page.click('#s6-busy-form button[type="submit"]');
+ await page.waitForFunction(()=>!document.getElementById("s6-busy-form"));
+ assert.equal(await page.evaluate(date=>window.OrbitaStage6.inspect.occupied(date).some(x=>x.title==="IFPB - ELETRÔNICA"),exceptionDate),false);
+ await page.click('.s6-busy-row [data-s6="editBusy"]');
+ await page.waitForSelector("#s6-busy-form");
+ await page.click("#s6-busy-advanced > summary");
+ assert.equal(await page.$eval('[name="ruleFrom"]',el=>el.value),exceptionDate);
+
 
  // Regressão visual: ações de modalidades com texto não podem sobrepor-se.
  await page.evaluate(()=>{

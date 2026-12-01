@@ -83,3 +83,17 @@ assert.equal(V.frameOptions(),"");assert.equal(V.frameChoice(),"");assert.equal(
 const priorClosed=V.model.closed;V.model.closed={};V.model.settings.strictness="hard";
 for(let i=1;i<=7;i++){const d=C.addDays(C.today(),-i),snap=V.capture(d);snap.confirmed=new Date().toISOString();snap.pause=null;snap.availability={mode:"hours",hours:8};snap.availableMin=480;snap.studies=[{id:"earned-"+i,status:"done",actualMin:90,plannedMin:90}];snap.result.actualStudyMin=90;snap.result.recordedStudies=1;snap.reviewRating={profile:"hard",rate:95};V.model.closed[d]=snap;}
 assert.equal(V.awardCommandReward(),"honor");assert.equal(V.awardCommandReward(),null);assert.ok(V.frameOptions().includes("Honra ao mérito"));assert.ok(!V.frameOptions().includes("data-frame=\"command\""));V.actions.commandFrame({dataset:{frame:"honor"}});assert.equal(V.frameChoice(),"honor");V.model.settings.strictness="firm";assert.equal(V.frameChoice(),"honor");V.model.closed=priorClosed;
+
+ // 5.83 — dois itens concluídos e uma falha comprovada não produzem nota perfeita.
+ const d83=C.today(),sample83=V.capture(d83);
+ sample83.pause=null;sample83.availability={mode:"hours",hours:8};sample83.availableMin=480;sample83.studies=[];
+ sample83.activities=[{id:"task83-a",type:"task",sourceDate:d83,status:"done",priority:"medium"},{id:"task83-b",type:"task",sourceDate:d83,status:"done",priority:"medium"},{id:"task83-c",type:"task",sourceDate:d83,status:"notdone",priority:"medium"}];
+ sample83.taskContext=structuredClone(sample83.activities);
+ const scores83=["gentle","firm","strict","hard"].map(profile=>{V.model.settings.strictness=profile;return V.currentRating(sample83,true).rate;});
+ assert.ok(scores83.every(n=>n<100));
+ assert.ok(scores83[0]>scores83[1]&&scores83[1]>scores83[2]&&scores83[2]>scores83[3]);
+ sample83.activities[2].status="pending";sample83.taskContext[2].status="pending";sample83.taskContext[2].dueDate=C.addDays(d83,7);
+ assert.equal(V.currentRating(sample83,true).rate,100,"pendência flexível com prazo futuro não constitui falha");
+ sample83.activities[2].status="done";sample83.taskContext[2].status="done";
+ assert.equal(V.currentRating(sample83,true).rate,100);
+ console.log("5.83: rigor efetivo, distinção entre falha e pendência e avaliação perfeita.");

@@ -33,7 +33,7 @@ try{
   await page.waitForFunction(()=>window.OrbitaBootState==="ready",{timeout:20000});
   await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:6}));C.state.evolution.settings.strictness="strict";C.state.evolution.settings.bossSound=false;C.save();C.openPreferences("mentor");});
   const originalBg=await page.evaluate(()=>getComputedStyle(document.body).getPropertyValue("--bg"));
-  const choose=async profile=>{await page.click(".s4-boss-menu>summary");await page.click('[data-s4="bossPicker"]');await page.click('[data-s4="bossChoose"][data-profile="'+profile+'"]');};
+  const choose=async profile=>{await page.click('[data-s4="bossPicker"]');await page.click('[data-s4="bossChoose"][data-profile="'+profile+'"]');};
   await choose("hard");
   await page.waitForSelector('[data-s4="bossNext"]');await page.click('[data-s4="bossNext"]');await page.click('[data-s4="bossNext"]');
   await page.waitForSelector("#s4-boss-term-one");

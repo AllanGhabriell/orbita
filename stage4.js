@@ -720,7 +720,7 @@ function loadAssessment(end){
  return {...out,kind:"stable",rate:.95};
 }
 function taskHistory(end,live=false,snapshot=null){
- const map=new Map(),done=new Map();
+ const map=new Map(),done=new Map(),missed=new Map();
  const recurring=a=>typeof a.recurrence==="string"?a.recurrence!=="none":!!a.recurrence?.kind&&a.recurrence.kind!=="none";
  function ingest(snap){
   const tasks=snap.taskContext|| (snap.activities||[]).filter(a=>a.type==="task");
@@ -730,7 +730,10 @@ function taskHistory(end,live=false,snapshot=null){
    const key=recurring(a)?a.id+"@"+snap.date:a.id;
    observed.add(key);
    map.set(key,{...a,date:recurring(a)?snap.date:a.sourceDate||a.date||snap.date,occurrence:snap.date,key});
-   if(a.status==="done"&&!done.has(key))done.set(key,snap.date);
+   const activity=(snap.activities||[]).find(q=>q.type==="task"&&q.id===a.id);
+   const status=activity?.status||a.status;
+   if(status==="done"&&!done.has(key))done.set(key,snap.date);
+   if(confirmedMiss({status})&&(activity||recurring(a)||a.sourceDate===snap.date||a.dueDate===snap.date))missed.set(key,snap.date);
   }
   // A complete backlog snapshot is authoritative for outstanding nonrecurring tasks.
   if(Array.isArray(snap.taskContext))for(const [key,row] of map)if(!recurring(row)&&!done.has(key)&&!observed.has(key))map.delete(key);
@@ -746,14 +749,15 @@ function taskHistory(end,live=false,snapshot=null){
   for(const [key,r] of Object.entries(p.records||{})){
    const at=key.lastIndexOf("@"),id=key.slice(0,at),d=key.slice(at+1);
    if(r.status==="done"&&d<=end){if(map.has(key)&&!done.has(key))done.set(key,d);if(map.has(id)&&(!done.has(id)||done.get(id)>d))done.set(id,d);}
+   if(confirmedMiss(r)&&d<=end){if(map.has(key)&&(!missed.has(key)||missed.get(key)<d))missed.set(key,d);if(map.has(id)&&(!missed.has(id)||missed.get(id)<d))missed.set(id,d);}
   }
   for(const x of S2.allOn(end)||[]){
    if(x.type!=="task"||!recurring(x))continue;
-   const key=x.id+"@"+end;map.set(key,{...x,key,date:end,occurrence:end});if(x.status==="done")done.set(key,end);
+   const key=x.id+"@"+end;map.set(key,{...x,key,date:end,occurrence:end});if(x.status==="done")done.set(key,end);if(confirmedMiss(x))missed.set(key,end);
   }
  }
  for(const x of Object.values(p.erasedEntries||{})){if(x.type!=="task"||x.date>end||x.removedDate>end)continue;const complete=Object.keys(x.records||{}).filter(d=>d<=end&&x.records[d]?.status==="done").sort()[0]||"";map.set(x.id,{id:x.id,key:x.id,type:"task",title:"Atividade removida",date:x.date,priority:x.priority,dueDate:x.dueDate,occurrence:x.removedDate,retiredAt:x.removedDate});if(complete)done.set(x.id,complete);}
- return [...map.values()].map(x=>({...x,completed:done.get(x.key)||""}));
+ return [...map.values()].map(x=>({...x,completed:done.get(x.key)||"",missDate:missed.get(x.key)||""}));
 }
 function assessTasks(rows,from,end,final=true){
  const issues=[],alerts=[],eligible=[];
@@ -762,17 +766,18 @@ function assessTasks(rows,from,end,final=true){
   if(x.completed&&x.completed<from)continue;
   const effectiveEnd=x.retiredAt&&x.retiredAt<end?x.retiredAt:end;
   if(x.key?.includes("@")&&x.occurrence<from)continue;
-  const age=elapsedDays(x.date,effectiveEnd),due=x.dueDate||"",priority=x.priority||"medium",tolerance=profiles.firm[priority],deadline=due&&due<=effectiveEnd;
+  const age=elapsedDays(x.date,effectiveEnd),due=x.dueDate||"",priority=x.priority||"medium",tolerance=cfg()[priority],deadline=due&&due<=effectiveEnd;
   const late=!!due&&(x.completed?x.completed>due:effectiveEnd>due),dueNow=!!due&&due===effectiveEnd&&!x.completed;
   const overdueAge=late?elapsedDays(due,x.completed||effectiveEnd):0;
   const ageBreach=(!due||priority==="high"&&elapsedDays(effectiveEnd,due)<=2)&&Number.isFinite(tolerance)&&age>=tolerance&&!x.completed;
   const near=due&&due>effectiveEnd&&elapsedDays(effectiveEnd,due)<=2&&priority==="high"&&!x.completed;
   const factor=priority==="high"?1:priority==="medium"?.78:.55;
-  const breach=late||dueNow&&(final||confirmedMiss(x))||ageBreach;
+  const explicitMiss=!!x.missDate&&x.missDate>=from&&x.missDate<=effectiveEnd&&(!x.completed||x.completed>x.missDate);
+  const breach=late||dueNow&&(final||confirmedMiss(x)||explicitMiss)||ageBreach||explicitMiss;
   if(breach){
-   const severity=clamp01((late?Math.min(1,.68+overdueAge*.065):dueNow?.55:Math.min(.95,.32+(age-tolerance)*.09))*factor);
+   const severity=clamp01((late?Math.min(1,.68+overdueAge*.065):dueNow?.55:explicitMiss?.5:Math.min(.95,.32+(age-tolerance)*.09))*factor);
    eligible.push({loss:severity,weight:priority==="high"?3:priority==="medium"?2:1});
-   issues.push({x,age,late,dueNow,ageBreach,severity,overdueAge});
+   issues.push({x,age,late,dueNow,ageBreach,explicitMiss,severity,overdueAge});
   }else if(x.completed&&(deadline||priority==="high"||priority==="medium"))eligible.push({loss:0,weight:priority==="high"?3:priority==="medium"?2:1});
   else if(dueNow)alerts.push({x,age});
   if(near||!due&&!x.completed&&Number.isFinite(cfg()[priority])&&age>=cfg()[priority]&&!ageBreach)alerts.push({x,age});
@@ -788,6 +793,7 @@ function taskIssueText(i){
  const x=i.x,title="«"+(x.title||"Tarefa")+"»";
  if(i.late)return x.completed?title+" foi concluída "+i.overdueAge+" dia(s) após o prazo.":title+" está com o prazo vencido há "+i.overdueAge+" dia(s).";
  if(i.dueNow)return title+" vence hoje e ainda não foi concluída.";
+ if(i.explicitMiss)return title+" foi registrada como não realizada. Reserve tempo para resolvê-la.";
  return title+" está pendente há "+i.age+" dias"+(x.priority==="high"?", com prioridade alta":"")+". Reserve tempo para resolvê-la.";
 }
 function habitAssessment(rows){
@@ -1088,6 +1094,8 @@ function mentorCommunication(score,kind,delta,profile,ranked,day=today(),context
  const good=score!==null&&score>=80,excellent=score!==null&&score>=90,highLoad=["overload","rapid","sustain"].includes(kind);
  let group=kind==="rest"?"rest":score===null?"forming":highLoad?"sustain":excellent?"excellent":good?(kind==="growth"||delta>0?"growth":"steady"):score>=60?"middle":score<60&&ranked&&["strict","hard"].includes(profile)?"challenge":"recover";
  const style=profile==="hard"?"hard":(["gentle","firm","strict"].includes(ev.settings.bossVoice?.[profile])?ev.settings.bossVoice[profile]:profile);
+ if(group==="challenge"&&style==="gentle")group="recover";
+ if(group==="recover"&&style==="strict"&&ranked&&score!==null&&score<60)group="challenge";
  const selected=selectQuote(group,style,day,context);
  let heading=score===null?"Acompanhamento":excellent?"Excelente desempenho":good?"Muito bom":score>=70?"Bom desempenho":score>=60?"Cumprimento parcial":"Abaixo do planejado";
  let summary=score===null?"Ainda precisamos de mais registros para avaliar.":good?(kind==="growth"?"Seu esforço está se traduzindo em evolução. Consolide o novo ritmo.":highLoad?"Você está entregando bons resultados. Preserve a qualidade e o descanso.":"Você apresentou um bom desempenho. Mantenha o que funciona."):(highLoad?"Priorize um ritmo sustentável antes de aumentar a carga.":ranked?.action||"Escolha um próximo passo viável.");
@@ -1556,7 +1564,7 @@ function reportRow(left,right){return '<div class="row-between evo-row"><span>'+
 function mentorPreferences(){
  const enabled=ev.settings.mentorEnabled!==false,notices=ev.settings.mentorNotices!==false;
  return '<section class="card pref-card"><div class="card-head"><h2>Orientador</h2>'+C.prefSwitch("s4-mentor-enabled","Ativar Orientador",enabled)+'</div>'+
- (enabled?'<div class="s4-current-boss">'+bossIdentity(mentorTone())+'<details class="pref-details s4-boss-menu"><summary aria-label="Opções do Orientador">⋯</summary><div class="pref-detail-body"><button class="btn small ghost" data-s4="bossPicker">Alterar Orientador</button>'+(mentorTone()!=="hard"?C.prefRow("Tom de comunicação",C.prefSelect("s4-bossVoice",[["default","Original"],["gentle","Mais leve"],["firm","Objetivo"],["strict","Mais firme"]],ev.settings.bossVoice?.[mentorTone()]||"default","Tom de comunicação")):"")+'</div></details></div>'+C.prefRow("Sugestões de personalidade",C.prefSwitch("s4-bossSuggestions","Sugestões de personalidade",ev.settings.bossSuggestions!==false))+'<details class="pref-details"><summary>Efeitos do Implacável</summary><div class="pref-detail-body">'+C.prefRow("Ambientação do Implacável",C.prefSelect("s4-bossAmbient",[["normal","Normal"],["subtle","Destaque discreto"],["red","Destaque localizado"]],ev.settings.bossAmbient||"red","Ambientação do Implacável"))+C.prefRow("Efeitos especiais",C.prefSwitch("s4-bossEffects","Efeitos especiais",ev.settings.bossEffects!==false))+C.prefRow("Som de ativação",C.prefSwitch("s4-bossSound","Som de ativação",ev.settings.bossSound!==false))+C.prefRow("Trilha durante o estudo",C.prefSwitch("s4-bossTrack","Trilha durante o estudo",ev.settings.bossTrack===true))+C.prefRow("Sons de intervenção",C.prefSwitch("s4-bossInterventionSound","Sons de intervenção",ev.settings.bossInterventionSound!==false))+'</div></details>'+(bossOperation()?'<p class="note">Compromisso Implacável até '+E(fmt(bossOperation().end,false))+'. <button class="btn small ghost" data-s4="bossLeavePrompt">Encerrar</button></p>':"")+bossSuggestion()+
+ (enabled?'<div class="s4-current-boss">'+'<button type="button" class="s4-boss-trigger" data-s4="bossPicker" aria-label="Alterar orientador" style="--boss-color:'+bossColors[mentorTone()]+'">'+bossIdentity(mentorTone())+'</button>'+(mentorTone()!=="hard"?'<details class="pref-details s4-boss-menu"><summary aria-label="Personalização avançada do Orientador">⋯</summary><div class="pref-detail-body">'+C.prefRow("Tom de comunicação",C.prefSelect("s4-bossVoice",[["default","Original"],["gentle","Mais leve"],["firm","Objetivo"],["strict","Mais firme"]],ev.settings.bossVoice?.[mentorTone()]||"default","Tom de comunicação"))+'</div></details>':"")+'</div>'+C.prefRow("Sugestões de personalidade",C.prefSwitch("s4-bossSuggestions","Sugestões de personalidade",ev.settings.bossSuggestions!==false))+'<details class="pref-details"><summary>Efeitos do Implacável</summary><div class="pref-detail-body">'+C.prefRow("Ambientação do Implacável",C.prefSelect("s4-bossAmbient",[["normal","Normal"],["subtle","Destaque discreto"],["red","Destaque localizado"]],ev.settings.bossAmbient||"red","Ambientação do Implacável"))+C.prefRow("Efeitos especiais",C.prefSwitch("s4-bossEffects","Efeitos especiais",ev.settings.bossEffects!==false))+C.prefRow("Som de ativação",C.prefSwitch("s4-bossSound","Som de ativação",ev.settings.bossSound!==false))+C.prefRow("Trilha durante o estudo",C.prefSwitch("s4-bossTrack","Trilha durante o estudo",ev.settings.bossTrack===true))+C.prefRow("Sons de intervenção",C.prefSwitch("s4-bossInterventionSound","Sons de intervenção",ev.settings.bossInterventionSound!==false))+'</div></details>'+(bossOperation()?'<p class="note">Compromisso Implacável até '+E(fmt(bossOperation().end,false))+'. <button class="btn small ghost" data-s4="bossLeavePrompt">Encerrar</button></p>':"")+bossSuggestion()+
  '<details class="pref-details"><summary>Avaliações avançadas</summary><div class="pref-detail-body"><div class="s4-mode-options">'+[["current","Perspectiva atual","Todo o histórico sob os critérios do Orientador atual."],["historical","Perspectiva histórica","Conserva as avaliações originais de cada época."]].map(([id,title,desc])=>'<button type="button" class="s4-mode-option" data-s4="evaluationMode" data-mode="'+id+'" aria-pressed="'+(evaluationMode()===id)+'"><strong>'+title+'</strong><small>'+desc+'</small></button>').join("")+'</div></div></details>'+C.prefRow("Avisos discretos",C.prefSwitch("s4-mentor-notices","Avisos discretos",notices))+
  (notices?C.prefRow("Frequência",C.prefSelect("s4-mentor-interval",[3,7,14,30].map(n=>[n,n+" dias"]),Number(ev.settings.mentorInterval||7),"Frequência")):""):"")+
  C.prefRow("Lembretes de estatísticas",C.prefSwitch("s4-reminders","Lembretes de estatísticas",ev.settings.reminders!==false))+'</section>';

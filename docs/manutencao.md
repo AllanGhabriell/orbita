@@ -167,3 +167,5 @@ Testes específicos: tests/boss-personality.test.mjs e tests/browser-boss-person
 5.81: testar seletor em desktop/mobile, ausência de editor de tom no Implacável, tema global inalterado, reativação, notas armazenadas imutáveis, pausa imediata/retomada, pausas programadas, aviso prolongado único, mudo e efeitos reduzidos. Não confundir teste simulado com Chromium real.
 
 5.82: verificar alternância repetida da perspectiva, snapshots byte a byte, consultas/semana, relatório, fontes, não repetição, modo sem perfil ativo, recompensa sem vazamento e evento limitado, disponibilidade, descanso, cronômetro e sincronização. Verificar fluxo em navegador real separadamente do teste simulado. Sem alteração do banco.
+
+5.83: períodos de disponibilidade e regras por compromisso semanal; armazenamento no documento existente, sem SQL. Verificar exceções, vigência, retomada, conflito, faixas sobrepostas, histórico, sincronização e troca de orientador por identidade. Atualizar testes de interface para o novo acesso direto. Datas comemorativas permanecem fora desta versão.
