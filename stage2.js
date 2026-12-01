@@ -604,7 +604,7 @@ document.addEventListener("change",(ev)=>{
 });
 document.addEventListener("change",ev=>{if(ev.target?.name!=="repeatTermination")return;const field=$("s2-repeat-end");if(!field)return;field.hidden=ev.target.value!=="date";const input=field.querySelector('input[name="repeatEnd"]');if(input)input.required=ev.target.value==="date";});
 const originalRender=window.OrbitaStage2?.decorate;
-window.OrbitaStage2={dismissOverlay(){if(!$('s2-status-menu'))return false;closeStatusMenu();return true;},decorate(route,base){
+window.OrbitaStage2={openEntry(type){entryModal(type);},dismissOverlay(){if(!$('s2-status-menu'))return false;closeStatusMenu();return true;},decorate(route,base){
  if(route==="inicio")return decorateHome()||base;
  if(route==="planejamento")return decoratePlan();
  if(route==="organizar")return decorateOrganize();

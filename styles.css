@@ -693,3 +693,16 @@ body.motion-off .home-visibility-eye,body.motion-off .home-visibility-eye svg,bo
 .pref-enem small{font-size:11px;color:var(--muted)}
 .pref-enem .pref-confirm-phrase{margin:5px 0;font-size:14px;font-weight:680;background:transparent}
 @media(max-width:500px){#view[data-area="configuracoes"] .pref-topic>.pref-detail-body{margin-left:4px;padding-left:8px}}
+
+/* Carregamento: ocupa somente a área útil, sem modificar a tela definitiva. */
+#view[data-app-load="loading"]{display:flex;align-items:center;justify-content:center}
+.orb-boot-loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;margin:auto;color:var(--muted);font-size:12px;min-width:0}
+.orb-boot-system{position:relative;width:92px;height:92px;display:grid;place-items:center}
+.orb-boot-planet{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 30% 25%,var(--accent),#6553a8 75%);box-shadow:0 0 24px color-mix(in srgb,var(--accent) 22%,transparent)}
+.orb-boot-orbit{position:absolute;inset:7px;border:1px solid var(--borderStrong);border-radius:50%;transform:rotate(-30deg) scaleY(.55);animation:orb-boot-spin 2.8s linear infinite}
+.orb-boot-orbit:after{content:"";position:absolute;width:8px;height:8px;background:var(--accent);border-radius:50%;top:-4px;left:calc(50% - 4px);box-shadow:0 0 9px var(--accent)}
+@keyframes orb-boot-spin{from{transform:rotate(-30deg) scaleY(.55)}to{transform:rotate(330deg) scaleY(.55)}}
+@media(prefers-reduced-motion:reduce){.orb-boot-orbit{animation:none}}
+body.motion-off .orb-boot-orbit{animation:none}
+.pref-key-row kbd{flex:none;background:var(--surface2);border:1px solid var(--border);padding:5px 8px;border-radius:7px;font:inherit;color:var(--text)}
+.pref-key-row strong{min-width:0}

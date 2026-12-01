@@ -150,3 +150,5 @@ Validar browser-folder-context.test.mjs e browser-all-sections-boot.test.mjs, br
 5.74: reformulação de Preferências sem mudança no banco. Feedback abre composição de e-mail; envio direto e exclusão da nuvem exigem infraestrutura segura ainda não configurada. Redefinição local só quando deslogado e sem cronômetro ativo; frases provisórias originais. Verificar fluxos de conta, armazenamento e regressões antes de declarar validados.
 
 5.75: revisar testes de Preferências e versões antigas fixadas nos testes. O catálogo editorial está em prefGuideSections e prefReferences, com links públicos; manter dados pessoais e mecanismos de pontuação fora dele. Envio direto de e-mail e exclusão remota seguem pendentes de infraestrutura. A versão anterior apresentou falhas de regressão; não considerar os testes aprovados até a conclusão da suíte.
+
+5.76: atalhos delegam a funções existentes; revisar conflitos e foco. P estende pausa já registrada; nunca criar sessões duplicadas, retomar automaticamente ou alterar histórico. Testes anteriores apresentaram falhas; não declarar regressão aprovada sem execução.

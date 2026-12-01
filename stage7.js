@@ -409,6 +409,39 @@ function resume(){
  if(timing.alarm?.which==="pause")dismissAlarm();
  persist();C.render();tick();
 }
+// P adds five minutes without restarting the actual pause or recording study time.
+function extendKeyboardPause(){
+ const a=timing.active;
+ if(!a||a.phase==="idle")return false;
+ if(a.phase==="running"){startTimedPause(5,"");return true;}
+ const p=activeRecord()?.pauses?.at(-1);if(!p||p.endedAt!==null)return false;
+ const elapsed=Math.max(0,(clock()-a.since)/60000);
+ const next=Math.max(Number(p.plannedMinutes)||0,Math.ceil(elapsed))+5;
+ if(next>240){C.notify("Limite de duração da pausa atingido.");return true;}
+ p.kind="scheduled";p.plannedMinutes=next;p.restNotified=false;
+ if(timing.alarm?.which==="pause")dismissAlarm();
+ persist();C.render();tick();return true;
+}
+function keyboard(command){
+ const a=timing.active;
+ try{
+ if(command==="m"){const alarm=activeAlarm();if(!alarm)return false;alarm.silenced?replayAlarm():silenceAlarm();return true;}
+ if(command==="t"){if(!a)return false;const x=session(a.sessionId);if(x&&C.state.date!==x.date){C.state.date=x.date;C.save();}C.go("inicio");document.querySelector?.(".s7-timer")?.scrollIntoView?.({block:"nearest"});return true;}
+ if(command==="p")return extendKeyboardPause();
+ if(command==="f"){if(!a||a.phase==="idle")return false;finishChoices();return true;}
+ if(command==="toggle"){if(!a)return false;if(a.phase==="idle")return false;a.phase==="paused"?resume():pause("rest");return true;}
+ if(command==="timed"){if(a?.phase!=="running")return false;timedPauseModal();return true;}
+ if(command==="start"){
+  if(a||C.state.date!==C.today())return false;
+  const buttons=Array.from(document.querySelectorAll?.('#view [data-s7="start"]:not([disabled])')||[]);
+  const ids=[...new Set(buttons.map(b=>b.dataset.id))].filter(id=>{const x=session(id);return x&&x.date===C.today()&&!x.archived&&["pending","progress"].includes(x.status)&&!V?.isClosed?.(x.date);});
+  if(ids.length===1){start(ids[0]);return true;}
+  if(ids.length>1){C.openModal("Escolher sessão",'<div class="section-stack">'+ids.map(id=>'<button class="btn ghost" data-s7-key-start="'+A(id)+'">'+E(session(id)?.discipline||"Estudo")+(session(id)?.topic?' · '+E(session(id).topic):"")+'</button>').join("")+'</div>');return true;}
+ }
+ }catch(err){C.notify(err.message);return true;}
+ return false;
+}
+document.addEventListener("click",e=>{const b=e.target?.closest?.("[data-s7-key-start]");if(!b)return;e.preventDefault();try{C.closeModal();start(b.dataset.s7KeyStart);}catch(err){C.notify(err.message);}});
 function changePause(kind){
  if(timing.active?.phase!=="paused")return;
  const p=activeRecord()?.pauses?.at(-1);
@@ -1266,6 +1299,6 @@ document.addEventListener("change",e=>{
 document.addEventListener("visibilitychange",()=>{tick();});
 window.addEventListener("focus",tick);
 setInterval(tick,1000);
-window.OrbitaStage7={dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
+window.OrbitaStage7={keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
 C.render();renderAlarm();if(timing.active?.phase==="paused")startPauseReminder();if(timing.alarm&&!timing.alarm.silenced&&!autoSilenceAlarm()){alarmSound(timing.alarm.which);scheduleAlarmTimeout();}tick();
 })();
