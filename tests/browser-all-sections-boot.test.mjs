@@ -62,5 +62,5 @@ try{
   assert.equal(await page.$eval("#view",n=>n.dataset.appLoad||""),"");
   await page.close();
  }
- console.log("5.72 Chromium: inicialização retardada e navegação definitiva em desktop e mobile, sem conteúdo legado.");
+ console.log("5.73 Chromium: inicialização retardada e navegação definitiva em desktop e mobile, sem conteúdo legado.");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

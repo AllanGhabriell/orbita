@@ -213,7 +213,7 @@ function goalPanel(){
 }
 function busyPanel(){
  const today=C.today();
- let html='<section class="card s6-busy"><div class="card-head"><h2>Horários ocupados</h2><button class="btn small primary" data-s6="newBusy">+ Compromisso fixo</button></div><p class="note">Curso, estágio, deslocamento ou outros compromissos. Se você cadastrou faixas livres, elas são descontadas automaticamente. Se informou apenas horas livres totais, não haverá desconto duplicado.</p>';
+ let html='<section class="card s6-busy"><div class="card-head"><h2>Horários ocupados</h2><button class="btn small ghost" data-s6="newBusy">+ Compromisso</button></div>';
  let count=0;
  for(const group of groupedWeekly()){
   count++;
@@ -226,7 +226,7 @@ function busyPanel(){
  }
  if(!count)html+='<p class="note">Nenhum horário ocupado registrado.</p>';
  const date=s.date,conflicts=warnCollisions(date);
- html+='<p class="note">Para '+E(date.split("-").reverse().join("/"))+': '+occupied(date).length+' compromisso(s) · '+conflicts.length+' conflito(s) com atividades planejadas.</p></section>';
+ html+='</section>';
  return html;
 }
 function dayBusyPanel(date){
@@ -300,7 +300,7 @@ function openBusyForm(kind="weekly",weekday=null,id=null){
  if(id&&!entry)throw Error("Não foi possível localizar o compromisso para edição.");
  const group=kind==="weekly"&&entry?groupedWeekly().find(g=>g.members.some(x=>x.day===day&&x.id===id)):null;
  const selected=group?.days||[day];
- const weekdaysHtml=weekdays.map((label,i)=>'<label class="s6-weekday-choice"><input type="checkbox" name="weekdays" value="'+i+'" '+(selected.includes(i)?'checked':'')+'><span>'+E(label)+'</span></label>').join("");
+ const weekdaysHtml=weekdays.map((label,i)=>'<label class="s6-weekday-choice" title="'+A(label)+'"><input type="checkbox" name="weekdays" value="'+i+'" '+(selected.includes(i)?'checked':'')+'><span>'+E(["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"][i])+'</span></label>').join("");
  C.openModal(entry?"Editar compromisso":"Registrar horário ocupado",
   '<form id="s6-busy-form" class="section-stack" novalidate>'+
   '<input type="hidden" name="id" value="'+A(id||"")+'">'+
@@ -308,10 +308,10 @@ function openBusyForm(kind="weekly",weekday=null,id=null){
   '<input type="hidden" name="oldDay" value="'+A(day)+'">'+
   '<div class="field"><label for="s6-busy-title">Compromisso</label><input id="s6-busy-title" name="title" maxlength="90" required value="'+A(entry?.title||"")+'" placeholder="Ex.: IFPB - Eletrônica"></div>'+
   '<div class="field"><label for="s6-frequency">Frequência</label><select name="kind" id="s6-frequency"><option value="weekly" '+(kind==="weekly"?'selected':'')+'>Semanal</option><option value="date" '+(kind==="date"?'selected':'')+'>Data específica</option></select></div>'+
-  '<fieldset class="s6-weekdays" id="s6-day-field" '+(kind==="date"?'hidden':'')+'><legend>Dias da semana</legend><div class="s6-weekday-actions"><button type="button" class="btn small ghost" data-s6="weekBusiness" data-selection="business">Segunda a sexta</button><button type="button" class="btn small ghost" data-s6="weekAll" data-selection="all">Todos os dias</button><button type="button" class="btn small ghost" data-s6="weekNone" data-selection="none">Limpar</button></div><div class="s6-weekday-grid">'+weekdaysHtml+'</div><small>Você pode marcar vários dias para o mesmo compromisso.</small></fieldset>'+
+  '<fieldset class="s6-weekdays" id="s6-day-field" '+(kind==="date"?'hidden':'')+'><legend>Dias da semana</legend><div class="s6-weekday-actions"><button type="button" class="btn small ghost" data-s6="weekBusiness" data-selection="business">Segunda a sexta</button><button type="button" class="btn small ghost" data-s6="weekAll" data-selection="all">Todos os dias</button><button type="button" class="btn small ghost" data-s6="weekNone" data-selection="none">Limpar</button></div><div class="s6-weekday-grid">'+weekdaysHtml+'</div></fieldset>'+
   '<div class="field" id="s6-date-field" '+(kind==="weekly"?'hidden':'')+'><label for="s6-busy-date">Data</label><input id="s6-busy-date" type="date" name="date" value="'+A(kind==="date"?day:s.date)+'" min="'+A(s.firstAccess)+'" '+(kind==="weekly"?'disabled':'')+'></div>'+
   '<div class="form-grid"><div class="field"><label for="s6-busy-start">Início</label><input id="s6-busy-start" type="time" name="start" value="'+A(entry?.start||"08:00")+'" required></div><div class="field"><label for="s6-busy-end">Fim</label><input id="s6-busy-end" type="time" name="end" value="'+A(entry?.end||"12:00")+'" required></div></div>'+
-  '<p class="note">O compromisso fica registrado nos dias selecionados e sinaliza conflitos, sem criar tarefas automaticamente.</p>'+
+  
   '<p id="s6-form-error" class="s6-form-error" role="alert" hidden></p>'+
   '<div class="modal-footer"><button class="btn ghost" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Salvar compromisso</button></div></form>');
 }

@@ -623,3 +623,19 @@ body.motion-off .home-visibility-eye,body.motion-off .home-visibility-eye svg,bo
 .orb-menu-timer[data-orb-compact]{width:min(240px,calc(100vw - 16px));gap:1px;padding:5px}.orb-menu-timer[data-orb-compact]>.orb-menu-action{min-height:var(--orb-menu-row)}
 
 .modal-card:has(.orb-menu-modal){width:min(385px,100%);padding:16px;border-radius:14px}.modal-card:has(.orb-menu-modal) .modal-head{margin-bottom:8px}.modal-card:has(.orb-menu-modal) .modal-head h2{font-size:17px}.orb-menu-modal .s7-manage-totals{gap:6px}
+
+/* Disponibilidade: componentes locais com os tokens compartilhados. */
+.availability-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.availability-day{display:flex;flex-direction:column;gap:5px;align-items:center;justify-content:center;min-width:0;min-height:72px;padding:10px 5px;border:1px solid var(--border);border-radius:12px;background:var(--surface2);color:var(--text);font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.availability-day small{color:var(--muted);font-size:12px}
+.availability-day:hover,.availability-day:focus-visible{border-color:var(--borderStrong);outline:2px solid var(--accent);outline-offset:2px}
+.availability-day-picker{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.availability-day-presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.availability-choice,.availability-form .mode-card{position:relative}
+.availability-choice input,.availability-form .mode-card input{position:absolute;opacity:0;width:1px;height:1px}
+.availability-choice span{display:block;padding:9px 3px;text-align:center;background:var(--surface2);border:1px solid var(--border);border-radius:9px;color:var(--text);cursor:pointer}
+.availability-choice input:checked+span,.availability-form .mode-card:has(input:checked){border-color:var(--accent);background:rgba(139,112,234,.13)}
+.availability-choice input:focus-visible+span,.availability-form .mode-card:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.availability-list{max-height:320px;overflow:auto}
+#toast.has-undo.show{pointer-events:auto;display:flex;align-items:center;gap:12px;justify-content:space-between}
+@media(max-width:650px){.availability-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}

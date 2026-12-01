@@ -245,7 +245,7 @@ document.addEventListener("submit",ev=>{
  if(ev.target?.id!=="org-study-form")return;ev.preventDefault();
  try{const f=ev.target,fd=new FormData(f),id=f.dataset.id,act=f.dataset.act,dest=String(fd.get("dest")||"");
   if(act==="saveFolder")S.saveFolder(fd.get("title"),id);
-  else if(act==="deleteFolder"){const result=S.structureTransaction(()=>S.deleteFolder(id,fd.get("deleteMode")==="all"));if(folderId===id)folderId="";C.closeModal();C.render();C.notify("Pasta excluída."+(result.archived?" "+result.archived+" ciclo(s) arquivado(s) para preservar registros.":""));return;}
+  else if(act==="deleteFolder"){const undo=S.undoableStructure(()=>S.deleteFolder(id,fd.get("deleteMode")==="all"),"Pasta excluída.");if(folderId===id)folderId="";C.closeModal();C.render();undo.offer();return;}
   else if(act==="copyFolder")S.copyFolder(id);
   else if(act==="moveCycle"){S.structureTransaction(()=>S.moveCycle(id,dest));C.closeModal();C.render();return;}
   else if(act==="copyCycle")S.copyCycleStructure(id,dest);
@@ -325,6 +325,6 @@ document.addEventListener("click",ev=>{const b=ev.target.closest?.("[data-profil
  else if(b.dataset.profileAct==="group"){studyFilter.group=b.dataset.value;C.render();}
  else if(b.dataset.profileAct==="timerMore"){timerFilter.limit+=40;profileRefresh("timer");}
 });
-window.OrbitaOrganize={release:"20261130-v5-72-render",decorate,profileGoals,profileStudies,profileTimer,dismissOverlay:()=>closeMenu(true),inspect:{queryRows,defaults,studyRows,setPins,goalRows,studyDuration}};
+window.OrbitaOrganize={release:"20261130-v5-73-availability",decorate,profileGoals,profileStudies,profileTimer,dismissOverlay:()=>closeMenu(true),inspect:{queryRows,defaults,studyRows,setPins,goalRows,studyDuration}};
 C.render();
 })();

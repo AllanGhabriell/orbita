@@ -28,7 +28,7 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&window.ORBITA_VERSION==="5.72"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
+ await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&window.ORBITA_VERSION==="5.73"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.save();C.render();});
  const click=async selector=>{await page.waitForSelector(selector,{visible:true});await page.click(selector);};
  const area=()=>page.$eval("#view",e=>e.dataset.area);
@@ -55,5 +55,5 @@ try{
  await page.setViewport({width:390,height:844});await click(trigger);await click(organize);
  assert.ok(await page.$eval("#org-context .orb-menu-sub:not([hidden])",n=>getComputedStyle(n).position!=="fixed"));assert.ok(await page.$eval("#org-context",n=>{const r=n.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;}));
  await page.keyboard.press("Escape");await page.keyboard.press("Escape");
- console.log("5.72 Chromium: ações diretas, ausência de redundâncias, teclado, submenu lateral/inline, movimentação real e viewport mobile.");
+ console.log("5.73 Chromium: ações diretas, ausência de redundâncias, teclado, submenu lateral/inline, movimentação real e viewport mobile.");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
