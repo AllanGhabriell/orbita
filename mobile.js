@@ -302,6 +302,6 @@ window.addEventListener("blur",()=>{clearDrag();cancelGesture();stopNavHold();})
 window.addEventListener("pagehide",()=>stopNavHold());
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopNavHold();});
 window.addEventListener("resize",()=>{const old=mobile;if(applyMode()!==old){clearDrag();cancelGesture();C.render();}});
-window.OrbitaMobile={release:"20261201-v5-96-historico",afterRender,inspect:{classify,calendarColumns,get active(){return mobile}}};
+window.OrbitaMobile={release:"20261201-v5-97-retificacao-estatisticas",afterRender,inspect:{classify,calendarColumns,get active(){return mobile}}};
 applyMode();
 })();

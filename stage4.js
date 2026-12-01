@@ -89,7 +89,7 @@ function writeStudyCorrection(date,id,value,reason,reverted=false){
  if(!x||x.actualMin==null&&!prior)throw Error("Não há duração registrada para corrigir.");
  if(reverted&&!prior)throw Error("Não há retificação para desfazer.");
  if(!reverted&&(!Object.hasOwn(correctionReasons,reason)||value!==null&&(!Number.isInteger(value)||value<0||value>1440)||(reason==="unknown")!==(value===null)))throw Error("Confira a duração e o motivo.");
- const history=ev.events||[],stamp=now(),event={kind:"study_duration_correction",id:stamp+"-"+Math.random().toString(36).slice(2),at:stamp,date,sessionId:id,original:x.actualMin??null,minutes:reverted?null:value,reason:reverted?"undo":reason,reverted};
+ const history=ev.events||[],latest=correctionIndex().get(date+"@"+id),clock=Date.parse(now()),previous=Date.parse(latest?.at||""),stamp=new Date(Math.max(clock,Number.isFinite(previous)?previous+1:clock)).toISOString(),event={kind:"study_duration_correction",id:stamp+"-"+Math.random().toString(36).slice(2),at:stamp,date,sessionId:id,original:x.actualMin??null,minutes:reverted?null:value,reason:reverted?"undo":reason,reverted};
  ev.events=[...history,event];if(C.save()===false){ev.events=history;throw Error("Não foi possível salvar a retificação.");}return event;
 }
 function correctionRows(){
@@ -525,13 +525,13 @@ function finalize(date){
 function periodData(kind,date,preview=true,range=null){
  const start=range?.from||(kind==="all"?first():periodStart(kind,date)),end=range?.to||(kind==="all"?today():periodEnd(kind,date));
  const from=start<first()?first():start;
- const rows=[];let open=0,unobserved=0,pastDays=0;
+ const rows=[],corrections=correctionIndex();let open=0,unobserved=0,pastDays=0;
  for(let d=from;d<=end;d=add(d,1)){
-  const closed=correctedSnapshot(ev.closed[d]);
+  const closed=correctedSnapshot(ev.closed[d],corrections);
   if(closed)rows.push(closed);
   else if(d<=today()){
    pastDays++;
-   if(hasCommitment(d)){open++;if(preview)rows.push(correctedSnapshot(capture(d)));}
+   if(hasCommitment(d)){open++;if(preview)rows.push(correctedSnapshot(capture(d),corrections));}
    else unobserved++;
   }
  }
@@ -1209,9 +1209,9 @@ const mentorTone=()=>ratingProfile||(profiles[ev.settings.strictness]?ev.setting
 const cfg=()=>profiles[mentorTone()];
 const clamp01=n=>Math.min(1,Math.max(0,n));
 const elapsedDays=(from,to)=>Math.max(0,Math.round((parse(to)-parse(from))/M_DAY));
-const closedRows=(from,to)=>Object.keys(ev.closed).filter(d=>d>=from&&d<=to).sort().map(d=>correctedSnapshot(ev.closed[d]));
+const closedRows=(from,to)=>{const index=correctionIndex();return Object.keys(ev.closed).filter(d=>d>=from&&d<=to).sort().map(d=>correctedSnapshot(ev.closed[d],index));};
 const labelMinutes=n=>minutes(Math.round(n));
-function actualStudy(snap){return Math.max(0,Number(snap.result?.actualStudyMin)||0);}
+function actualStudy(snap){return Math.max(0,Number(correctedSnapshot(snap)?.result?.actualStudyMin)||0);}
 function studyCapacity(snap){
  if(!snap.availability||snap.availableMin==null||!Number.isFinite(Number(snap.availableMin)))return null;
  const available=Math.max(0,Number(snap.availableMin)),other=Math.max(0,Number(snap.plan?.otherMin)||0,Number(snap.result?.actualOtherMin)||0);
@@ -1630,6 +1630,7 @@ function mentorCommunication(score,kind,delta,profile,ranked,day=today(),context
 function voice(key){const list=messages[key]||messages.study,p=mentorTone(),chosen=p!=="hard"&&["gentle","firm","strict"].includes(ev.settings.bossVoice?.[p])?ev.settings.bossVoice[p]:p;return list[["gentle","firm","strict","hard"].indexOf(chosen)];}
 /* Daily observations complement, rather than replace, the longitudinal score. */
 function studyDay(snap,provisional=false){
+ snap=correctedSnapshot(snap);
  const sessions=snap.studies||[],done=sessions.filter(x=>x.status==="done").length;
  const known=studyEvidence(sessions).known;
  return {date:snap.date,provisional,rest:!!snap.pause||snap.availability?.mode==="rest",capacity:studyCapacity(snap),done,planned:sessions.length,plannedMin:Math.max(0,Number(snap.plan?.studyMin)||0),actual:actualStudy(snap),known};
@@ -1652,7 +1653,7 @@ function weeklyStudyInsights(from,end=today(),preview=true){
   const last=byDate.get(add(row.date,-1));
   const stamp=fmt(row.date,false)+(row.provisional?" (em andamento)":"");
   const peak=prior.length?Math.max(...prior.map(d=>d.actual)):0,peakDone=priorCounts.length?Math.max(...priorCounts.map(d=>d.done)):0;
-  const timeRecord=prior.length>=3&&peak>0&&row.actual>peak&&row.actual-peak>=15;
+  const timeRecord=row.known&&prior.length>=3&&peak>0&&row.actual>peak&&row.actual-peak>=15;
   const countRecord=priorCounts.length>=3&&row.done>=2&&row.done>peakDone;
   if(timeRecord||countRecord){
    const parts=[];

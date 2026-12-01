@@ -16,7 +16,7 @@ const sum=(xs,key)=>xs.reduce((a,x)=>a+(Number(x[key])||0),0);
 const formatDate=x=>value(x);
 function make(){
  const s=C.state,plan=s.planner||{},studies=s.studies||{},evo=s.evolution||{},timing=s.timing||{};
- const stage2=window.OrbitaStage2?.inspect,stage7=window.OrbitaStage7?.inspect;
+ const stage2=window.OrbitaStage2?.inspect,stage7=window.OrbitaStage7?.inspect,V=window.OrbitaStage4?.inspect,index=V?.correctionIndex?.();
  const today=C.today(),start=C.addDays(today,-29),dates=Array.from({length:30},(_,i)=>C.addDays(start,i));
  const closed=evo.closed||{},records=plan.records||{},overrides=plan.overrides||{},pauses=plan.dayPauses||{},timer=timing.records||{};
  const sessions=studies.sessions||[],cycles=studies.cycles||[],methods=studies.methods||[],entries=plan.entries||[];
@@ -29,7 +29,7 @@ function make(){
  const byDay=[];
  const activeId=timing.active?.sessionId;
  function readTimer(x){
-  const t=timer[x.id];if(!t)return null;
+  const t=x.timing||timer[x.id];if(!t)return null;
   let study=Number(t.studyMs)||0,rest=Number(t.pauseMs)||0;
   if(activeId===x.id&&timing.active?.phase==="running")study=Math.max(0,study+Math.max(0,Date.now()-Number(timing.active.since||Date.now())));
   if(activeId===x.id&&timing.active?.phase==="paused")rest=Math.max(0,rest+Math.max(0,Date.now()-Number(timing.active.since||Date.now())));
@@ -44,11 +44,12 @@ function make(){
   return sessions.filter(x=>x.date===d&&!x.archived).map(x=>({...x,source:"sessão em aberto"}));
  }
  for(const d of dates){
-  const snap=closed[d],activities=activityOn(d),ss=studiesOn(d);
+  const snap=closed[d],activities=activityOn(d),ss=studiesOn(d).map(x=>V?.effectiveStudy?.(x,d,index)||x);
   let planned=0,actual=0,actualKnown=0,done=0,notdone=0,partial=0,studyPause=0;
   const enriched=ss.map(x=>{
    const tr=readTimer(x);
-   const duration=known(x.actualMin)?Number(x.actualMin):tr&&tr.studyMs>0?tr.studyMs/60000:null;
+   const c=V?.studyCorrection?.(d,x.id,index);const duration=c?c.minutes:known(x.actualMin)?Number(x.actualMin):tr&&tr.studyMs>0?tr.studyMs/60000:null;
+   if(c&&tr){tr.studyMs=Number(c.minutes||0)*60000;tr.corrected=true;}
    const status=x.status||"pending";
    const est=known(x.plannedMin)?Number(x.plannedMin):null;
    if(est!==null)planned+=est;
