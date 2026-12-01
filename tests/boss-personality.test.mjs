@@ -61,3 +61,9 @@ V.model.settings.strictness="firm";V.bossAppearance();assert.equal(document.body
 V.actions.bossPicker();assert.ok(el("modal-host").innerHTML.includes('data-s4="bossChoose"'));
 assert.equal(JSON.stringify(V.model.closed),initial);
 assert.equal(V.comparisonRows([]).length,0);
+
+const sample=V.capture(C.today());sample.confirmed=new Date().toISOString();sample.reviewRating={rate:83,profile:"strict"};
+const oldSample=JSON.stringify(sample),comparison=V.comparisonRows([sample]);
+assert.equal(comparison[0].original,83);assert.equal(comparison[0].profile,"strict");
+assert.equal(comparison[0].current,V.reviewTone(sample,true).rate);assert.equal(JSON.stringify(sample),oldSample);
+delete sample.reviewRating;assert.equal(V.comparisonRows([sample])[0].original,null);
