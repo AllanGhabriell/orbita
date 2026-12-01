@@ -1004,7 +1004,7 @@ function s7SettingRow(title,control,hint="",extra=""){
 function s7AudioPicker(which,name){
  const id="s7-upload-"+which,saveName=settings()[which==="finish"?"finishUploadName":"pauseUploadName"];
  return '<div class="s7-audio-picker"><input class="s7-file-input" id="'+id+'" type="file" aria-label="Escolher '+A(name)+'" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac">'+
- '<label class="s7-file-action" for="'+id+'"><span aria-hidden="true">＋</span> Escolher áudio</label>'+
+ '<label class="btn small ghost s7-file-action" for="'+id+'"><span aria-hidden="true">＋</span> Escolher áudio</label>'+
  '<span class="s7-file-status" role="status" id="s7-upload-status-'+which+'">'+E(saveName||"Nenhum arquivo enviado")+'</span></div>';
 }
 function settingsPanel(){
@@ -1014,24 +1014,24 @@ function settingsPanel(){
  '<div class="s7-settings-grid">'+
  '<section class="s7-setting-group" aria-labelledby="s7-study-heading">'+
  '<header class="s7-group-head"><span class="s7-group-icon" aria-hidden="true">◷</span><div><h3 id="s7-study-heading">Ritmo de estudo</h3><p>Contagem e intervalos</p></div></header>'+
- s7SettingRow("Método",'<select id="s7-setting-mode" aria-label="Método de estudo">'+option("continuous","Contínuo",q.mode)+option("pomodoro","Pomodoro (25/5)",q.mode)+option("custom","Personalizado",q.mode)+'</select>')+
+ s7SettingRow("Método",'<select class="pref-select" id="s7-setting-mode" aria-label="Método de estudo">'+option("continuous","Contínuo",q.mode)+option("pomodoro","Pomodoro (25/5)",q.mode)+option("custom","Personalizado",q.mode)+'</select>')+
  s7SettingRow("Meta padrão",number("goalMin",q.goalMin,1,720,"min"))+
  (q.mode==="custom"?s7SettingRow("Bloco personalizado",number("blockMin",q.blockMin,1,180,"min"))+
  s7SettingRow("Descanso personalizado",number("restMin",q.restMin,1,90,"min")):"")+
  s7SettingRow("Avisar pausa prolongada",number("pauseMinutes",q.pauseMinutes,0,240,"min"),"0 para desativar")+
- s7SettingRow("Proteção após a meta",'<select id="s7-setting-autoPauseMinutes" aria-label="Tolerância após a meta antes de interromper o excedente">'+[["0","Desativada"],["5","5 minutos"],["10","10 minutos (padrão)"],["15","15 minutos"],["30","30 minutos"]].map(([v,t])=>option(v,t,String(q.autoPauseMinutes))).join("")+'</select>',"Nunca pausa durante a meta. Após atingi-la, interrompe apenas o excedente sem interação; Continuar estudando confirma a extensão.")+
- s7SettingRow("Verificar possível esquecimento",'<select id="s7-setting-inactivityWarningMinutes" aria-label="Aviso de possível esquecimento">'+[["0","Desativado"],["30","30 minutos"],["60","1 hora (padrão)"],["120","2 horas"]].map(([v,t])=>option(v,t,String(q.inactivityWarningMinutes))).join("")+'</select>',"Aviso discreto: não pausa nem encerra o estudo")+
+ s7SettingRow("Proteção após a meta",'<select class="pref-select" id="s7-setting-autoPauseMinutes" aria-label="Tolerância após a meta antes de interromper o excedente">'+[["0","Desativada"],["5","5 minutos"],["10","10 minutos (padrão)"],["15","15 minutos"],["30","30 minutos"]].map(([v,t])=>option(v,t,String(q.autoPauseMinutes))).join("")+'</select>',"Nunca pausa durante a meta. Após atingi-la, interrompe apenas o excedente sem interação; Continuar estudando confirma a extensão.")+
+ s7SettingRow("Verificar possível esquecimento",'<select class="pref-select" id="s7-setting-inactivityWarningMinutes" aria-label="Aviso de possível esquecimento">'+[["0","Desativado"],["30","30 minutos"],["60","1 hora (padrão)"],["120","2 horas"]].map(([v,t])=>option(v,t,String(q.inactivityWarningMinutes))).join("")+'</select>',"Aviso discreto: não pausa nem encerra o estudo")+
  s7SettingRow("Repetir lembrete",s7Switch("s7-setting-repeatPause",q.repeatPause,"Repetir lembrete de pausa"))+
  '</section>'+
  '<section class="s7-setting-group" aria-labelledby="s7-sound-heading">'+
  '<header class="s7-group-head"><span class="s7-group-icon" aria-hidden="true">♫</span><div><h3 id="s7-sound-heading">Sons e efeitos</h3><p>Escolha como será avisado</p></div></header>'+
- s7SettingRow("Som de conclusão",'<select id="s7-setting-finishSound" aria-label="Som de conclusão">'+soundOptions(q.finishSound)+'</select>')+
- s7SettingRow("Som de pausa",'<select id="s7-setting-pauseSound" aria-label="Som de pausa">'+soundOptions(q.pauseSound)+'</select>')+
- s7SettingRow("Lembrete durante a pausa",'<select id="s7-setting-pauseReminderMode" aria-label="Alarme durante toda a pausa">'+
+ s7SettingRow("Som de conclusão",'<select class="pref-select" id="s7-setting-finishSound" aria-label="Som de conclusão">'+soundOptions(q.finishSound)+'</select>')+
+ s7SettingRow("Som de pausa",'<select class="pref-select" id="s7-setting-pauseSound" aria-label="Som de pausa">'+soundOptions(q.pauseSound)+'</select>')+
+ s7SettingRow("Lembrete durante a pausa",'<select class="pref-select" id="s7-setting-pauseReminderMode" aria-label="Alarme durante toda a pausa">'+
  option("off","Desativado",q.pauseReminderMode)+option("continuous","Som contínuo até silenciar",q.pauseReminderMode)+option("interval","Apitos a cada 20 segundos",q.pauseReminderMode)+option("manual","Apito manual a cada 5 segundos",q.pauseReminderMode)+'</select>',"Opcional: silenciar não encerra a pausa. Alguns celulares impedem áudio com a tela bloqueada.")+
  s7SettingRow("Repetir som de conclusão",s7Switch("s7-setting-loopFinish",q.loopFinish,"Repetir som de conclusão"))+
  s7SettingRow("Repetir som de pausa",s7Switch("s7-setting-loopPause",q.loopPause,"Repetir som de pausa"))+
- s7SettingRow("Desligar som por inatividade",'<select id="s7-setting-alarmIdleMinutes" aria-label="Tempo até desligar alarme">'+[["0","Não desligar automaticamente"],["5","5 minutos"],["10","10 minutos"],["15","15 minutos (padrão)"],["30","30 minutos"]].map(([v,t])=>option(v,t,String(q.alarmIdleMinutes))).join("")+'</select>',"O som é silenciado; a sessão e a pausa continuam")+
+ s7SettingRow("Desligar som por inatividade",'<select class="pref-select" id="s7-setting-alarmIdleMinutes" aria-label="Tempo até desligar alarme">'+[["0","Não desligar automaticamente"],["5","5 minutos"],["10","10 minutos"],["15","15 minutos (padrão)"],["30","30 minutos"]].map(([v,t])=>option(v,t,String(q.alarmIdleMinutes))).join("")+'</select>',"O som é silenciado; a sessão e a pausa continuam")+
  s7SettingRow("Áudio próprio · conclusão",s7AudioPicker("finish","áudio de conclusão"),"Recorte e compressão automáticos","s7-setting-row-file")+
  s7SettingRow("Áudio próprio · pausa",s7AudioPicker("pause","áudio de pausa"),"Até 5 segundos de áudio salvo","s7-setting-row-file")+
  s7SettingRow("Volume",'<div class="s7-volume"><span aria-hidden="true">♪</span><input id="s7-setting-volume" aria-label="Volume do alarme" type="range" min="0" max="100" value="'+Number(q.volume)+'"></div>')+

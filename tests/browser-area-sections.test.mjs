@@ -57,5 +57,14 @@ try{
  await page.evaluate(()=>window.OrbitaCore.openPreferences("mentor"));assert.ok(await page.$("#s4-tone"));
  await click('.orb-area-tabs [data-pref-section="timer"]');assert.ok(await page.$(".s7-settings"));assert.equal(await page.$("#s4-tone"),null);
  await click('.orb-area-tabs [data-pref-section="appearance"]');assert.ok(await page.$("#setting-theme"));
+ assert.equal(await page.$eval("#setting-motion",el=>getComputedStyle(el).opacity),"0");
+ await click('.orb-area-tabs [data-pref-section="about"]');
+ assert.equal(await page.$$eval(".pref-root",els=>els.length),5);
+ await page.click(".pref-root>summary");
+ assert.ok(await page.$eval(".pref-root",el=>el.open));
+ assert.equal(await page.$("#modal-host .modal-card"),null);
+ assert.ok(await page.$$eval(".pref-reference a",els=>els.length>=20));
+ await page.setViewport({width:390,height:844});
+ assert.ok(await page.$eval(".pref-card",el=>el.scrollWidth<=el.clientWidth+2));
  await click('.nav-button[data-nav="inicio"]');assert.equal(await page.$("#view .orb-area-tabs"),null);assert.ok(await page.$(".study-home-panel"));
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

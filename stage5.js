@@ -746,13 +746,12 @@ function accountPhoto(){
 }
 function settingsPanel(){
  const label=user?.user_metadata?.full_name||user?.user_metadata?.name||user?.email||"";
- const photo=accountPhoto(),show=C.state.settings.accountPhoto!==false,localSize=((typeof TextEncoder==="function"?new TextEncoder().encode(JSON.stringify(currentDoc())).length:JSON.stringify(currentDoc()).length)/1024).toFixed(1);
+ const photo=accountPhoto(),localSize=((typeof TextEncoder==="function"?new TextEncoder().encode(JSON.stringify(currentDoc())).length:JSON.stringify(currentDoc()).length)/1024).toFixed(1);
  const action=(label,id)=>'<button type="button" class="pref-link" data-s5="'+A(id)+'"><span>'+E(label)+'</span><span aria-hidden="true">›</span></button>';
  return '<section class="card s5-panel pref-card"><div class="card-head"><h2>Minha conta</h2><span class="status" id="s5-status">'+E({ready:dirty()?"Pendente":"Sincronizado",syncing:"Sincronizando",conflict:"Conflito",loading:"Conectando",offline:"Offline",error:"Atenção",signedout:"Desconectado",guest:"Desconectado",unconfigured:"Desconectado"}[mode]||"Desconectado")+'</span></div>'+
- '<div class="pref-account">'+(user&&photo&&show?'<img class="pref-avatar" src="'+A(photo)+'" alt="" referrerpolicy="no-referrer">':'<div class="pref-avatar pref-avatar-placeholder" aria-hidden="true">◎</div>')+
+ '<div class="pref-account">'+(user&&photo?'<img class="pref-avatar" src="'+A(photo)+'" alt="" referrerpolicy="no-referrer">':'<div class="pref-avatar pref-avatar-placeholder" aria-hidden="true">◎</div>')+
  '<div class="pref-account-copy"><strong>'+E(user?label:"Você não está conectado")+'</strong><small>'+E(user?(user.email||"Conta Google"):"Dados somente neste navegador")+'</small></div>'+
  (user?'<button type="button" class="btn ghost" data-s5="logout">Sair da conta</button>':client?'<button type="button" class="btn primary" data-s5="login">Continuar com Google</button>':'<button type="button" class="btn ghost" disabled>Google indisponível</button>')+'</div>'+
- (user&&photo?C.prefRow("Exibir foto do Google",C.prefSwitch("s5-account-photo","Exibir foto do Google",show)):"")+
  (!user?'<p class="note">Proteja seu histórico: limpar o navegador ou trocar de aparelho pode fazer você perder registros locais.</p><details class="pref-details"><summary>Saiba mais</summary><div class="pref-detail-body"><p>Sem login, não há sincronização entre navegadores. Você pode entrar com Google ou guardar um backup manual.</p></div></details>':"")+
  '<div class="setting-row"><div><strong>Sincronização</strong><small id="s5-last-sync"></small></div>'+(user?'<button class="btn small ghost" data-s5="sync">Sincronizar</button>':"")+'</div>'+
  '<p class="note s5-auth-error" id="s5-error" role="alert" '+(!lastError?'hidden':'')+'>'+E(lastError)+'</p>'+
@@ -764,12 +763,15 @@ function settingsPanel(){
 function resetOptions(){
  C.openModal("Redefinição de dados",'<p class="note">Gerencie os registros deste navegador. A exclusão da nuvem não está disponível nesta versão.</p><div class="section-stack"><button class="btn ghost" data-s5="export">Exportar backup</button><button class="btn ghost" data-s5="resetLocal">Excluir registros locais</button></div>');
 }
-const resetPhrases=["Todo recomeço tem seu próprio tempo.","O futuro começa em cada escolha.","Há novos caminhos a cada dia."];
+// Trechos breves dos cadernos ENEM 2026, música Maria, Maria — Milton Nascimento e Fernando Brant.
+const resetPhrases=["É preciso ter sonho sempre.","Uma força que nos alerta."];
+let lastResetPhrase="";
 let resetPhrase="";
 function resetLocal(){
  if(user||authInitializing||["loading","syncing","conflict","offline","error","pending"].includes(mode)||C.state.timing?.active)return notify("Saia da conta com segurança e encerre o cronômetro antes de redefinir.");
- resetPhrase=resetPhrases[Math.floor(Math.random()*resetPhrases.length)];
- C.openModal("Excluir registros locais",'<form id="s5-reset-form" class="section-stack"><p>Seus registros locais serão apagados. Guarde um backup antes de continuar.</p><button type="button" class="btn ghost" data-s5="export">Exportar backup</button><p class="pref-confirm-phrase">'+E(resetPhrase)+'</p><div class="field"><label for="s5-reset-phrase">Transcreva a frase</label><input id="s5-reset-phrase" autocomplete="off" required></div><div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="submit" class="btn danger" id="s5-reset-confirm" disabled>Excluir registros</button></div></form>');
+ const choices=resetPhrases.filter(x=>x!==lastResetPhrase);
+ resetPhrase=choices[Math.floor(Math.random()*choices.length)];lastResetPhrase=resetPhrase;
+ C.openModal("Excluir registros locais",'<form id="s5-reset-form" class="section-stack"><p>Seus registros locais serão apagados. Guarde um backup antes de continuar.</p><button type="button" class="btn ghost" data-s5="export">Exportar backup</button><div class="pref-enem"><small>Transcreva a frase abaixo</small><p class="pref-confirm-phrase">'+E(resetPhrase)+'</p><small>ENEM 2026 · Maria, Maria</small></div><div class="field"><label for="s5-reset-phrase">Transcreva a frase</label><input id="s5-reset-phrase" autocomplete="off" required></div><div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="submit" class="btn danger" id="s5-reset-confirm" disabled>Excluir registros</button></div></form>');
 }
 document.addEventListener("input",e=>{if(e.target?.id==="s5-reset-phrase"){const b=$("s5-reset-confirm");if(b)b.disabled=e.target.value.trim()!==resetPhrase;}});
 document.addEventListener("submit",e=>{
@@ -814,7 +816,6 @@ document.addEventListener("keydown",event=>{
 window.addEventListener("hashchange",()=>setStatusDetails(false));
 document.addEventListener("submit",event=>{if(event.target?.id!=="s5-merge-form")return;event.preventDefault();resolveRecords(new FormData(event.target)).catch(err=>{status("conflict",err);notify(textError(err));});});
 document.addEventListener("change",event=>{
- if(event.target?.id==="s5-account-photo"){C.state.settings.accountPhoto=event.target.checked;C.save();C.render();return;}
  if(event.target?.id!=="s5-import-file")return;
  receiveBackup(event.target.files?.[0]).catch(err=>{status(mode==="conflict"?"conflict":"error",err);notify(textError(err));});
 });
