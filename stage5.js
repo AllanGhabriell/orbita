@@ -248,7 +248,7 @@ function syncIndicator(){
  const flag=$("s5-status-flag");if(flag)flag.textContent=short;
  const title=$("s5-popover-status"),desc=$("s5-popover-desc");if(title){title.textContent=short;title.removeAttribute?.("title");}
  if(desc)desc.textContent=(offline&&loggedOut?"Sem internet e sem conta conectada. Seus registros permanecem somente neste aparelho e podem ser perdidos se apagar o armazenamento local.":messages[state]||label);
- const node=$("s5-status");if(node&&mode==="ready")node.textContent=state==="synced"?"Sincronizado":state==="offline"?"Offline":"Aguardando sincronização";
+ const node=$("s5-status");if(node)node.textContent=({synced:"Sincronizado",pending:"Pendente",syncing:"Sincronizando",loading:"Conectando",offline:"Offline",signedout:"Desconectado",conflict:"Conflito",error:"Atenção","storage-error":"Falha ao salvar"})[state]||"Atenção";
  const last=$("s5-last-sync");if(last){const at=boundMeta()?.at;last.textContent=at?"Última sincronização confirmada: "+new Date(at).toLocaleString("pt-BR"):"Nenhuma sincronização confirmada neste dispositivo.";}
 }
 function meaningful(doc){
@@ -746,7 +746,7 @@ function accountPhoto(){
 }
 function settingsPanel(){
  const label=user?.user_metadata?.full_name||user?.user_metadata?.name||user?.email||"";
- const photo=accountPhoto(),show=C.state.settings.accountPhoto!==false,localSize=(new Blob([JSON.stringify(currentDoc())]).size/1024).toFixed(1);
+ const photo=accountPhoto(),show=C.state.settings.accountPhoto!==false,localSize=((typeof TextEncoder==="function"?new TextEncoder().encode(JSON.stringify(currentDoc())).length:JSON.stringify(currentDoc()).length)/1024).toFixed(1);
  const action=(label,id)=>'<button type="button" class="pref-link" data-s5="'+A(id)+'"><span>'+E(label)+'</span><span aria-hidden="true">›</span></button>';
  return '<section class="card s5-panel pref-card"><div class="card-head"><h2>Minha conta</h2><span class="status" id="s5-status">'+E({ready:dirty()?"Pendente":"Sincronizado",syncing:"Sincronizando",conflict:"Conflito",loading:"Conectando",offline:"Offline",error:"Atenção",signedout:"Desconectado",guest:"Desconectado",unconfigured:"Desconectado"}[mode]||"Desconectado")+'</span></div>'+
  '<div class="pref-account">'+(user&&photo&&show?'<img class="pref-avatar" src="'+A(photo)+'" alt="" referrerpolicy="no-referrer">':'<div class="pref-avatar pref-avatar-placeholder" aria-hidden="true">◎</div>')+
