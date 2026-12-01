@@ -295,3 +295,6 @@ Eventos sucessivos de duração recebem timestamp estritamente crescente por ses
 
 ### 5.98 — Envio do formulário de retificação
 O DOM HTML pode sobrescrever form.id com um controle name=id. Identificar formulário pelo atributo getAttribute('id'), usar sessionId como nome do campo oculto e cancelar navegação nativa antes de validar. Confirmar que o evento salvo está efetivo antes de fechar o modal. Testar primeiro envio, nova correção, tempo desconhecido, persistência após recarga, reversão e ausência de navegação nativa. Não alterar os registros originais nem a interface Início.
+
+### 5.99 — Foco visual durante navegação de datas
+O contêiner estável #view do Início não desenha contorno global de foco, que pode aparecer como uma linha roxa sob o cabeçalho. Mantém tabindex, semântica, captura de ponteiro, foco de controles interativos e atalhos; outras rotas não mudam. Não é uma barra de progresso do bootstrap. Correção exclusivamente visual, sem animação adicional, alterações de dados ou layout. Regressão de navegador verifica foco do contêiner, foco dos botões e troca de datas. A confirmação visual no site publicado é independente.

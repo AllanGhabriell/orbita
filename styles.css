@@ -30,6 +30,9 @@ button{cursor:pointer}
 button:disabled{cursor:not-allowed;opacity:.45}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+/* Início: the stable scroll container can receive focus during date navigation.
+   Do not draw a viewport-wide accent line; interactive descendants keep their focus rings. */
+#view[data-route="inicio"]:focus-visible{outline:none}
 .ambient{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 9% 6%,rgba(88,58,169,.18),transparent 50%),radial-gradient(ellipse at 85% 90%,rgba(24,101,167,.13),transparent 55%),var(--bg)}
 .ambient-blob{position:absolute;filter:blur(84px);opacity:.34;border-radius:50%;will-change:transform}
 .blob-a{width:48vw;height:50vw;left:-19vw;top:-15vw;background:#6b4ed1;animation:drift-a 18s ease-in-out infinite alternate}

@@ -65,6 +65,14 @@ try{
    const stopped=await date();await new Promise(r=>setTimeout(r,500));assert.equal(await date(),stopped);
    await page.click('[data-nav="configuracoes"]');await page.keyboard.press("i");await page.waitForSelector('.view[data-route="inicio"]');
   }
+  // The scroll container may receive keyboard focus as dates replace their buttons.
+  await page.keyboard.press("Tab");
+  await page.$eval("#view",el=>el.focus({preventScroll:true}));
+  assert.equal(await page.$eval("#view",el=>getComputedStyle(el).outlineStyle),"none","Início sem contorno roxo no contêiner");
+  await page.$eval(selector("next"),el=>el.focus({preventScroll:true}));
+  assert.equal(await page.$eval(selector("next"),el=>getComputedStyle(el).outlineStyle),"solid","foco visível do botão preservado");
+  await page.evaluate(()=>{const c=window.OrbitaCore;c.go("configuracoes");document.getElementById("view").focus({preventScroll:true});});
+  assert.equal(await page.$eval("#view",el=>getComputedStyle(el).outlineStyle),"solid","outras rotas conservam foco");
   assert.deepEqual(errors,[],"sem erros JS de navegação");
   console.log("Pressão contínua validada em "+(mobile?"toque mobile":"mouse desktop"));
   await page.close();
