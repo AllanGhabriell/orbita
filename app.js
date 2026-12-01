@@ -70,17 +70,21 @@ function updateDate(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(par
 function render(){if(route!=="inicio"){stopDatePress();stopKeyDatePress();}applyTheme();const area=activeArea();document.querySelectorAll("[data-nav]").forEach(x=>{x.classList.toggle("active",x.dataset.nav===area);if(x.dataset.nav===area)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");});$("top-eyebrow").textContent=PAGES[area][0];$("top-title").textContent=PAGES[area][1];
 const production=!!window.OrbitaBootReady,planning=area==="planejamento";
 const view=$("view");
-if(production&&planning&&(window.OrbitaBootState!=="ready"||window.OrbitaAgenda?.release!==window.OrbitaRelease||window.OrbitaStage3?.release!==window.OrbitaRelease)){
+// Never publish a legacy or partially decorated view during boot, on any route.
+if(production&&(window.OrbitaBootState!=="ready"||window.OrbitaAgenda?.release!==window.OrbitaRelease||window.OrbitaStage3?.release!==window.OrbitaRelease||window.OrbitaOrganize?.release!==window.OrbitaRelease)){
  view.dataset.route=route;view.dataset.area=area;
- const failed=window.OrbitaBootState==="error";
- if(view.dataset.planningLoad!==(failed?"error":"loading")){
-  view.dataset.planningLoad=failed?"error":"loading";
-  view.innerHTML=page('<section class="card" role="status"><p class="note">'+(failed?"Não foi possível carregar o Planejamento. Atualize a página.":"Carregando…")+'</p></section>');
+ const failed=window.OrbitaBootState==="error",phase=failed?"error":"loading";
+ if(planning)view.dataset.planningLoad=phase;else delete view.dataset.planningLoad;
+ if(view.dataset.appLoad!==phase){
+  view.dataset.appLoad=phase;
+  view.innerHTML=page('<section class="card" role="status"><p class="note">'+(failed?"Não foi possível carregar o aplicativo. Atualize a página.":"Carregando…")+'</p></section>');
  }
  if(failed)view.removeAttribute("aria-busy");else view.setAttribute("aria-busy","true");
  return;
 }
-delete view.dataset.planningLoad;view.removeAttribute?.("aria-busy");
+delete view.dataset.appLoad;delete view.dataset.planningLoad;view.removeAttribute?.("aria-busy");
+const sectionKey=[route,route==="estudos"?window.OrbitaStage3?.section?.():route==="evolucao"?window.OrbitaStage4?.section?.():route==="configuracoes"?preferenceSection:""].join(":");
+const scrollTop=route!=="inicio"&&view.dataset.renderSection===sectionKey?view.scrollTop:0;
 let content="";
 if(["planejamento","diario"].includes(route)&&(production||window.OrbitaAgenda)){
  content=window.OrbitaAgenda.decorate(route,"");
@@ -102,7 +106,7 @@ if(window.OrbitaCouncilExport?.decorate)content=window.OrbitaCouncilExport.decor
  if(window.OrbitaAgenda?.decorate)content=window.OrbitaAgenda.decorate(route,content);
  if(window.OrbitaOrganize?.decorate)content=window.OrbitaOrganize.decorate(route,content);
 }
-$("view").dataset.route=route;$("view").dataset.area=area;$("view").innerHTML=page((route==="inicio"?"":sectionNavigation(area))+content);if(route==="inicio")for(const control of document.querySelectorAll('#view [data-action="goToday"]')){control.title="Hoje (H)";control.setAttribute("aria-keyshortcuts","H");}window.OrbitaStage8?.afterRender?.(route);window.OrbitaStage4?.afterRender?.(route);window.OrbitaStage5?.afterRender?.(route);window.OrbitaAgenda?.afterRender?.(route);}
+view.dataset.route=route;view.dataset.area=area;view.dataset.renderSection=sectionKey;view.innerHTML=page((route==="inicio"?"":sectionNavigation(area))+content);if(scrollTop)view.scrollTop=scrollTop;if(route==="inicio")for(const control of document.querySelectorAll('#view [data-action="goToday"]')){control.title="Hoje (H)";control.setAttribute("aria-keyshortcuts","H");}window.OrbitaStage8?.afterRender?.(route);window.OrbitaStage4?.afterRender?.(route);window.OrbitaStage5?.afterRender?.(route);window.OrbitaAgenda?.afterRender?.(route);}
 function dateNavigator(){const current=state.date===today();return '<div class="date-nav"><button type="button" class="btn square" data-action="prevDay" '+(addDays(state.date,-1)<state.firstAccess?"disabled":"")+' aria-label="Dia anterior" title="Dia anterior (←)" aria-keyshortcuts="ArrowLeft">‹</button><button type="button" class="btn date-button" data-action="jumpDate" title="Escolher data · H: hoje"'+(current?' aria-current="date"':'')+'><span class="'+(current?'date-label is-today':'date-label')+'">'+esc(shortDate(state.date))+'</span> ▾</button><button type="button" class="btn square" data-action="nextDay" aria-label="Próximo dia" title="Próximo dia (→)" aria-keyshortcuts="ArrowRight">›</button></div>';}
 /* Keep capture on the stable view, never on a button removed by render(). */
 function stopDatePress(pointerId){
@@ -441,6 +445,6 @@ function handleCompactKey(ev){
  }if(target){ev.preventDefault();ev.stopImmediatePropagation();target.focus({preventScroll:true});return true;}return false;
 }
 window.addEventListener("resize",()=>{for(const root of document.querySelectorAll(".orb-menu-popup[data-orb-compact]")){const r=root.getBoundingClientRect(),opened=root.querySelector('.orb-menu-group-trigger[aria-expanded="true"]');if(opened){compactClose(root);opened.focus?.({preventScroll:true});}compactPosition(root,r.left,r.top);}});
-window.OrbitaCore={compactGroup,compactPosition,handleCompactKey,release:"20261130-v5-71-menus",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
+window.OrbitaCore={compactGroup,compactPosition,handleCompactKey,release:"20261130-v5-72-render",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
 save();render();
 })();

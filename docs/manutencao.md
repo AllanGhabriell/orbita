@@ -143,3 +143,6 @@ Testar folder-integration.test.mjs, browser-folder-integration.test.mjs, study-f
 
 ## 5.71 — Menus compactos
 Validar browser-compact-menus.test.mjs, browser-folder-integration, browser-study-folders, browser-organize, menus de agenda, cronômetro e mural. Conferir sem ícones decorativos, ações diretas, submenu lateral/inline, teclado, foco, limites de viewport e preservação das ações. Comparar falhas preexistentes; integração main e Pages separadas.
+
+## 5.72 — Filtros contextuais e primeira renderização
+Validar browser-folder-context.test.mjs e browser-all-sections-boot.test.mjs, browser-planning-boot, release-cache, navegação, menus, histórico e mobile. Simular atraso do último módulo e trocar rotas durante boot; conferir ausência de conteúdo legado e estado de erro para estilos/módulos incompatíveis. Esperar OrbitaBootState ready antes de interagir em testes que não estudam carregamento. Verificar main e Pages separadamente.

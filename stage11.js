@@ -287,9 +287,10 @@ function profileGoals(){
 const studyFilter={q:"",group:"disciplines",from:"",to:"",area:"",folder:S.readFolderFilter?.("stats")||"",cycle:"",sort:"minutes",filters:false};
 const timerFilter={q:"",from:"",to:"",cycle:"",folder:S.readFolderFilter?.("timer")||"",discipline:"",limit:40,filters:false};
 const dimensions=[["areas","Áreas"],["disciplines","Matérias"],["topics","Assuntos"],["methods","Modalidades"],["cycles","Ciclos"]];
-function profileFolderField(scope,s){return folders().length?pfield(scope,"folder","Pasta",S.folderChoices(),s):"";}
-function cleanProfileFolder(s){s.folder=S.normalizedFolder?.(s.folder)||"";if(s.cycle&&(!db().cycles.some(c=>c.id===s.cycle)||s.folder&&!S.inStudyFolder(s.cycle,s.folder)))s.cycle="";}
-function profileFolderChip(scope,s){return s.folder?'<div class="org-folder-filter-chip"><span>'+e(S.folderChoices().find(([id])=>id===s.folder)?.[1]||"")+'</span><button class="btn small ghost" data-profile-act="clearFolder" data-profile-scope="'+scope+'" aria-label="Limpar filtro de pasta">×</button></div>':"";}
+const folderScope=scope=>scope==="study"?"stats":"timer";
+function profileFolderField(scope,s){return folders().length?pfield(scope,"folder","Pasta",S.folderChoices(folderScope(scope)),s):"";}
+function cleanProfileFolder(s){const scope=s===studyFilter?"stats":"timer",v=S.normalizedFolder?.(s.folder,scope)||"";if(v!==s.folder){s.folder=S.rememberFolderFilter(scope,v);s.cycle="";}if(s.cycle&&(!db().cycles.some(c=>c.id===s.cycle)||s.folder&&!S.inStudyFolder(s.cycle,s.folder)))s.cycle="";}
+function profileFolderChip(scope,s){return s.folder?'<div class="org-folder-filter-chip"><span>'+e(S.folderChoices(folderScope(scope)).find(([id])=>id===s.folder)?.[1]||"")+'</span><button class="btn small ghost" data-profile-act="clearFolder" data-profile-scope="'+scope+'" aria-label="Limpar filtro de pasta">×</button></div>':"";}
 function pfield(scope,k,label,choices,s){return '<div class="field"><label>'+e(label)+'</label><select data-profile-scope="'+scope+'" data-profile-filter="'+k+'">'+opts(choices,s[k])+'</select></div>';}
 function pdates(scope,s){return ["from","to"].map((k,i)=>'<div class="field"><label>'+(i?"Até":"De")+'</label><input type="date" data-profile-scope="'+scope+'" data-profile-filter="'+k+'" value="'+a(s[k])+'"></div>').join("");}
 function ptools(scope,s){return '<div class="org-tools"><div class="field org-search"><input type="search" data-profile-scope="'+scope+'" data-profile-filter="q" placeholder="Pesquisar" aria-label="Pesquisar" value="'+a(s.q)+'"></div><button class="btn small ghost org-icon" data-profile-act="filters" data-profile-scope="'+scope+'" aria-label="Filtros" title="Filtros" aria-expanded="'+s.filters+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="var(--surface2)"/><circle cx="15" cy="12" r="2" fill="var(--surface2)"/></svg></button></div>';}
@@ -324,6 +325,6 @@ document.addEventListener("click",ev=>{const b=ev.target.closest?.("[data-profil
  else if(b.dataset.profileAct==="group"){studyFilter.group=b.dataset.value;C.render();}
  else if(b.dataset.profileAct==="timerMore"){timerFilter.limit+=40;profileRefresh("timer");}
 });
-window.OrbitaOrganize={decorate,profileGoals,profileStudies,profileTimer,dismissOverlay:()=>closeMenu(true),inspect:{queryRows,defaults,studyRows,setPins,goalRows,studyDuration}};
+window.OrbitaOrganize={release:"20261130-v5-72-render",decorate,profileGoals,profileStudies,profileTimer,dismissOverlay:()=>closeMenu(true),inspect:{queryRows,defaults,studyRows,setPins,goalRows,studyDuration}};
 C.render();
 })();

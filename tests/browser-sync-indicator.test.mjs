@@ -29,7 +29,7 @@ try{
  for(const mobile of [false,true]){
   const page=await browser.newPage();if(mobile)await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
-  await page.waitForFunction(()=>!!window.OrbitaStage5&&!!window.OrbitaStage8,{timeout:20000});
+  await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage5&&!!window.OrbitaStage8,{timeout:20000});
   const button="#storage-indicator",flag="#s5-status-flag",panel="#s5-status-details";
   assert.equal(await page.$eval(button,e=>e.hasAttribute("title")),false);
   assert.equal(await page.$eval(panel,e=>e.hidden),true);
