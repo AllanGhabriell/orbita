@@ -92,4 +92,4 @@ A URL do Supabase e a chave **pública** estão incorporadas ao código do Órbi
 - https://supabase.com/docs/guides/auth/redirect-urls
 - https://supabase.com/docs/guides/database/postgres/row-level-security
 
-Consulte também [CHECKLIST.md](./CHECKLIST.md) e [PROGRESSO.md](./PROGRESSO.md).
+Consulte [dados e sincronização](docs/dados-e-sincronizacao.md), [testes](docs/testes.md) e [histórico](docs/historico/README.md).

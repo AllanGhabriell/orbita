@@ -1,0 +1,25 @@
+# Changelog
+
+## Revisão documental 1.0 — base 6.00 — 2026-12-01
+- Consolidada a entrada AGENTS e índice temático; regras vigentes separadas do histórico.
+- Documentação de funcionalidades, dados, testes, preferências e limitações.
+- Corrigidas contradições documentais conhecidas sobre datas especiais, swipe mobile, gráficos e avaliação.
+- Preservados arquivos originais byte a byte no [snapshot 6.00](docs/historico/README.md). Nenhuma alteração executável ou de banco; versão permanece 6.00.
+- Escopo: revisão documental; não representa nova homologação funcional.
+
+## Últimas versões executáveis (registro anterior)
+| Versão | Mudança |
+|---|---|
+| 6.00 | Personalização de datas apenas em Preferências |
+| 5.99 | Foco visual do contêiner do Início |
+| 5.98 | Envio do formulário de retificação |
+| 5.97 | Consistência da retificação |
+| 5.96 | Histórico de sessões |
+| 5.95 | Retificação de duração |
+| 5.94 | Estatísticas |
+| 5.93 | Datas especiais |
+| 5.92 | Preferências exclusivas do Implacável |
+| 5.91 | Bastidores longos |
+| 5.90 | Claro mobile e retenção sem prazo |
+
+O histórico completo anterior, inclusive evidências e ressalvas, está em [PROGRESSO original](docs/historico/6.00/PROGRESSO.md), [manutenção original](docs/historico/6.00/docs/manutencao.md) e [AGENTS original](docs/historico/6.00/AGENTS.md). Não reclassificar testes previstos como executados.

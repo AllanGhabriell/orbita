@@ -1,0 +1,31 @@
+# Testes e matriz de regressão
+
+Node.js 22+; Chromium/Chrome para testes de navegador. Workflow .github/workflows/pages.yml instala puppeteer-core@24. Em ambiente preparado:
+
+```sh
+node --check stage4.js
+npm install --no-save --no-package-lock puppeteer-core@24
+node --test tests/*.test.mjs
+```
+
+Usar node --check nos scripts efetivamente alterados. Asserção simulada não substitui Chromium nem login/sync real. Arquivos citados abaixo estão em tests/ e terminam .test.mjs.
+
+| Escopo | Testes prioritários |
+|---|---|
+| Boot/cache | release-cache, browser-all-sections-boot, browser-planning-boot |
+| Navegação | browser-date-hold, browser-navigation-568, browser-area-sections, browser-smart-date |
+| Agenda/diário | stage2, stage6, stage10, browser-schedule, browser-diary-book |
+| Estudos/pastas | stage3, study-real, study-folders, folder-integration, browser-study-folders, browser-folder-integration, browser-folder-context, browser-study-queue |
+| Cronômetro/retificação | stage7, browser-timer, study-correction, correction-integration, browser-study-correction, session-history |
+| Perfil/estatísticas | profile-chart, browser-profile, browser-area-sections |
+| Orientador | stage4, mentor-live, mentor-longitudinal, boss-personality, browser-boss-personality, backstage |
+| Mural | stage8, browser-reminder-anchor, browser-reminder-images, browser-mural-shortcuts |
+| Organizar/menus | stage11, browser-organize, browser-compact-menus |
+| Mobile/tema | mobile-adaptive, mobile-layout, browser-mobile-adaptive, browser-mobile-light, browser-light-theme |
+| Dados/conta | stage5, sync-devices, auth-redirect, browser-sync-indicator |
+| Sons | interaction-sounds, browser-timer |
+
+## Casos obrigatórios conforme escopo
+Dados vazios, zero e ausência; dias fechados, recarga/offline, primeiro acesso, tema claro/escuro, viewport estreita, toque e teclado; corrida/merge quando pertinente. Para retificação, testar consumidores integrados e primeira/subsequente alteração. Para boot, atraso de módulo e cache incompatível; para datas, hoje/passado/futuro e preferências exclusivas.
+
+Não presumir sucesso pelo nome de teste. CI e Pages independentes. Para documentação apenas, validar links, estrutura, preservação de blobs históricos e diff sem código; não alegar suíte funcional executada.

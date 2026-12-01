@@ -12,4 +12,4 @@ Planejamento de sessões de estudo organiza intenções; estatísticas e Orienta
 
 O Orientador interpreta a trajetória inteira; os períodos são consultas e instrumentos de comparação. A frequência de descansos e pausas deve ser contextualizada por resultados e circunstâncias, sem negar descanso necessário ou presumir intenção. A nota geral é fruto dos fatos e da análise, não uma média de notas periódicas.
 
-5.82: perspectiva atual preserva nota geral longitudinal; perspectiva histórica apresenta média das avaliações diárias da época, explicitamente identificada como média histórica, sem substituir a avaliação longitudinal ativa. Ambas conservam fatos, snapshots e compromissos originais. Não inferir data antiga de objetivo sem evidência.
+A perspectiva atual preserva nota geral longitudinal; perspectiva histórica apresenta média das avaliações diárias da época, explicitamente identificada como média histórica, sem substituir a avaliação longitudinal ativa. Ambas conservam fatos, snapshots e compromissos originais. Não inferir data antiga de objetivo sem evidência.
