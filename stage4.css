@@ -480,3 +480,31 @@ body.motion-off .s4-command-flare,body.motion-off.s4-boss-activation:after{displ
 @media(prefers-reduced-motion:reduce){.s4-backstage-motion .s4-backstage-message,.s4-backstage-chat .s4-boss-eyes{animation:none!important}}
 
 .s4-backstage-tab-new::after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-left:5px;vertical-align:middle}.s4-backstage-chat:not(.s4-backstage-motion) .s4-boss-eyes{animation:none}
+
+/* 5.86: calendário visual exclusivamente no Início, sem alterar geometria dos cartões. */
+#view[data-route="inicio"][data-festival]{background:radial-gradient(ellipse at 8% 0%,color-mix(in srgb,var(--fest-a) 16%,transparent),transparent 60%),radial-gradient(ellipse at 95% 4%,color-mix(in srgb,var(--fest-b) 17%,transparent),transparent 62%),transparent}
+#view[data-festival="halloween"]{--fest-a:#dc792e;--fest-b:#794ab6}
+#view[data-festival="christmas"]{--fest-a:#a9424d;--fest-b:#328460}
+#view[data-festival="carnival"]{--fest-a:#a86ccc;--fest-b:#d2a347}
+#view[data-festival="junina"]{--fest-a:#bf803d;--fest-b:#b2573e}
+#view[data-festival="silver"]{--fest-a:#a9b9d7;--fest-b:#b7a060}
+#view[data-festival="easter"]{--fest-a:#8f77b7;--fest-b:#c7ad72}
+#view[data-festival="blue"]{--fest-a:#397eaa;--fest-b:#40a0a5}
+#view[data-festival="violet"]{--fest-a:#8f6db8;--fest-b:#5079b0}
+#view[data-festival="rose"]{--fest-a:#a84b6e;--fest-b:#c9889f}
+#view[data-festival="brasil"]{--fest-a:#388052;--fest-b:#d0b74a}
+#view[data-festival="earth"]{--fest-a:#956e4d;--fest-b:#4c8062}
+body[data-theme="light"] #view[data-route="inicio"][data-festival]{background:radial-gradient(ellipse at 8% 0%,color-mix(in srgb,var(--fest-a) 9%,transparent),transparent 60%),radial-gradient(ellipse at 95% 4%,color-mix(in srgb,var(--fest-b) 10%,transparent),transparent 62%),transparent}
+.s4-date-special{display:inline-flex;align-items:center;gap:4px;margin-inline-start:8px;vertical-align:middle;color:var(--muted);font-size:11px;font-weight:500;letter-spacing:0;max-width:100%;line-height:1.2}
+.s4-date-special>span:first-child{font-size:14px;color:var(--text);opacity:.75}
+.s4-date-special-name{display:inline-block;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view[data-festival] .hero-row{position:relative}
+.s4-festival-detail{position:absolute;pointer-events:none;z-index:0;width:66px;height:27px;right:12px;top:-23px;color:var(--muted);opacity:0;animation:s4-festival-fade 3s ease both}
+.s4-festival-detail svg{width:100%;height:100%;display:block}
+.s4-festival-halloween{width:27px;height:27px;right:42%;animation:s4-spider-visit 3.4s ease-in-out both}
+@keyframes s4-festival-fade{0%,100%{opacity:0}20%,75%{opacity:.7}}
+@keyframes s4-spider-visit{0%{opacity:0;transform:translateY(-9px)}25%{opacity:.65;transform:translateY(0)}65%{opacity:.6;transform:translateY(3px) translateX(9px)}100%{opacity:0;transform:translateY(-12px) translateX(12px)}}
+.s4-story-advanced{margin-top:8px}.s4-story-advanced .pref-details{margin-top:8px}.s4-story-advanced .pref-detail-body{min-width:0}
+@media(max-width:540px){.s4-date-special{margin-inline-start:5px;font-size:10px;gap:3px}.s4-date-special-name{max-width:85px}.s4-festival-detail{top:-19px;width:50px;height:20px}.s4-festival-halloween{width:23px;height:23px}}
+@media(prefers-reduced-motion:reduce){.s4-festival-detail{display:none!important;animation:none!important}}
+body.motion-off .s4-festival-detail{display:none!important;animation:none!important}

@@ -28,7 +28,8 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
 
  for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
-  const page=await browser.newPage();await page.setViewport(viewport);
+  const context=await browser.createBrowserContext(),page=await context.newPage();await page.setViewport(viewport);
+  await page.evaluateOnNewDocument(()=>{const NativeDate=Date,offset=new NativeDate(2027,9,31,12).getTime()-NativeDate.now();class TestDate extends NativeDate{constructor(...args){super(...(args.length?args:[NativeDate.now()+offset]));}static now(){return NativeDate.now()+offset;}}window.Date=TestDate;});
   await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
   await page.waitForFunction(()=>window.OrbitaBootState==="ready",{timeout:20000});
   await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:6}));C.state.evolution.settings.strictness="strict";C.state.evolution.settings.bossSound=false;C.save();C.openPreferences("mentor");});
@@ -63,15 +64,33 @@ try{
   assert.equal(await page.evaluate(()=>document.body.dataset.bossAmbient),"normal");
   await page.evaluate(()=>window.OrbitaCore.openPreferences("about"));
   await page.waitForSelector(".s4-backstage-thread");
+  assert.match(await page.$eval(".s4-backstage-chat",e=>e.dataset.backstage),/festival-2027-10-31-halloween/);
   const conversation=await page.$eval(".s4-backstage-chat",e=>e.dataset.backstage);
   assert.equal(await page.$(".s4-backstage-chat input,.s4-backstage-chat textarea,.s4-backstage-chat button").then(x=>x.length),0);
   await page.evaluate(()=>window.OrbitaCore.render());assert.equal(await page.$eval(".s4-backstage-chat",e=>e.dataset.backstage),conversation);
   await page.evaluate(()=>window.OrbitaCore.go("inicio"));assert.equal(await page.$(".s4-backstage-chat"),null);
+  assert.equal(await page.$eval("#view",e=>e.dataset.festival),"halloween");
+  assert.match(await page.$eval(".s4-date-special",e=>e.textContent),/Halloween/);
+  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date="2027-12-25";C.render();});
+  assert.equal(await page.$eval("#view",e=>e.dataset.festival),undefined);
+  assert.match(await page.$eval(".s4-date-special",e=>e.textContent),/Natal/);
+  await page.evaluate(()=>window.OrbitaCore.openPreferences("appearance"));
+  await page.click(".s4-seasonal-options summary");await page.click("#s4-seasonal-enabled");
+  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date=C.today();C.go("inicio");});
+  assert.equal(await page.$(".s4-date-special"),null);assert.equal(await page.$eval("#view",e=>e.dataset.festival),undefined);
+  await page.evaluate(()=>window.OrbitaCore.openPreferences("mentor"));
+  const academic=await page.evaluate(()=>JSON.stringify({closed:window.OrbitaCore.state.evolution.closed,profileEvents:window.OrbitaCore.state.evolution.mentor.profileEvents,strictness:window.OrbitaCore.state.evolution.settings.strictness,admitted:window.OrbitaCore.state.evolution.mentor.hardAdmitted}));
+  assert.equal(await page.$eval("#s4-bossVoice",e=>e.getClientRects().length),0);
+  await page.click(".s4-story-advanced > summary");await page.click(".s4-story-advanced > .pref-detail-body > details > summary");
+  await page.evaluate(()=>{const b=document.querySelector('[data-s4="bossResetStory"]');b.closest("details").open=true;});
+  await page.click('[data-s4="bossResetStory"]');await page.click('[data-s4="bossResetStoryConfirm"]');
+  await page.waitForSelector('[data-backstage="reset-story"]');
+  assert.equal(await page.evaluate(()=>JSON.stringify({closed:window.OrbitaCore.state.evolution.closed,profileEvents:window.OrbitaCore.state.evolution.mentor.profileEvents,strictness:window.OrbitaCore.state.evolution.settings.strictness,admitted:window.OrbitaCore.state.evolution.mentor.hardAdmitted})),academic);
   await page.evaluate(()=>window.OrbitaCore.openPreferences("timer"));
   await page.waitForSelector("#s7-setting-diarySounds");
   assert.equal(await page.$eval("#s7-setting-diaryWrite",e=>e.checked),true);
   assert.equal(await page.$eval("#s7-setting-interactionSounds",e=>e.checked),false);
-  await page.close();
+  await context.close();
  }
- console.log("5.82: admissão, retorno, ambientação e preferências no Chromium desktop/mobile.");
+ console.log("5.86: admissão, retorno, datas especiais, reset e preferências no Chromium desktop/mobile.");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
