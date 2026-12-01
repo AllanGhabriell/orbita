@@ -161,3 +161,6 @@ assert.match(core.dateNavigator(),/is-today/);
 console.log("Etapa 1: 10 verificações de inicialização, armazenamento, disponibilidade, objetivos, calendário e navegação passaram.");
 
 let mural=false,closeCalls=0;window.OrbitaStage8={togglePanel(){mural=!mural},dismissPanel(){if(!mural)return false;mural=false;closeCalls++;return true;}};core.go("inicio");pressArrow("l");assert.equal(mural,true);pressArrow("l");assert.equal(mural,false);pressArrow("l",true);assert.equal(mural,false);pressArrow("l");pressArrow("Escape");assert.equal(mural,false);assert.equal(closeCalls,1);
+
+// Fixed navigation, without changing ordinary keyboard semantics.
+for(const [key,dest] of [["1","inicio"],["2","planejamento"],["4","perfil"],["5","disponibilidade"],["6","configuracoes"]]){handlers.keydown({key,target:{closest:()=>null},preventDefault(){}});assert.equal(makeElement("view").dataset.route,dest);}

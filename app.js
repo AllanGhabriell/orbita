@@ -412,7 +412,7 @@ function fixedShortcut(e){
  if(e.repeat)return false;
  const interactive=e.target?.closest?.('button,a,summary,[role="button"],[role="checkbox"],[tabindex="0"]');
  const alarm=document.getElementById("s7-alarm-host");
- if(alarm&&!alarm.hidden&&key!=="m"&&key!=="t")return false;
+ if(alarm?.hidden===false&&alarm.querySelector?.(".s7-alarm-card")&&!["m","t","p"].includes(key))return false;
  if(e.shiftKey){
   const create={f:"focus",t:"task",r:"habit"}[key];
   if(create&&window.OrbitaStage2?.openEntry){window.OrbitaStage2.openEntry(create);return true;}
