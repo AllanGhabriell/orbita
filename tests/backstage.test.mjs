@@ -6,7 +6,7 @@ assert.ok(block.includes("function weeklyBackstage"));
 let currentDay="2026-12-01";
 const storage=new Map(),C={state:{settings:{}},preferenceSection:"about"},today=()=>currentDay,parse=d=>new Date(d+"T12:00:00"),add=(d,n)=>{const v=parse(d);v.setDate(v.getDate()+n);return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0")},esc=v=>String(v).replaceAll("<","&lt;");
 const rendered=[],header={insertAdjacentHTML:(p,s)=>rendered.push(s)},view={dataset:{},querySelector:()=>header};
-const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {library:backstageLibrary,visits:backstageVisits,picker:backstagePicker,admission:backstageAdmission,weekly:weeklyBackstage,choose:chooseBackstage,visit:backstageVisit,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
+const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {library:backstageLibrary,visits:backstageVisits,picker:backstagePicker,admission:backstageAdmission,weekly:weeklyBackstage,choose:chooseBackstage,visit:backstageVisit,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,rare:backstageRare,festivals:seasonalScenes,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
 const t=make(),all=[...t.library,...t.visits,...t.picker,...t.admission];
 assert.ok(all.length>=60);
 for(const scene of all)assert.ok(scene.length>=3&&scene.every(([p,v])=>["gentle","firm","strict","hard"].includes(p)&&v.length>0));
@@ -54,3 +54,27 @@ C.state.settings.seasonal={enabled:false};rendered.length=0;t.home("inicio");ass
 C.state.settings.seasonal={};currentDay="2026-12-25";C.state.date=currentDay;C.state.timing={active:{sessionId:"x"}};rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,"christmas");assert.ok(!rendered.join("").includes("s4-festival-christmas"));
 C.state.timing.active=null;C.state.settings.motion=false;rendered.length=0;t.home("inicio");assert.ok(!rendered.join("").includes("s4-festival-christmas"));
 t.home("perfil");assert.equal(view.dataset.festival,undefined);
+
+const weekly=t.library,visits=t.visits,festivals=Object.values(t.festivals).flat().map(x=>x.split("|"));
+assert.equal(weekly.length,158);assert.equal(visits.length,20);assert.equal(t.rare.length,12);assert.equal(festivals.length,49);
+assert.equal(weekly.length+visits.length+t.picker.length+t.admission.length+festivals.length,235);
+for(const scene of [...weekly,...visits]){assert.ok(scene.length>=10&&scene.length<=30);assert.ok(scene.every(([p,v])=>["gentle","firm","strict","hard"].includes(p)&&typeof v==="string"&&v.length>0));}
+for(const scene of festivals){assert.ok(scene.length>=10&&scene.length<=30);assert.ok(scene.every(v=>/^[gexi]:.+/.test(v)));}
+assert.equal(new Set([...weekly,...visits].map(x=>JSON.stringify(x))).size,weekly.length+visits.length);
+t.reset();C.state.settings.motion=true;C.state.settings.seasonal={};const lines=weekly[0],id="week-2026-11-29-0",cap="Bastidores";
+assert.equal(t.record(id,lines,cap).shown,0);
+assert.ok(t.chat(lines,id,{play:true}).includes('data-story-index="0"')&&t.chat(lines,id,{play:true}).includes("s4-backstage-typing"));
+assert.equal(t.reveal(id,3),3);assert.equal(t.reveal(id,1),3);
+assert.equal(make().record(id,lines,cap).shown,3);
+assert.equal(t.reveal(id,999),lines.length);
+assert.ok(t.history("week-other").includes(id));
+assert.ok(!t.history(id).includes(id));
+const otherId="visit-0-123";t.record(otherId,visits[0],"Encontro");
+C.state.settings.motion=false;t.chat(visits[0],otherId,{play:true});assert.equal(t.memory().stories[otherId].shown,visits[0].length);
+assert.ok(t.delay("hard","Sim.")>t.delay("gentle","Sim."));
+t.reset();assert.equal(Object.keys(t.memory().stories).length,0);
+const label="Dia das Crianças · Nossa Senhora Aparecida";
+for(let i=0;i<3;i++){const html=t.label(label,i);assert.ok(html.includes('data-label-state="'+i+'"'));assert.ok(html.includes(label));assert.ok(html.includes("s4-date-star"));assert.ok(!html.includes("modal"));}
+C.state.settings.seasonal={};C.state.date="2026-12-01";rendered.length=0;t.home("inicio");assert.equal(rendered.length,0);
+C.state.date="2026-10-12";rendered.length=0;t.home("inicio");assert.ok(rendered.join("").includes('data-label-state="0"'));
+console.log("5.91: repertório, narrativa persistente, digitação, arquivo e datas expansíveis.");

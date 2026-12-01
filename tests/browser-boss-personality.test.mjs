@@ -28,7 +28,7 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
 
  for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
-  const context=await browser.createBrowserContext(),page=await context.newPage();await page.setViewport(viewport);
+  const context=await browser.createBrowserContext(),page=await context.newPage();await page.setViewport({...viewport,isMobile:viewport.width<600,hasTouch:viewport.width<600});if(viewport.width<600)await page.setUserAgent("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/125.0.0.0 Mobile Safari/537.36");
   await page.evaluateOnNewDocument(()=>{const NativeDate=Date,offset=new NativeDate(2027,9,31,12).getTime()-NativeDate.now();class TestDate extends NativeDate{constructor(...args){super(...(args.length?args:[NativeDate.now()+offset]));}static now(){return NativeDate.now()+offset;}}window.Date=TestDate;});
   await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
   await page.waitForFunction(()=>window.OrbitaBootState==="ready",{timeout:20000});
@@ -62,18 +62,39 @@ try{
   await page.evaluate(()=>document.querySelector('[data-s4="evaluationMode"]').closest("details").open=true);await page.click('[data-mode="historical"][data-s4="evaluationMode"]');await page.waitForFunction(()=>window.OrbitaStage4.inspect.evaluationMode()==="historical");await page.evaluate(()=>document.querySelector('[data-s4="evaluationMode"]').closest("details").open=true);await page.click('[data-mode="current"][data-s4="evaluationMode"]');await page.waitForFunction(()=>window.OrbitaStage4.inspect.evaluationMode()==="current");
   assert.equal(await page.evaluate(()=>window.OrbitaStage4.inspect.bossRecurring()),false);
   assert.equal(await page.evaluate(()=>document.body.dataset.bossAmbient),"normal");
-  await page.evaluate(()=>window.OrbitaCore.openPreferences("about"));
+  await page.evaluate(()=>{window.OrbitaCore.state.settings.motion=true;window.OrbitaCore.openPreferences("about");});
   await page.waitForSelector(".s4-backstage-thread");
   assert.match(await page.$eval(".s4-backstage-chat",e=>e.dataset.backstage),/festival-2027-10-31-halloween/);
   const conversation=await page.$eval(".s4-backstage-chat",e=>e.dataset.backstage);
   assert.equal(await page.$(".s4-backstage-chat input,.s4-backstage-chat textarea,.s4-backstage-chat button").then(x=>x.length),0);
+  await page.waitForSelector(".s4-backstage-typing:not([hidden])",{visible:true});await page.waitForSelector(".s4-backstage-live [data-story-index]:not([hidden])",{visible:true});
+  const beforeLeave=await page.evaluate(()=>JSON.parse(localStorage.getItem("orbita:backstage:v1")).stories);
   await page.evaluate(()=>window.OrbitaCore.render());assert.equal(await page.$eval(".s4-backstage-chat",e=>e.dataset.backstage),conversation);
+  assert.ok(await page.evaluate((id,n)=>JSON.parse(localStorage.getItem("orbita:backstage:v1")).stories[id].shown>=n,conversation,beforeLeave[conversation].shown));
+  await page.evaluate(()=>window.OrbitaCore.openPreferences("data"));
+  const paused=await page.evaluate(id=>JSON.parse(localStorage.getItem("orbita:backstage:v1")).stories[id].shown,conversation);
+  await new Promise(r=>setTimeout(r,3000));
+  assert.equal(await page.evaluate(id=>JSON.parse(localStorage.getItem("orbita:backstage:v1")).stories[id].shown,conversation),paused);
+  await page.evaluate(()=>{window.OrbitaCore.state.settings.motion=false;window.OrbitaCore.openPreferences("about");});
+  assert.equal(await page.$(".s4-backstage-live [data-story-index][hidden]").then(x=>x.length),0);
+  assert.equal(await page.$eval(".s4-backstage-typing",n=>n.hidden),true);
+  assert.ok(await page.$(".s4-backstage-live [data-story-index]").then(x=>x.length)>=10);
   await page.evaluate(()=>window.OrbitaCore.go("inicio"));assert.equal(await page.$(".s4-backstage-chat"),null);
   assert.equal(await page.$eval("#view",e=>e.dataset.festival),"halloween");
-  assert.match(await page.$eval(".s4-date-special",e=>e.textContent),/Halloween/);
+  assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"0");
+  await page.click(".s4-date-star");assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"1");
+  await page.click(".s4-date-special-name");assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"2");
+  assert.match(await page.$eval(".s4-date-special-full",e=>e.textContent),/Halloween/);
+  assert.equal(await page.$eval(".s4-date-special-full",n=>n.scrollWidth<=n.clientWidth+1),true);
+  await page.click(".s4-date-close");assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"0");
+  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date="2027-10-12";C.render();});
+  await page.click(".s4-date-star");await page.click(".s4-date-special-name");
+  assert.match(await page.$eval(".s4-date-special-full",e=>e.textContent),/Nossa Senhora Aparecida/);
+  assert.ok(await page.$eval(".s4-date-special-full",n=>n.scrollWidth<=n.clientWidth+1));
+  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date="2027-10-13";C.render();});assert.equal(await page.$(".s4-date-special"),null);
   await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date="2027-12-25";C.render();});
   assert.equal(await page.$eval("#view",e=>e.dataset.festival),undefined);
-  assert.match(await page.$eval(".s4-date-special",e=>e.textContent),/Natal/);
+  assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"0");assert.match(await page.$eval(".s4-date-star",n=>n.getAttribute("aria-label")),/Natal/);
   await page.evaluate(()=>window.OrbitaCore.openPreferences("appearance"));
   await page.click(".s4-seasonal-options summary");await page.click("#s4-seasonal-enabled");
   await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date=C.today();C.go("inicio");});
@@ -92,5 +113,5 @@ try{
   assert.equal(await page.$eval("#s7-setting-interactionSounds",e=>e.checked),false);
   await context.close();
  }
- console.log("5.86: admissão, retorno, datas especiais, reset e preferências no Chromium desktop/mobile.");
+ console.log("5.91: admissão, digitação persistente, datas expansíveis, reset e preferências no Chromium desktop/mobile.");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
