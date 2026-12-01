@@ -298,7 +298,7 @@ function explainOAuthError(err){
 function refreshAccountView(){
  // A mudança de conexão não substitui o DOM da tela em uso. Importações
  // efetivas continuam renderizando os dados através de importState/integrate.
- if($("view")?.dataset?.route==="configuracoes"&&!$("modal-host")?.innerHTML)C.render();
+ if($("view")?.dataset?.route==="configuracoes"&&(!C.preferenceSection||C.preferenceSection==="data")&&!$("modal-host")?.innerHTML)C.render();
 }
 async function create(){
  if(window.OrbitaBootReady)await window.OrbitaBootReady;
