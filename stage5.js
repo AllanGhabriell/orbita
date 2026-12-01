@@ -440,7 +440,7 @@ async function importState(doc,version=0,keepDevice=true){
  if(!keepDevice)normalized.date=C.today()>=normalized.firstAccess?C.today():normalized.firstAccess;
  // Storage writes localStorage synchronously; preserve module references and do not rehydrate after awaiting IndexedDB.
  const writing=Storage.replaceDocument(normalized);
- hydrateInPlace(C.state,normalized);
+ hydrateInPlace(C.state,normalized);window.OrbitaUndo?.invalidate();
  await writing;
  if($("storage-indicator"))$("storage-indicator").dataset.storageError="false";
  if(user)await setLastSync(doc,version);
@@ -478,7 +478,7 @@ async function integrate(doc,remote,local){
  if(sharedHash(doc)===sharedHash(remote.document)){await importState(doc,remote.version);return;}
  // Persist the integrated document before the network write, so edits made during RPC remain local.
  const normalized=normalizeImportedDoc(preserveDevice(doc,currentDoc()));
- const writing=Storage.replaceDocument(normalized);hydrateInPlace(C.state,normalized);await writing;
+ const writing=Storage.replaceDocument(normalized);hydrateInPlace(C.state,normalized);window.OrbitaUndo?.invalidate();await writing;
  if(user?.id!==account)return;
  cloudVersion=remote.version;conflict=null;status("ready");C.render();
  await push(currentDoc());

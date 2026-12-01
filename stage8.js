@@ -784,8 +784,8 @@ function updateTargetSelect(scope,keepSelection=false){
 function remove(idValue){
  const n=note(idValue);if(!n)return;
  if(!window.confirm("Excluir o lembrete “"+n.title+"”?"))return;
- notes.splice(notes.indexOf(n),1);imagePositions.delete(imageKey(n.id,"title"));imagePositions.delete(imageKey(n.id,"observation"));if(imageViewer?.id===n.id)closeImageViewer();
- C.save();redraw();C.notify("Lembrete excluído.");
+ const index=notes.indexOf(n);notes.splice(index,1);if(C.save()===false){notes.splice(index,0,n);C.notify("Não foi possível excluir o lembrete.");return;}imagePositions.delete(imageKey(n.id,"title"));imagePositions.delete(imageKey(n.id,"observation"));if(imageViewer?.id===n.id)closeImageViewer();
+ redraw();C.notify("Lembrete excluído.");
 }
 function convert(idValue){
  const n=note(idValue);if(!n)return C.notify("Lembrete não encontrado.");

@@ -40,8 +40,9 @@ function refreshCalendarDay(){
  if(state.date!==target){state.date=target;save();}
  render();
 }
-function save(){const dot=$("storage-indicator");try{const json=JSON.stringify(state);localStorage.setItem(STORAGE,json);dot.dataset.storageError="false";if(!window.OrbitaStage5){dot.dataset.sync="signedout";dot.dataset.persistent="true";dot.removeAttribute?.("title");dot.setAttribute?.("aria-label","Salvo somente neste dispositivo · detalhes da conexão");const flag=$("s5-status-flag");if(flag)flag.textContent="Deslogado";}if(window.OrbitaStorage?.onSave)window.OrbitaStorage.onSave(json);return true;}catch(e){dot.dataset.storageError="true";dot.dataset.sync="storage-error";dot.removeAttribute?.("title");dot.setAttribute?.("aria-label","Não foi possível salvar · detalhes da conexão");window.OrbitaStage5?.afterRender?.();notify("Erro ao salvar. Verifique o armazenamento do navegador.");return false;}}
-function notify(message,undo=null){const el=$("toast");toastUndo=typeof undo==="function"?{run:undo,expires:Date.now()+15000}:null;el.textContent=message;if(toastUndo){el.innerHTML='<span>'+esc(message)+'</span><button type="button" class="btn small ghost" data-action="undoToast">Desfazer</button>';el.classList.add("has-undo");}else el.classList.remove("has-undo");el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toastUndo=null;el.classList.remove("show","has-undo");el.textContent="";},toastUndo?15000:3500);}
+function save(){const dot=$("storage-indicator");try{window.OrbitaUndo?.prepare();const json=JSON.stringify(state);localStorage.setItem(STORAGE,json);dot.dataset.storageError="false";if(!window.OrbitaStage5){dot.dataset.sync="signedout";dot.dataset.persistent="true";dot.removeAttribute?.("title");dot.setAttribute?.("aria-label","Salvo somente neste dispositivo · detalhes da conexão");const flag=$("s5-status-flag");if(flag)flag.textContent="Deslogado";}if(window.OrbitaStorage?.onSave)window.OrbitaStorage.onSave(json);window.OrbitaUndo?.saved(json);return true;}catch(e){window.OrbitaUndo?.invalidate();dot.dataset.storageError="true";dot.dataset.sync="storage-error";dot.removeAttribute?.("title");dot.setAttribute?.("aria-label","Não foi possível salvar · detalhes da conexão");window.OrbitaStage5?.afterRender?.();notify("Erro ao salvar. Verifique o armazenamento do navegador.");return false;}}
+function notify(message,undo=null){const el=$("toast"),history=window.OrbitaUndo;history?.note(message);if(history&&(!history.mobile()||undo!==history.mobileUndo))undo=null;const undoMs=history?10000:15000;toastUndo=typeof undo==="function"?{run:undo,expires:Date.now()+undoMs}:null;el.textContent=message;if(toastUndo){el.innerHTML='<span>'+esc(message)+'</span><button type="button" class="btn small ghost" data-action="undoToast">Desfazer</button>';el.classList.add("has-undo");}else el.classList.remove("has-undo");el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toastUndo=null;el.classList.remove("show","has-undo");el.textContent="";},toastUndo?undoMs:3500);}
+function dismissUndoToast(){if(!toastUndo)return;toastUndo=null;clearTimeout(toastTimer);const el=$("toast");el.classList.remove("show","has-undo");el.textContent="";}
 function runToastUndo(){const undo=toastUndo;if(!undo||Date.now()>undo.expires)return false;toastUndo=null;try{undo.run();notify("Ação desfeita.");}catch(err){notify(err.message||"Não foi possível desfazer.");}return true;}
 function availabilityReady(){return state.availability.weekly.some(Boolean)||Object.keys(state.availability.overrides).length>0||(state.availability.periods||[]).length>0;}
 function resolveAvailability(date){
@@ -292,7 +293,7 @@ function exceptionDateModal(){openModal("Adicionar exceção",'<form id="excepti
 function moduleModal(kind){const dictionary={target:["Focos do dia","Compromissos obrigatórios, remanejamentos e histórico serão implementados na etapa 2."],tasks:["Tarefas secundárias","Prioridades, tarefas flexíveis, conclusão e repetição serão implementadas na etapa 2."],habits:["Rotinas e hábitos","Horário-alvo, frequência e pontualidade serão implementados na etapa 2."],folders:["Blocos e pastas","Agrupamentos com cores, cópias e organização serão implementados na etapa 2."],cycles:["Ciclos de estudo","Sessões, matérias, reforços e estudos complementares serão implementados na etapa 3. A disponibilidade será necessária."]};
 const [title,message]=dictionary[kind]||["Próxima etapa","Esta função será disponibilizada em uma etapa futura."];
 openModal(title,'<p class="note">'+esc(message)+'</p><p class="note">O escopo completo está registrado nos documentos do repositório. Esta função não será marcada como concluída antes de funcionar.</p>',btn("Fechar","closeModal","primary"));}
-function confirmModal(title,message,onConfirm){const id="confirm-action";openModal(title,'<p class="note">'+esc(message)+'</p><div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="button" class="btn danger" id="'+id+'">Confirmar</button></div>',"");$(id).addEventListener("click",()=>{onConfirm();closeModal();save();render();});}
+function confirmModal(title,message,onConfirm,deletion=false){const id="confirm-action";openModal(title,'<p class="note">'+esc(message)+'</p><div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="button" class="btn danger" id="'+id+'" '+(deletion?'data-orb-delete="true"':"")+ '>Confirmar</button></div>',"");$(id).addEventListener("click",()=>{onConfirm();closeModal();save();render();});}
 function handleAction(action,button){const id=button.dataset.id,date=button.dataset.date;
 switch(action){
 case "closeBackdrop":case "closeModal":closeModal();break;
@@ -314,7 +315,7 @@ case "duplicateGoal":{const original=state.goals.find(x=>x.id===id);if(original)
 case "makePrimary":state.primaryGoalId=id;save();render();notify("Objetivo principal atualizado.");break;
 case "archiveGoal":{const g=state.goals.find(x=>x.id===id);if(g){g.archived=true;if(state.primaryGoalId===id)state.primaryGoalId=null;save();render();notify("Objetivo arquivado.");}break;}
 case "restoreGoal":{const g=state.goals.find(x=>x.id===id);if(g){g.archived=false;save();render();notify("Objetivo reativado.");}break;}
-case "deleteGoal":confirmModal("Excluir objetivo","O objetivo será removido deste dispositivo. Esta ação não pode ser desfeita.",()=>{state.goals=state.goals.filter(g=>g.id!==id);if(state.primaryGoalId===id)state.primaryGoalId=null;notify("Objetivo excluído.");});break;
+case "deleteGoal":confirmModal("Excluir objetivo","O objetivo será removido deste dispositivo. Esta ação não pode ser desfeita.",()=>{state.goals=state.goals.filter(g=>g.id!==id);if(state.primaryGoalId===id)state.primaryGoalId=null;notify("Objetivo excluído.");},true);break;
 case "editAvailDay":availabilityModal(Number(button.dataset.day),null);break;
 case "editAvailBatch":availabilityModal(-1,null);break;
 case "newAvailPeriod":availabilityModal(-1,null,{});break;
@@ -326,7 +327,7 @@ case "clearAvailDay":{const d=Number(button.dataset.day);confirmModal("Limpar di
 case "editThisAvailability":availabilityModal(null,state.date);break;
 case "newException":exceptionDateModal();break;
 case "editException":availabilityModal(null,date);break;
-case "removeException":confirmModal("Excluir exceção","Esta data voltará a usar a disponibilidade habitual da semana.",()=>{delete state.availability.overrides[date];notify("Exceção excluída.");});break;
+case "removeException":confirmModal("Excluir exceção","Esta data voltará a usar a disponibilidade habitual da semana.",()=>{delete state.availability.overrides[date];notify("Exceção excluída.");},true);break;
 case "addSlot":{const list=$("slot-list");if(list&&list.children.length<8)list.insertAdjacentHTML("beforeend",slotRow("13:00","17:00"));else notify("Máximo de 8 intervalos por dia.");break;}
 case "removeSlot":{const row=button.closest(".slot-row");if(row&&row.parentElement.children.length>1)row.remove();else notify("Mantenha pelo menos um intervalo.");break;}
 case "moduleHelp":moduleModal(button.dataset.module);break;
@@ -477,7 +478,7 @@ function fixedShortcut(e){
 document.addEventListener("keydown",(e)=>{
  if(handleCompactKey(e))return;
  if(fixedShortcut(e)){e.preventDefault();stopDatePress();stopKeyDatePress();cancelVertical();return;}
- if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&!e.repeat&&!e.isComposing&&!e.defaultPrevented&&String(e.key).toLowerCase()==="z"&&toastUndo&&!shortcutBlocked(e.target)){if(runToastUndo())e.preventDefault();return;}
+ if(!window.OrbitaUndo&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&!e.repeat&&!e.isComposing&&!e.defaultPrevented&&String(e.key).toLowerCase()==="z"&&toastUndo&&!shortcutBlocked(e.target)){if(runToastUndo())e.preventDefault();return;}
  if(e.key==="Escape"){
   if(e.defaultPrevented||e.isComposing)return;
   stopDatePress();stopKeyDatePress();cancelVertical();
@@ -552,6 +553,6 @@ function handleCompactKey(ev){
 }
 window.matchMedia?.("(prefers-color-scheme: light)")?.addEventListener?.("change",()=>{if(state.settings.theme==="system")render();});
 window.addEventListener("resize",()=>{for(const root of document.querySelectorAll(".orb-menu-popup[data-orb-compact]")){const r=root.getBoundingClientRect(),opened=root.querySelector('.orb-menu-group-trigger[aria-expanded="true"]');if(opened){compactClose(root);opened.focus?.({preventScroll:true});}compactPosition(root,r.left,r.top);}});
-window.OrbitaCore={prefSwitch,prefRow,prefSelect,compactGroup,compactPosition,handleCompactKey,release:"20261201-v6-00-datas-preferencias",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
+window.OrbitaCore={prefSwitch,prefRow,prefSelect,compactGroup,compactPosition,handleCompactKey,release:"20261201-v6-01-historico-acoes",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dismissUndoToast,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
 save();render();
 })();
