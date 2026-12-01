@@ -33,8 +33,8 @@ for(const d of ["2026-02-17","2026-04-01","2026-06-12","2026-06-24","2026-10-31"
 assert.notDeepEqual(t.conversation("2026-10-31").lines,t.conversation("2027-10-31").lines);
 C.state.settings.seasonal={voices:false};assert.equal(t.conversation("2026-12-25"),null);
 C.state.settings.seasonal={enabled:false};assert.equal(t.conversation("2026-12-25"),null);
-C.state.settings.seasonal={};C.state.date="2026-10-31";rendered.length=0;t.home("inicio");assert.ok(rendered.join("").includes("Halloween"));assert.equal(view.dataset.festival,undefined);
-C.state.settings.seasonal={labels:false};rendered.length=0;t.home("inicio");assert.equal(rendered.length,0);
+C.state.settings.seasonal={};C.state.date="2026-10-31";rendered.length=0;t.home("inicio");assert.ok(rendered.join("").includes("Halloween"));assert.equal(view.dataset.festival,"halloween");
+C.state.settings.seasonal={labels:false};rendered.length=0;t.home("inicio");assert.ok(!rendered.join("").includes("s4-date-special"));
 C.state.settings.seasonal={};rendered.length=0;t.home("configuracoes");assert.equal(rendered.length,0);
 const before=JSON.stringify(C.state);t.reset();assert.equal(t.encounter("hard"),false);assert.equal(t.encounter("hard"),true);assert.equal(t.memory().hardSeen,false);assert.equal(JSON.stringify(C.state),before);
 t.reset();assert.equal(t.encounter("hard"),false);
@@ -48,7 +48,7 @@ currentDay="2026-10-31";C.state.date=currentDay;C.state.settings.motion=true;C.s
 rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,"halloween");assert.ok(rendered.join("").includes("s4-festival-halloween"));
 rendered.length=0;t.home("inicio");assert.ok(!rendered.join("").includes("s4-festival-halloween"));
 C.state.date="2026-12-25";rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,undefined);assert.ok(rendered.join("").includes("Natal"));
-C.state.date=currentDay;C.state.settings.seasonal={labels:false};rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,"halloween");assert.equal(rendered.length,0);
+C.state.date=currentDay;C.state.settings.seasonal={labels:false};rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,"halloween");assert.ok(!rendered.join("").includes("s4-date-special"));
 C.state.settings.seasonal={theme:false};rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,undefined);assert.ok(rendered.join("").includes("Halloween"));
 C.state.settings.seasonal={enabled:false};rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,undefined);assert.equal(rendered.length,0);
 C.state.settings.seasonal={};currentDay="2026-12-25";C.state.date=currentDay;C.state.timing={active:{sessionId:"x"}};rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,"christmas");assert.ok(!rendered.join("").includes("s4-festival-christmas"));
@@ -76,5 +76,14 @@ t.reset();assert.equal(Object.keys(t.memory().stories).length,0);
 const label="Dia das Crianças · Nossa Senhora Aparecida";
 for(let i=0;i<3;i++){const html=t.label(label,i);assert.ok(html.includes('data-label-state="'+i+'"'));assert.ok(html.includes(label));assert.ok(html.includes("s4-date-star"));assert.ok(!html.includes("modal"));}
 C.state.settings.seasonal={};C.state.date="2026-12-01";rendered.length=0;t.home("inicio");assert.equal(rendered.length,0);
-C.state.date="2026-10-12";rendered.length=0;t.home("inicio");assert.ok(rendered.join("").includes('data-label-state="0"'));
+C.state.date="2026-10-12";rendered.length=0;t.home("inicio");assert.ok(rendered.join("").includes('data-label-state="1"'));
 console.log("5.91: repertório, narrativa persistente, digitação, arquivo e datas expansíveis.");
+
+currentDay="2026-12-01";C.state.settings.seasonal={};C.state.date="2026-12-24";rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,undefined);assert.ok(rendered.join("").includes("Véspera de Natal"));assert.ok(!rendered.join("").includes("seasonalEdit"));
+currentDay="2026-12-25";rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,"christmas");assert.ok(rendered.join("").includes("seasonalEdit"));
+C.state.date="2027-12-25";rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,undefined);assert.ok(!rendered.join("").includes("seasonalEdit"));
+C.state.date="2026-12-25";rendered.length=0;t.home("fechamento");assert.equal(view.dataset.festival,"christmas");
+C.state.settings.seasonal={mode:0,zoom:130};rendered.length=0;t.home("inicio");assert.ok(rendered.join("").includes('data-label-state="0"'));assert.ok(rendered.join("").includes('--seasonal-zoom:1.3'));
+C.state.settings.seasonal={occasions:{christmas:{enabled:false,label:"Natal"}}};rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,undefined);assert.equal(rendered.length,0);C.state.date="2027-12-24";rendered.length=0;t.home("inicio");assert.equal(rendered.length,0);
+C.state.settings.seasonal={occasions:{christmas:{theme:false,label:"Natal"}}};C.state.date="2026-12-25";rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,undefined);assert.ok(rendered.join("").includes("Natal"));
+console.log("5.93: data real, histórico, ano futuro, expansão, zoom e preferências recorrentes.");

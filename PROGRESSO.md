@@ -276,3 +276,7 @@ Implementado `stage6.js` e `stage6.css`: etapas editáveis/concluíveis dos obje
 ## v5.33 — Orientador e documentação
 
 Reformulação do acompanhamento, citações referenciadas e documentação de manutenção em AGENTS.md e docs/. Registros históricos preservados. Validação simulada do módulo de evolução: 204 asserções. Publicação e verificação geral devem ser acompanhadas no GitHub Actions.
+
+
+### 5.93 — Datas especiais: descoberta e personalização
+Identificação estrela + nome aberta por padrão; clique recolhe e conserva preferência de expansão entre dias e recargas, nome expande em fluxo normal. Zoom limitado a 80–150%, preferências em settings.seasonal (compatibilidade com valores anteriores); ajustes individuais por ocasião recorrente, Véspera/Natal e São João compartilham preferências. Data consultada futura: identificação somente, sem tema, decoração ou editor contextual, inclusive em anos seguintes; data real ou anterior: tema e ícone quando autorizados, também no fechamento e balanço, mesmo sem visita no dia. Efeitos animados somente no dia real, sem repetição por render, respeitando movimento reduzido, configuração e timer ativo. Editor contextual somente em data chegada/passada; preferências salvas acessíveis pela seção Interface mesmo quando ocultas. Sem catálogo antecipado, perfis de experiência ou texto sobre desbloqueio. Não alterar registros, notas, disponibilidade, atalhos nem outras áreas. Comemorações de calendário sem tema cadastrado permanecem identificação somente.

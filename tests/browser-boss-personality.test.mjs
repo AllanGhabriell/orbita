@@ -94,7 +94,9 @@ try{
   assert.ok(await page.$(".s4-backstage-live [data-story-index]").then(x=>x.length)>=10);
   await page.evaluate(()=>window.OrbitaCore.go("inicio"));assert.equal(await page.$(".s4-backstage-chat"),null);
   assert.equal(await page.$eval("#view",e=>e.dataset.festival),"halloween");
-  assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"0");
+  assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"1");
+  assert.ok(await page.$('[data-s4="seasonalEdit"]'));
+  await page.click(".s4-date-star");assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"0");
   await page.click(".s4-date-star");assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"1");
   await page.click(".s4-date-special-name");assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"2");
   assert.match(await page.$eval(".s4-date-special-full",e=>e.textContent),/Halloween/);
@@ -102,12 +104,12 @@ try{
   await page.click(".s4-date-close");assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"0");
   await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date="2027-10-12";C.render();});
   await page.click(".s4-date-star");await page.click(".s4-date-special-name");
-  assert.match(await page.$eval(".s4-date-special-full",e=>e.textContent),/Nossa Senhora Aparecida/);
+  assert.match(await page.$eval(".s4-date-special-full",e=>e.textContent),/Nossa Senhora Aparecida/);assert.equal(await page.$('[data-s4="seasonalEdit"]'),null);
   assert.ok(await page.$eval(".s4-date-special-full",n=>n.scrollWidth<=n.clientWidth+1));
   await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date="2027-10-13";C.render();});assert.equal(await page.$(".s4-date-special"),null);
   await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date="2027-12-25";C.render();});
   assert.equal(await page.$eval("#view",e=>e.dataset.festival),undefined);
-  assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"0");assert.match(await page.$eval(".s4-date-star",n=>n.getAttribute("aria-label")),/Natal/);
+  assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"2");assert.match(await page.$eval(".s4-date-star",n=>n.getAttribute("aria-label")),/Natal/);
   await page.evaluate(()=>window.OrbitaCore.openPreferences("appearance"));
   await page.click(".s4-seasonal-options summary");await page.click("#s4-seasonal-enabled");
   await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date=C.today();C.go("inicio");});
