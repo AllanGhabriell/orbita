@@ -179,8 +179,8 @@ function runRetention(){
  let count=0;for(const id of retentionCandidates()){try{eraseEntry(id);count++;}catch{break;}}return count;
 }
 function retentionModal(){
- const n=retentionMonths(),options=[["0","Desativada"],...Array.from({length:11},(_,i)=>[String(i+2),i===10?"1 ano":(i+2)+" meses"])];
- C.openModal("Retenção",'<div class="section-stack"><div class="field"><label>Secundárias concluídas</label><select id="agenda-retention-months">'+opts(options,String(n))+'</select></div><small>Somente registros elegíveis. Atividades vinculadas ao histórico definitivo são preservadas.</small><div class="modal-footer">'+button("Salvar","saveRetention","","btn primary")+'</div></div>');
+ const n=retentionMonths(),options=[["0","Nunca excluir"],...Array.from({length:11},(_,i)=>[String(i+2),i===10?"1 ano":(i+2)+" meses"])];
+ C.openModal("Retenção",'<div class="section-stack"><div class="field"><label>Secundárias concluídas</label><select id="agenda-retention-months">'+opts(options,String(n))+'</select></div><small>Nunca excluir mantém as secundárias concluídas até exclusão manual. Os demais prazos removem somente registros elegíveis; o histórico definitivo permanece protegido.</small><div class="modal-footer">'+button("Salvar","saveRetention","","btn primary")+'</div></div>');
 }
 function confirmErasure(id){
  const x=entryFor(id),why=erasureBlock(id);if(why){C.notify(why);return;}
@@ -779,6 +779,6 @@ document.addEventListener("submit",ev=>{
  const data=new FormData(f),raw=String(data.get("score")??"");
  try{put(f.dataset.date,f.dataset.kind==="score"?{score:raw===""?null:Number(raw),comment:String(data.get("text")||"")}:{note:String(data.get("text")||"")});if(f.dataset.return==="diary")diaryModal(f.dataset.date);else C.closeModal();C.render();}catch(err){C.notify(err.message);}
 });
-window.OrbitaAgenda={openDiary(){diaryModal(C.state.date);},release:"20261201-v5-89-mobile-polish",decorate,currentWeek,shiftDate,navigateKey,hideNav,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:()=>menuClose(true),inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,canPrevious,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,matchTextRows,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
+window.OrbitaAgenda={openDiary(){diaryModal(C.state.date);},release:"20261201-v5-90-claro",decorate,currentWeek,shiftDate,navigateKey,hideNav,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:()=>menuClose(true),inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,canPrevious,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,matchTextRows,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
 C.render();
 })();

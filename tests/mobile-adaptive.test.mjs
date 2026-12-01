@@ -59,3 +59,15 @@ g.fire("pointerdown",g.handle,20,115);g.fire("pointermove",g.handle,40,160);g.fi
 g.fire("pointerdown",g.handle,20,115);g.fire("pointermove",g.handle,40,160);g.fire("pointercancel",g.handle,40,160);assert.equal(g.events.length,1,"cancelamento não move");
 g.fire("pointerdown",g.handle,20,115);g.fire("pointermove",g.handle,40,160);g.fire("pointerdown",g.blank,90,150,2,false);g.fire("pointerup",g.handle,40,160);assert.equal(g.events.length,1,"multitoque cancela");
 const desk=gestureHarness(false);desk.fire("pointerdown",desk.blank,280,100);desk.fire("pointerup",desk.blank,100,100);assert.equal(desk.events.length,0);
+
+const paletteRule=css.match(/body\[data-orb-mobile="true"\]\[data-theme="light"\]\{([^}]+)\}/);
+assert.ok(paletteRule,"paleta exclusiva do modo claro mobile");
+const colors=Object.fromEntries([...paletteRule[1].matchAll(/(--[\w-]+):(#\w{6})/g)].map(m=>[m[1],m[2]]));
+const luminance=h=>{const a=h.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return a[0]*.2126+a[1]*.7152+a[2]*.0722};
+const contrast=(a,b)=>(Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
+assert.ok(luminance(colors["--bg"])<luminance(colors["--surface"]));
+assert.ok(luminance(colors["--surface"])<luminance(colors["--light-control"]));
+for(const bg of ["--bg","--surface","--surface2","--surface3","--light-nav"])for(const fg of ["--text","--muted","--soft","--accent","--good","--warning","--danger"])assert.ok(contrast(colors[bg],colors[fg])>=4.5,bg+" "+fg);
+for(const bg of ["--surface","--surface2","--bg","--surface3"])assert.ok(contrast(colors[bg],colors["--borderStrong"])>=3,bg+" contorno");
+assert.ok(contrast("#FFFFFF",colors["--accent"])>=7);
+assert.ok(src.includes("suppress=null; // A new intentional touch"));

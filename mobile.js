@@ -231,6 +231,7 @@ function repeatNav(h){
 document.addEventListener("pointerdown",ev=>{
  if(!touch(ev)){if(mobile&&ev.pointerType==="touch"){cancelGesture();clearDrag();stopNavHold();}return;}
  cancelGesture();clearDrag();stopNavHold();
+ suppress=null; // A new intentional touch must never be blocked by the previous drop.
  const t=ev.target,handle=t.closest?.("[data-mobile-drag]");
  if(handle){const kind=handle.dataset.mobileDrag,source=handle.closest(sourceSelector[kind]);if(!source)return;
   drag={kind,source,handle,pointer:ev.pointerId,x:ev.clientX,y:ev.clientY,xNow:ev.clientX,yNow:ev.clientY,moved:false,target:null};
@@ -301,6 +302,6 @@ window.addEventListener("blur",()=>{clearDrag();cancelGesture();stopNavHold();})
 window.addEventListener("pagehide",()=>stopNavHold());
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopNavHold();});
 window.addEventListener("resize",()=>{const old=mobile;if(applyMode()!==old){clearDrag();cancelGesture();C.render();}});
-window.OrbitaMobile={release:"20261201-v5-89-mobile-polish",afterRender,inspect:{classify,calendarColumns,get active(){return mobile}}};
+window.OrbitaMobile={release:"20261201-v5-90-claro",afterRender,inspect:{classify,calendarColumns,get active(){return mobile}}};
 applyMode();
 })();
