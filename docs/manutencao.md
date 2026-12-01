@@ -169,3 +169,5 @@ Testes específicos: tests/boss-personality.test.mjs e tests/browser-boss-person
 5.82: verificar alternância repetida da perspectiva, snapshots byte a byte, consultas/semana, relatório, fontes, não repetição, modo sem perfil ativo, recompensa sem vazamento e evento limitado, disponibilidade, descanso, cronômetro e sincronização. Verificar fluxo em navegador real separadamente do teste simulado. Sem alteração do banco.
 
 5.83: períodos de disponibilidade e regras por compromisso semanal; armazenamento no documento existente, sem SQL. Verificar exceções, vigência, retomada, conflito, faixas sobrepostas, histórico, sincronização e troca de orientador por identidade. Atualizar testes de interface para o novo acesso direto. Datas comemorativas permanecem fora desta versão.
+
+5.84: correção de inicialização causada por identificadores internos divergentes em Estudos, Agenda e Organizar. Revisar todos os módulos validados pelo bootstrap a cada versão; teste de release passa a verificar seus identificadores internos além dos URLs, cache e versão visível. Nenhuma mudança funcional, dados, banco ou tela Início.

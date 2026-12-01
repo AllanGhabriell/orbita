@@ -5,6 +5,17 @@ const sw=read("sw.js"),boot=read("boot.js"),html=read("index.html"),app=read("ap
 function checks(assert,sw,boot,html,app){
  const release=boot.match(/const RELEASE="([^"]+)"/)[1],core=JSON.parse(sw.match(/const CORE=(\[[^\n]+\]);/)[1]);
  assert.equal(sw.match(/const RELEASE="([^"]+)"/)[1],release);
+ // Every version-guarded module must identify the exact same release, not just its URL.
+ const guarded=[...boot.matchAll(/if\(file==="([^"]+)"&&window\.([A-Za-z0-9_]+)\?\.release!==RELEASE\)/g)];
+ assert.ok(guarded.length>=4,"guarded modules included in regression check");
+ for(const [,file,globalName] of guarded){
+  const module=read(file),declared=module.match(/window\.[A-Za-z0-9_]+\s*=\s*\{[^\n]*?release:"([^"]+)"/);
+  assert.ok(declared,globalName+" declares a release");
+  assert.equal(declared[1],release,file+" must match bootstrap");
+ }
+ const version=boot.match(/ORBITA_VERSION="([^"]+)"/)[1];
+ assert.ok(html.includes('aria-label="Versão do Órbita">v'+version), "visible version agrees with bootstrap");
+
  assert.ok(sw.includes("orbita-app-"+release));
  const scripts=JSON.parse(boot.match(/for\(const file of (\[[^\n]+\])\)/)[1]);
  for(const p of ["boot.js",...scripts])assert.ok(core.includes("./"+p+"?v="+release),p);
