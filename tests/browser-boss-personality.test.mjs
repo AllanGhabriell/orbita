@@ -50,6 +50,7 @@ try{
   await page.select("#s4-bossAmbient","subtle");await page.waitForFunction(()=>document.body.dataset.bossAmbient==="subtle");
   await choose("strict");
   await page.waitForFunction(()=>window.OrbitaCore.state.evolution.settings.strictness==="strict");
+  await page.evaluate(()=>document.querySelector('[data-s4="evaluationMode"]').closest("details").open=true);await page.click('[data-mode="historical"][data-s4="evaluationMode"]');await page.waitForFunction(()=>window.OrbitaStage4.inspect.evaluationMode()==="historical");await page.evaluate(()=>document.querySelector('[data-s4="evaluationMode"]').closest("details").open=true);await page.click('[data-mode="current"][data-s4="evaluationMode"]');await page.waitForFunction(()=>window.OrbitaStage4.inspect.evaluationMode()==="current");
   assert.equal(await page.evaluate(()=>window.OrbitaStage4.inspect.bossRecurring()),false);
   assert.equal(await page.evaluate(()=>document.body.dataset.bossAmbient),"normal");
   await page.evaluate(()=>window.OrbitaCore.openPreferences("timer"));

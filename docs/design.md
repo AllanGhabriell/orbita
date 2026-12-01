@@ -113,3 +113,5 @@ Implacável pode conservar fundo avermelhado enquanto ativo ou usar aparência h
 
 ## 5.81 — Comando localizado
 Substitui ambientação global 5.80: conservar as variáveis de tema, realçar apenas placar e assinatura do Implacável e pequeno canto do fundo. Seletor de quatro robôs em modal acessado via menu discreto; piscadas suaves com redução de movimento. Entrada vermelha temporária com rosto em aproximação; efeitos independentes. Intervenções usam modal, botões, fontes e espaçamento existentes. Outros perfis não interrompem estudos.
+
+5.82: perspectiva nas preferências avançadas do Orientador, botões customizados coerentes com tema. Início: primeiro abrir balanço, depois clicar na identificação existente, sem ícone/atalho novo. Eventos usam modal existente e flare opcional; borda conquistada na foto/placeholder da conta, opções invisíveis antes da primeira conquista. Manter movimento reduzido, mudo e saídas claras.

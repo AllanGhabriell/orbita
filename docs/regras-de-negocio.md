@@ -83,3 +83,5 @@
 5.80: sons de confirmação não representam nova ação de registro; são produzidos após operações válidas. Sons do Diário não interferem no salvamento, histórico, leitura ou formatação. O usuário controla ambiente e sons independentemente.
 
 5.81: intervenção manual de pausa não contabiliza o tempo do pop-up como estudo, permite manter pausa/retomar; nenhum bloqueio ou penalização por silenciar. Aviso prolongado não repete indefinidamente; respeitar duração programada. Comparação de notas é somente leitura. Rigor do Implacável não é personalizável.
+
+5.82: preferência de notas altera consultas, não fatos nem avaliações definitivas. Novos fechamentos usam perfil efetivo na data e notas semanais originais independentes da preferência. Histórico de mensagens/eventos/recompensas sincronizado por chaves estáveis; não rerrolar por recarga. Sessão adicional abre formulário existente para confirmação, nunca é inserida sem escolha. Não disparar eventos em cronômetro ativo ou modal aberto.

@@ -165,3 +165,5 @@ Testes específicos: tests/boss-personality.test.mjs e tests/browser-boss-person
 5.80: validar alternância de ambientação em claro/escuro, restauração do tema habitual, reativação, redução de movimento, edição de notas (digitação, deleção, colagem, blur), sons de cronômetro, mudo e prioridade de alarmes. Sons sintetizados localmente; navegador pode exigir gesto para liberar reprodução.
 
 5.81: testar seletor em desktop/mobile, ausência de editor de tom no Implacável, tema global inalterado, reativação, notas armazenadas imutáveis, pausa imediata/retomada, pausas programadas, aviso prolongado único, mudo e efeitos reduzidos. Não confundir teste simulado com Chromium real.
+
+5.82: verificar alternância repetida da perspectiva, snapshots byte a byte, consultas/semana, relatório, fontes, não repetição, modo sem perfil ativo, recompensa sem vazamento e evento limitado, disponibilidade, descanso, cronômetro e sincronização. Verificar fluxo em navegador real separadamente do teste simulado. Sem alteração do banco.

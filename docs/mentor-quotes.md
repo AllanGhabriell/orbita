@@ -32,3 +32,6 @@ Trechos de obras identificáveis em tradução livre. Não use citações de aut
 
 - **Sun Tzu · A arte da guerra, IV** — O exército vitorioso vence primeiro e só então procura a batalha. ([Lionel Giles, tradução de referência](https://en.wikisource.org/wiki/The_Art_of_War_(Giles)/Tactical_dispositions)). Tradução livre.
 - **Sun Tzu · A arte da guerra, I** — Por método e disciplina entende-se a organização do exército em suas subdivisões adequadas. ([Lionel Giles, tradução de referência](https://classics.mit.edu/Tzu/artwar.html)). Tradução livre de trecho.
+
+## Ampliação 5.82
+142 entradas novas no catálogo stage4.js, 108 autorais identificadas como Orientador · Órbita e 34 referências históricas/bíblicas. As entradas carregam fonte clicável quando atribuídas a uma obra; traduções livres de fontes textuais. Exemplos: Sêneca, Sobre a brevidade da vida I (StoicSource); Schopenhauer, Sobre o pensamento independente (Project Gutenberg 11945); Sun Tzu, A arte da guerra III (Gutenberg 17405); Roosevelt, Citizenship in a Republic (Biblioteca Presidencial); Aristóteles, Ética a Nicômaco I.7; Nietzsche, Crepúsculo dos ídolos 12; Clausewitz, Da guerra I.7; Platão, A República II.377a. Referências bíblicas por livro/capítulo/versículo, não atribuir frases virais a figuras históricas. Consulte catálogo para IDs e URLs exatos.

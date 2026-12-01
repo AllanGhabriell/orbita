@@ -35,7 +35,7 @@ assert.equal(V.mentorVisualData().current.from,at(-150));
 assert.match(V.mentorPanel(),/NOTA GERAL/);
 assert.equal(V.mentorWeek(d).score,null,"nota semanal separada");
 set(-139,{minutes:120,rating:95});V.model.closed[at(-139)].reviewRating.rate=null;
- assert.equal(V.mentorPeriod(at(-139),at(-139)).grade,null,"ausência de nota definitiva armazenada não é substituída");
+ V.model.settings.evaluationMode="historical";assert.equal(V.mentorPeriod(at(-139),at(-139)).grade,null,"ausência de nota definitiva armazenada não é substituída na perspectiva histórica");V.model.settings.evaluationMode="current";assert.ok(Number.isFinite(V.mentorPeriod(at(-139),at(-139)).grade));
  delete V.model.closed[at(-139)];
  const before=JSON.stringify(V.model.closed);
 assert.equal(V.mentorOverall().score,old);
@@ -46,12 +46,12 @@ assert.equal(improved.execution.h.miss,1);assert.equal(improved.execution.h.done
 assert.equal(improved.rows.length,11);
 assert.ok(V.mentorAnalysis().items.some(i=>i.key==="habit-trajectory"));
 const score=improved.score, snapshots=JSON.stringify(V.model.closed);
-const consult=V.mentorPeriod(at(-10),at(-1));
-assert.equal(consult.grade,95);assert.equal(consult.best.score,95);assert.equal(consult.worst.score,95);
+V.model.settings.evaluationMode="historical";const consult=V.mentorPeriod(at(-10),at(-1));
+assert.equal(consult.grade,95);assert.equal(consult.best.score,95);assert.equal(consult.worst.score,95);V.model.settings.evaluationMode="current";
 assert.equal(V.mentorOverall().score,score);assert.equal(JSON.stringify(V.model.closed),snapshots);
 assert.throws(()=>V.mentorPeriod(at(-1),at(1)),/datas válidas/);
-const historical=V.mentorPeriod(at(-150),at(-120));
-assert.equal(historical.grade,60);assert.equal(historical.rows.length,1);
+V.model.settings.evaluationMode="historical";const historical=V.mentorPeriod(at(-150),at(-120));
+assert.equal(historical.grade,60);assert.equal(historical.rows.length,1);V.model.settings.evaluationMode="current";
 V.actions.mentorConsult({dataset:{period:"month"}});assert.match(V.mentorPanel(),/Melhor dia avaliado/);
 V.actions.mentorOpen();assert.doesNotMatch(V.mentorPanel(),/Melhor dia avaliado/);
 // Independent, context-sensitive rest patterns.

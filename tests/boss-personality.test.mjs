@@ -79,3 +79,7 @@ const q1=V.selectQuote("challenge","hard",C.today());V.rememberQuote(q1,C.today(
 assert.equal(V.selectQuote("challenge","strict",C.today()).id,q1.id);
 const tomorrow=C.addDays(C.today(),1);assert.ok(V.selectQuote("challenge","hard",tomorrow).id!==q1.id);
 assert.equal(V.frameOptions(),"");assert.equal(V.frameChoice(),"");assert.equal(V.commandCandidate(C.today(),0),null);
+
+const priorClosed=V.model.closed;V.model.closed={};V.model.settings.strictness="hard";
+for(let i=1;i<=7;i++){const d=C.addDays(C.today(),-i),snap=V.capture(d);snap.confirmed=new Date().toISOString();snap.pause=null;snap.availability={mode:"hours",hours:8};snap.availableMin=480;snap.studies=[{id:"earned-"+i,status:"done",actualMin:90,plannedMin:90}];snap.result.actualStudyMin=90;snap.result.recordedStudies=1;snap.reviewRating={profile:"hard",rate:95};V.model.closed[d]=snap;}
+assert.equal(V.awardCommandReward(),"honor");assert.equal(V.awardCommandReward(),null);assert.ok(V.frameOptions().includes("Honra ao mérito"));assert.ok(!V.frameOptions().includes("data-frame=\"command\""));V.actions.commandFrame({dataset:{frame:"honor"}});assert.equal(V.frameChoice(),"honor");V.model.settings.strictness="firm";assert.equal(V.frameChoice(),"honor");V.model.closed=priorClosed;
