@@ -67,7 +67,8 @@ try{
  assert.equal(await pc.evaluate(()=>window.OrbitaCore.state.reminders.length),1);
  await pc.close();
  const phone=await setup(true);await create(phone,"Lembrete móvel");
- await phone.waitForSelector('[data-action="undoToast"]',{visible:true});await remove(phone);
+ assert.equal(await phone.$('[data-action="undoToast"]'),null,"creation does not offer mobile undo");
+ await remove(phone);
  await phone.waitForSelector('[data-action="undoToast"]',{visible:true});
  await phone.evaluate(()=>document.activeElement?.blur());await chord(phone);
  assert.equal(await phone.evaluate(()=>window.OrbitaCore.state.reminders.length),0);
@@ -75,6 +76,10 @@ try{
  await phone.waitForFunction(()=>window.OrbitaCore.state.reminders.length===1,{timeout:5000});
  assert.equal(await phone.evaluate(()=>window.OrbitaCore.state.reminders[0].title),"Lembrete móvel");
  assert.equal(await phone.$('[data-action="undoToast"]'),null);
+ await phone.click("[data-s8-card]");await phone.waitForSelector('[data-s8="edit"]',{visible:true});await phone.click('[data-s8="edit"]');await phone.waitForSelector("#s8-note-form");
+ await phone.type('#s8-note-form input[name="title"]'," editado");await phone.click('#s8-note-form button[type="submit"]');
+ await phone.waitForFunction(()=>window.OrbitaCore.state.reminders[0]?.title.endsWith(" editado"));
+ await new Promise(r=>setTimeout(r,100));assert.equal(await phone.$('[data-action="undoToast"]'),null,"editing does not offer mobile undo");
  await phone.close();
  console.log("OK: atalhos PC, edição nativa, exclusão/recuperação e oferta móvel.");
 }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}

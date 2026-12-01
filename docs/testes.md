@@ -30,4 +30,4 @@ Dados vazios, zero e ausência; dias fechados, recarga/offline, primeiro acesso,
 
 Não presumir sucesso pelo nome de teste. CI e Pages independentes. Para documentação apenas, validar links, estrutura, preservação de blobs históricos e diff sem código; não alegar suíte funcional executada.
 
-Histórico global: `undo-history.test.mjs` valida criação, exclusão, anexos, conversão, reversão múltipla, falha de persistência, marcadores de auditoria e bloqueios. Ainda validar atalhos/edição nativa, aviso móvel, arraste, todas as telas e sincronização real em Chromium/dispositivos.
+Histórico global: `undo-history.test.mjs` valida criação, exclusão, anexos, conversão, reversão múltipla, falha de persistência, marcadores de auditoria e bloqueios. Ainda validar atalhos/edição nativa, aviso móvel exclusivo de exclusão efetiva (sem aviso em criação, edição, arquivamento ou conversão), arraste, todas as telas e sincronização real em Chromium/dispositivos.

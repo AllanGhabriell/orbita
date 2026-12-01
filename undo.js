@@ -1,4 +1,40 @@
 "use strict";
+// Mobile recovery requires both an explicit deletion command and a persisted removal.
+function deletionIntent(ev){
+ const t=ev.target;
+ if(ev.type==="keydown")return ev.key==="Delete"&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!!t?.closest?.("#s8-panel");
+ if(ev.type==="submit")return t?.getAttribute?.("id")==="org-study-form"&&t.dataset?.act==="deleteFolder";
+ if(ev.type!=="click")return false;
+ const d=t?.closest?.("button,[data-orb-delete]")?.dataset||{};
+ return d.orbDelete==="true"||
+  ["confirmDelete","confirmDeleteBlock","removePause"].includes(d.s2)||
+  ["confirmDeleteCycle","confirmDeleteSubject","confirmDeleteTopic","confirmDeleteMethod","confirmDeleteSession","planConfirmRemove","planConfirmRemoveSelected"].includes(d.s3)||
+  ["deleteStep","deleteBusy"].includes(d.s6)||
+  ["deletePause","discard"].includes(d.s7)||
+  d.s8==="remove"||
+  ["diaryDelete","cancelMessage","eraseConfirmed"].includes(d.agenda);
+}
+function actualRemoval(changes, beforeAudit=[], afterAudit=[]){
+ const decode=v=>v===undefined?undefined:JSON.parse(v);
+ const ids=(x,out=new Set())=>{
+  if(!x||typeof x!=="object")return out;
+  if(typeof x.id==="string"&&x.id)out.add(x.id);
+  for(const v of Object.values(x))ids(v,out);
+  return out;
+ };
+ const removedKey=(a,b)=>!!a&&typeof a==="object"&&!Array.isArray(a)&&Object.keys(a).some(k=>!b||!Object.hasOwn(b,k));
+ for(const c of changes){
+  if(!/^(goals$|reminders$|availability\.(periods|overrides)$|extension\.busy(Weekly|Dates)$|planner\.(blocks|entries|dayPauses|dayJournal|futureMessages|overrides)$|studies\.(cycles|subjects|methods|sessions|topics|templates|folders)$|timing\.records$)/.test(c.path))continue;
+  const a=decode(c.before),b=decode(c.after),old=ids(a),next=ids(b);
+  if([...old].some(id=>!next.has(id)))return true;
+  if(["availability.overrides","planner.dayPauses","planner.futureMessages","timing.records"].includes(c.path)&&removedKey(a,b))return true;
+  if(c.path==="planner.dayJournal"&&Object.keys(a||{}).some(k=>a[k]?.note&&!b?.[k]?.note))return true;
+  if(c.path==="timing.records"&&Object.keys(a||{}).some(k=>(a[k]?.pauses?.length||0)>(b?.[k]?.pauses?.length||0)))return true;
+ }
+ // Deleting only one/future recurring occurrence may leave the entity ID intact.
+ const previous=JSON.parse(beforeAudit[0]||"[]"),current=JSON.parse(afterAudit[0]||"[]");
+ return current.slice(previous.length).some(e=>e.kind==="entry_deleted"&&["one","future"].includes(e.scope));
+}
 function createHistory(root, persist, opts={}) {
  const paths=["goals","primaryGoalId","availability.weekly","availability.overrides","availability.periods","extension.busyWeekly","extension.busyDates","planner.blocks","planner.entries","planner.records","planner.overrides","planner.dayPauses","planner.routineExceptions","planner.futureMessages","planner.dayJournal","planner.registryArchive","planner.registryPinned","studies.cycles","studies.subjects","studies.methods","studies.sessions","studies.topics","studies.templates","studies.folders","timing.records","reminders","reminderUi.manualOrder","reminderUi.orderMode","reminderUi.width","reminderUi.height","reminderUi.zoom","reminderUi.locked","settings.theme","settings.motion","settings.visibilityControls","settings.seasonal"];
  const fixed=["planner.closedDays","planner.erasedEntries","evolution.closed","evolution.weekRatings","evolution.events"];
@@ -45,14 +81,14 @@ function createHistory(root, persist, opts={}) {
   }
   const size=changes.reduce((n,c)=>n+(c.before?.length||0)+(c.after?.length||0),0);
   if(size>6000000){clear();return null;}
-  const entry={id:t.id,changes,guard:after,domains,revision:0,at:now(),label:t.label||"Alteração realizada",size,serial:++serial};
+  const entry={id:t.id,changes,guard:after,domains,revision:0,at:now(),label:t.label||"Alteração realizada",deletion:t.deletionIntent&&actualRemoval(changes,before.audit,after.audit),size,serial:++serial};
   // Guard contains only immutable fields, not a full document or attachments.
   entry.guard={first:after.first,fixed:after.fixed};
   undo.push(entry);redo=[];
   while(undo.length>40||undo.reduce((n,x)=>n+x.size,0)>6000000)undo.shift();
   return entry;
  }
- function begin(){finish();pending={before:last,after:null,id:id(),label:""};}
+ function begin(deletion=false){finish();pending={before:last,after:null,id:id(),label:"",deletionIntent:deletion===true};}
  function prepare(){
   if(!pending||replaying)return;
   const current=snapshot(root);
@@ -115,18 +151,19 @@ function installUndo(window,document){
  const blocked=target=>editable(target)||!!document.querySelector?.('#modal-host [role="dialog"],#modal-host .modal')||!!window.getSelection?.()?.toString();
  function mobileUndo(){
   const token=mobileTarget;mobileTarget=null;
-  if(!mobile()||!token||Date.now()>token.until||!h.undo(token.id))throw Error("Não foi possível desfazer esta alteração com segurança.");
+  if(!mobile()||!token||Date.now()>token.until||h.latest?.deletion!==true||!h.undo(token.id))throw Error("Não foi possível desfazer esta alteração com segurança.");
   C.render();
  }
  function finish(){
   if(timer!==null){window.clearTimeout(timer);timer=null;}
   const entry=h.finish();
-  if(entry&&mobile()){
+  if(mobileTarget&&(h.latest?.id!==mobileTarget.id||!mobile())){mobileTarget=null;C.dismissUndoToast?.();}
+  if(entry?.deletion&&mobile()){
    mobileTarget={id:entry.id,until:Date.now()+10000};
-   C.notify(entry.label,mobileUndo);
+   C.notify(entry.label==="Alteração realizada"?"Item excluído.":entry.label,mobileUndo);
   }
  }
- function invalidate(){if(timer!==null)window.clearTimeout(timer);timer=null;mobileTarget=null;h.invalidate();}
+ function invalidate(){if(timer!==null)window.clearTimeout(timer);timer=null;mobileTarget=null;C.dismissUndoToast?.();h.invalidate();}
  function capture(ev){
   if(window.OrbitaBootState!=="ready")return;
   if(ev.type==="keydown"){
@@ -143,7 +180,7 @@ function installUndo(window,document){
   }
   if(ev.type==="click"&&ev.target?.closest?.('[data-action="undoToast"],[data-nav],[data-section-route],[data-pref-section]')){finish();return;}
   if(ev.type==="click"&&!ev.target?.closest?.("button,[data-action],[data-s2],[data-s3],[data-s4],[data-s6],[data-s7],[data-s8],[data-agenda],[data-org]"))return;
-  finish();h.begin();timer=window.setTimeout(finish,0);
+  finish();h.begin(deletionIntent(ev));timer=window.setTimeout(finish,0);
  }
  const api={mobile,mobileUndo,prepare:()=>h.prepare(),saved:json=>h.saved(json),note:m=>h.note(m),invalidate,effectiveEvents,inspect:h};
  window.OrbitaUndo=api;
@@ -151,4 +188,4 @@ function installUndo(window,document){
  window.addEventListener("storage",ev=>{if(ev.key==="orbita:stage1:v1"||ev.key===null)invalidate();});
  window.OrbitaBootReady?.then(()=>invalidate());
 }
-if(typeof window!=="undefined"){window.OrbitaUndoFactory={createHistory,effectiveEvents,installUndo};installUndo(window,document);}
+if(typeof window!=="undefined"){window.OrbitaUndoFactory={createHistory,effectiveEvents,installUndo,deletionIntent,actualRemoval};installUndo(window,document);}

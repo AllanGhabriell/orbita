@@ -1,6 +1,6 @@
 # 6.01 — histórico de ações (candidato)
 
-- Motor transversal de desfazer/refazer no computador e oferta móvel de 10 segundos, por operação local elegível.
+- Motor transversal de desfazer/refazer no computador e oferta móvel de 10 segundos exclusivamente após exclusão efetiva e reversível; criação, edição e arquivamento sem oferta móvel.
 - Preserva anexos, vínculos, IDs e trilha de auditoria; recusa reversão quando há fechamento, exclusão definitiva, alteração externa ou cronometragem incompatível.
 - Exclusão definitiva de foco/tarefa, retificações definitivas e operações assíncronas não foram convertidas para reversão global nesta etapa.
 
