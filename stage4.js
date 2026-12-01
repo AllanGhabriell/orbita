@@ -578,7 +578,7 @@ const bossDescriptions={gentle:"Cobra resultados com atenção à adaptação e 
 const bossColors={gentle:"#368C78",firm:"#397DCB",strict:"#8263C1",hard:"#BE3947"};
 let ratingProfile=null,admission=null,activationTimer=null;
 const profileValid=p=>Object.hasOwn(bossNames,p);
-function bossHistory(){return Array.isArray(ev.mentor.profileEvents)?ev.mentor.profileEvents.filter(e=>profileValid(e.profile)&&validDate(e.date)&&validDate(e.effective)&&Number.isFinite(Date.parse(e.at))).sort((a,b)=>a.at.localeCompare(b.at)||Number(a.seq||0)-Number(b.seq||0)):[];}
+function bossHistory(){return Array.isArray(ev.mentor.profileEvents)?ev.mentor.profileEvents.filter(e=>e&&profileValid(e.profile)&&validDate(e.date)&&validDate(e.effective)&&Number.isFinite(Date.parse(e.at))).sort((a,b)=>a.at.localeCompare(b.at)||Number(a.seq||0)-Number(b.seq||0)):[];}
 function profileForDate(date){return bossHistory().filter(e=>e.effective<=date).at(-1)?.profile||null;}
 function withProfile(profile,fn){const old=ratingProfile;ratingProfile=profileValid(profile)?profile:null;try{return fn();}finally{ratingProfile=old;}}
 function datedRating(snap,final){const profile=profileForDate(snap.date)||mentorTone();return withProfile(profile,()=>({...reviewTone(snap,final),profile}));}
@@ -586,17 +586,17 @@ function bossOperation(){const op=ev.mentor.operation;return op&&validDate(op.en
 function bossRobot(profile){const color=bossColors[profile]||bossColors.firm;const eyes=profile==="hard"?'<path d="M9 11l5 2v3l-5-2zm10 2 5-2v3l-5 2z"/>':profile==="strict"?'<path d="M9 11l5 1v4H9zm10 1 5-1v5h-5z"/>':profile==="gentle"?'<path d="M9 15q2.5-6 5 0m5 0q2.5-6 5 0" fill="none" stroke="currentColor" stroke-width="2"/>':'<rect x="9" y="11" width="5" height="6" rx="2"/><rect x="19" y="11" width="5" height="6" rx="2"/>';return '<svg class="s4-boss-robot" style="color:'+color+'" viewBox="0 0 33 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="7" width="25" height="18" rx="7"/><path d="M16.5 7V3M1 13v6m31-6v6M12 28h9"/></g><g fill="currentColor">'+eyes+'<circle cx="16.5" cy="2.5" r="2"/><rect x="13" y="20" width="7" height="1.5" rx=".7"/></g></svg>';}
 function bossIdentity(profile){return '<span class="s4-boss-identity">'+bossRobot(profile)+'<span>'+E(bossNames[profile]||"Orientador não identificado")+'</span></span>';}
 function bossRecurring(){const days=new Set(bossHistory().filter(e=>e.kind==="change"&&(e.profile==="hard"||e.from==="hard")&&e.date>=add(today(),-28)).map(e=>e.date));return days.size>=4&&(!ev.mentor.lastChallenge||ev.mentor.lastChallenge<add(today(),-21));}
-function setBoss(profile,{operation=false}={}){
+function setBoss(profile,{operation=false,effective=add(today(),1)}={}){
  if(!profileValid(profile))return false;
  const old=profileValid(ev.settings.strictness)?ev.settings.strictness:"firm";
  if(old===profile&&!operation)return false;
- if(!bossHistory().length)ev.mentor.profileEvents=[{kind:"baseline",profile:old,date:today(),effective:today(),at:now(),seq:0}];
- if(old!==profile){ev.mentor.profileEvents.push({kind:"change",from:old,profile,date:today(),effective:add(today(),1),at:now(),seq:ev.mentor.profileEvents.length});ev.settings.strictness=profile;}
- if(operation){ev.mentor.operation={start:today(),end:add(today(),7),previous:old==="hard"?"strict":old};ev.mentor.lastChallenge=today();}
+ if(!bossHistory().length)ev.mentor.profileEvents=[{kind:"baseline",profile:old,date:today(),effective:first(),at:now(),seq:0}];
+ if(old!==profile){ev.mentor.profileEvents.push({kind:"change",from:old,profile,date:today(),effective,at:now(),seq:ev.mentor.profileEvents.length});ev.settings.strictness=profile;}
+ if(operation){const prior=old==="hard"?bossHistory().filter(e=>e.kind==="change"&&e.profile==="hard").at(-1)?.from:old;ev.mentor.operation={start:add(today(),1),end:add(today(),8),previous:profileValid(prior)&&prior!=="hard"?prior:"strict"};ev.mentor.lastChallenge=today();}
  else if(old==="hard"&&profile!=="hard"&&ev.mentor.operation&&!ev.mentor.operation.ended){ev.mentor.operation={...ev.mentor.operation,ended:today(),end:today()};}
  C.save();C.render();window.OrbitaStage7?.inspect?.syncBossTrack?.();return true;
 }
-function finishBossOperation(){const op=ev.mentor.operation;if(!op||op.ended||!validDate(op.end)||today()<op.end||ev.settings.strictness!=="hard")return false;ev.mentor.operation={...op,ended:today()};setBoss(profileValid(op.previous)&&op.previous!=="hard"?op.previous:"strict");return true;}
+function finishBossOperation(){const op=ev.mentor.operation;if(!op||op.ended||!validDate(op.end)||today()<op.end||ev.settings.strictness!=="hard")return false;ev.mentor.operation={...op,ended:today()};setBoss(profileValid(op.previous)&&op.previous!=="hard"?op.previous:"strict",{effective:op.end});C.notify("Operação concluída. Mantenha o padrão conquistado.");return true;}
 function bossActivation(){if(ev.settings.bossEffects!==false&&document.body?.classList?.add){document.body.classList.remove?.("s4-boss-activation");document.body.classList.add("s4-boss-activation");clearTimeout(activationTimer);activationTimer=setTimeout(()=>document.body.classList.remove?.("s4-boss-activation"),2400);}if(ev.settings.bossSound!==false)window.OrbitaStage7?.inspect?.bossCue?.();C.notify("Protocolo Implacável ativado.");}
 function admissionView(step=0,operation=false){
  admission={step,operation};
@@ -628,7 +628,7 @@ function recommendBoss(){
  if(mean(a)>=78&&a.length>=4)return {profile:"strict",reason:"Sua constância permite uma cobrança mais exigente."};
  return {profile:"firm",reason:"Consolide a execução com uma cobrança equilibrada."};
 }
-function bossSuggestion(){if(ev.settings.bossSuggestions===false||ev.settings.mentorEnabled===false||bossOperation()||ev.mentor.suggestionDismissed>=add(today(),-14))return "";const s=recommendBoss();if(!s||s.profile===mentorTone())return "";return '<details class="pref-details s4-boss-suggestion"><summary>Perfil recomendado</summary><div class="pref-detail-body">'+bossIdentity(s.profile)+'<p>'+E(s.reason)+'</p><button class="btn small" data-s4="bossSuggested" data-profile="'+A(s.profile)+'">Conhecer</button> <button class="btn small ghost" data-s4="bossDismiss">Agora não</button></div></details>';}
+function bossSuggestion(){if(ev.settings.bossSuggestions===false||ev.settings.mentorEnabled===false||bossOperation()||ev.mentor.suggestionDismissed>=add(today(),-14))return "";const changes=new Set(bossHistory().filter(e=>e.kind==="change"&&e.date>=add(today(),-21)).map(e=>e.date));const advisory=changes.size>=6?'<p class="note">Mudanças frequentes de comando dificultam a comparação das avaliações. Mantenha o perfil que melhor acompanha sua rotina.</p>':"";const s=recommendBoss();if(!s||s.profile===mentorTone())return advisory;return advisory+'<details class="pref-details s4-boss-suggestion"><summary>Perfil recomendado</summary><div class="pref-detail-body">'+bossIdentity(s.profile)+'<p>'+E(s.reason)+'</p><button class="btn small" data-s4="bossSuggested" data-profile="'+A(s.profile)+'">Conhecer</button> <button class="btn small ghost" data-s4="bossDismiss">Agora não</button></div></details>';}
 
 const mentorTone=()=>ratingProfile||(profiles[ev.settings.strictness]?ev.settings.strictness:"firm");
 const cfg=()=>profiles[mentorTone()];
@@ -1218,6 +1218,8 @@ function mentorUnreadCount(){return mentorNoticeEligible()?1:0;}
 function mentorUnread(){return mentorUnreadCount()>0;}
 function mentorNotice(){
  if(!mentorNoticeEligible())return "";
+ const suggested=ev.settings.bossSuggestions!==false&&mentorTone()!=="hard"&&!bossOperation()&&!(ev.mentor.suggestionDismissed>=add(today(),-14))?recommendBoss():null;
+ if(suggested?.profile==="hard")return '<aside class="card evo-mentor-message evo-mentor-note" aria-label="Lembrete do Orientador"><div class="evo-mentor-copy"><strong>Uma mudança de comando</strong><p>'+E(suggested.reason)+'</p><div class="row"><button class="btn small ghost" data-s4="bossSuggested" data-profile="hard">Conhecer</button><button class="btn small ghost" data-s4="bossDismiss">Agora não</button></div></div></aside>';
  return '<aside class="card evo-mentor-message evo-mentor-note" aria-label="Lembrete do Orientador"><div class="evo-mentor-copy"><strong>Há algum tempo não conversamos.</strong><p>Quando puder, vamos rever seu desempenho.</p><div class="row"><button class="btn small ghost" data-s4="mentorOpen">Consultar</button><button class="btn small ghost" data-s4="mentorDismiss">Agora não</button></div></div></aside>';
 }
 function mentorVisualData(){
@@ -1496,7 +1498,7 @@ function reportRow(left,right){return '<div class="row-between evo-row"><span>'+
 function mentorPreferences(){
  const enabled=ev.settings.mentorEnabled!==false,notices=ev.settings.mentorNotices!==false;
  return '<section class="card pref-card"><div class="card-head"><h2>Orientador</h2>'+C.prefSwitch("s4-mentor-enabled","Ativar Orientador",enabled)+'</div>'+
- (enabled?C.prefRow("Personalidade",bossIdentity(mentorTone())+C.prefSelect("s4-tone",Object.entries(bossNames),ev.settings.strictness,"Personalidade"))+
+ (enabled?C.prefRow("Personalidade",bossRobot(mentorTone())+C.prefSelect("s4-tone",Object.entries(bossNames),ev.settings.strictness,"Personalidade"))+
  '<details class="pref-details"><summary>Conhecer personalidades</summary><div class="pref-detail-body">'+Object.keys(bossNames).map(p=>'<div class="s4-boss-info">'+bossIdentity(p)+'<p>'+E(bossDescriptions[p])+'</p></div>').join("")+'</div></details>'+C.prefRow("Sugestões de personalidade",C.prefSwitch("s4-bossSuggestions","Sugestões de personalidade",ev.settings.bossSuggestions!==false))+C.prefRow("Efeitos especiais",C.prefSwitch("s4-bossEffects","Efeitos especiais",ev.settings.bossEffects!==false))+C.prefRow("Som de ativação",C.prefSwitch("s4-bossSound","Som de ativação",ev.settings.bossSound!==false))+C.prefRow("Trilha durante o estudo",C.prefSwitch("s4-bossTrack","Trilha durante o estudo",ev.settings.bossTrack===true))+(bossOperation()?'<p class="note">Compromisso Implacável até '+E(fmt(bossOperation().end,false))+'. <button class="btn small ghost" data-s4="bossLeavePrompt">Encerrar</button></p>':"")+bossSuggestion()+
  C.prefRow("Avisos discretos",C.prefSwitch("s4-mentor-notices","Avisos discretos",notices))+
  (notices?C.prefRow("Frequência",C.prefSelect("s4-mentor-interval",[3,7,14,30].map(n=>[n,n+" dias"]),Number(ev.settings.mentorInterval||7),"Frequência")):""):"")+

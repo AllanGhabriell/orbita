@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import vm from "node:vm";
+const code=file=>readFileSync(new URL("../"+file,import.meta.url),"utf8");
+const store=new Map(),nodes=new Map(),handlers={},calls=[];
+let counter=0;
+function el(id){
+ if(!nodes.has(id))nodes.set(id,{id,innerHTML:"",textContent:"",title:"",scrollTop:0,dataset:{},style:{},isConnected:true,
+ classList:{add(){},remove(){},toggle(){}},setAttribute(){},removeAttribute(){},addEventListener(){},focus(){},
+ querySelector(){return {addEventListener(){},focus(){},value:""}}});
+ return nodes.get(id);
+}
+const document={body:{dataset:{},classList:{toggle(){}}},getElementById:el,querySelectorAll(){return[]},
+querySelector(){return {content:""}},addEventListener(name,fn){(handlers[name]??=[]).push(fn);}};
+const window={matchMedia:()=>({matches:false}),addEventListener(){}},location={hash:"#inicio"};
+let testClockOffset=0;
+class TestDate extends Date{constructor(...args){super(...(args.length?args:[Date.now()+testClockOffset]));}static now(){return Date.now()+testClockOffset;}}
+const ctx={document,window,location,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},
+history:{replaceState(a,b,h){location.hash=h}},crypto:{randomUUID:()=>("generated-"+(++counter))},
+setTimeout:()=>1,clearTimeout(){},requestAnimationFrame(){},structuredClone,FormData:class{},Date:TestDate,Intl,console};
+vm.createContext(ctx);
+for(const file of ["app.js","stage2.js","stage3.js","stage4.js"])vm.runInContext(code(file),ctx,{filename:file});
+const C=window.OrbitaCore, P=window.OrbitaStage2.inspect, T=window.OrbitaStage3.inspect, V=window.OrbitaStage4.inspect;
+const date=C.today(),previous=C.addDays(date,-1);
+const form=x=>({get:k=>x[k]??null,getAll:k=>Array.isArray(x[k])?x[k]:x[k]===undefined?[]:[x[k]],has:k=>Object.hasOwn(x,k)});
+assert.equal(Object.keys(V.model.closed).length,0,"nada pré-fechado");
+assert.equal(V.pendingDates().length,0,"primeiro dia da conta não tem backlog");
+assert.ok(el("view").innerHTML.includes("Primeiro, sua disponibilidade"),"onboarding permanece vazio");
+
+
+const initial=JSON.stringify(V.model.closed);
+V.model.settings.strictness="strict";
+V.requestBoss("hard");
+assert.equal(V.model.settings.strictness,"strict","cancelamento não troca perfil");
+V.actions.bossNext();V.actions.bossNext();
+assert.throws(()=>V.actions.bossAccept(),/Confirme/);
+for(const k of ["one","two","three"])el("s4-boss-term-"+k).checked=true;
+V.actions.bossAccept();
+assert.equal(V.model.settings.strictness,"hard");
+assert.equal(V.profileForDate(date),"strict");
+assert.equal(V.profileForDate(C.addDays(date,1)),"hard");
+for(let i=0;i<20;i++){V.setBoss("firm");V.setBoss("hard");}
+assert.equal(V.bossRecurring(),false);
+V.requestBoss("strict");assert.equal(V.model.settings.strictness,"strict");
+assert.equal(JSON.stringify(V.model.closed),initial);
+V.setBoss("hard",{operation:true});assert.ok(V.model.mentor.operation);
+V.requestBoss("strict");assert.equal(V.model.settings.strictness,"hard","confirmação durante compromisso");
+V.actions.bossLeave({dataset:{profile:"strict"}});assert.equal(V.model.settings.strictness,"strict");
+assert.equal(V.model.mentor.operation.end,date);
+V.setBoss("hard",{operation:true});const end=V.model.mentor.operation.end;
+testClockOffset=9*86400000;assert.equal(V.finishBossOperation(),true);
+assert.equal(V.model.settings.strictness,"strict");assert.equal(V.profileForDate(end),"strict");
+assert.equal(V.finishBossOperation(),false);
+assert.equal(JSON.stringify(V.model.closed),initial);
+console.log("5.79: admissão, cancelamento, alternâncias, saída e expiração do compromisso.");

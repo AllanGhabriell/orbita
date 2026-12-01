@@ -7,7 +7,7 @@ const root=C.state;
 const timing=root.timing&&typeof root.timing==="object"?root.timing:(root.timing={});
 if(!timing.records||typeof timing.records!=="object"||Array.isArray(timing.records))timing.records={};
 if(!timing.settings||typeof timing.settings!=="object")timing.settings={};
-const defaults={mode:"continuous",goalMin:90,blockMin:25,restMin:5,pauseMinutes:10,repeatPause:true,finishSound:"orbita",pauseSound:"digital",volume:65,visual:true,desktopNotifications:false,loopFinish:true,loopPause:true,alarmIdleMinutes:15,inactivityWarningMinutes:60,autoPauseMinutes:10,pauseReminderMode:"off"};
+const defaults={mode:"continuous",goalMin:90,blockMin:25,restMin:5,pauseMinutes:10,repeatPause:true,finishSound:"orbita",pauseSound:"digital",volume:65,bossVolume:35,pauseIntervalSeconds:20,visual:true,desktopNotifications:false,loopFinish:true,loopPause:true,alarmIdleMinutes:15,inactivityWarningMinutes:60,autoPauseMinutes:10,pauseReminderMode:"off"};
 for(const [k,v] of Object.entries(defaults))if(timing.settings[k]===undefined)timing.settings[k]=v;
 if(!timing.active||typeof timing.active!=="object")timing.active=null;
 const E=C.esc,A=C.attr, $=id=>document.getElementById(id);
@@ -32,14 +32,14 @@ function settings(){
  return timing.settings;
 }
 function persist(){C.save();}
-function audioUnlock(){try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(AudioCtx){audioContext=audioContext||new AudioCtx();audioContext.resume?.().catch(()=>{});}}catch{}}
+function audioUnlock(){try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(AudioCtx){audioContext=!audioContext||audioContext.state==="closed"?new AudioCtx():audioContext;audioContext.resume?.().catch(()=>{});}}catch{}}
 
 let bossSource=null,bossGain=null,bossCueSource=null,previewAudio=null,previewToneNodes=[];
 function stopBossTrack(){try{bossSource?.stop();bossSource?.disconnect();bossGain?.disconnect();}catch{}bossSource=null;bossGain=null;}
 function bossBuffer(loop){const rate=audioContext.sampleRate||22050,seconds=loop?8:2.4,b=audioContext.createBuffer(1,Math.round(rate*seconds),rate),d=b.getChannelData(0),notes=[130.81,130.81,196,155.56,130.81,196,174.61,130.81];for(let i=0;i<d.length;i++){const t=i/rate,beat=Math.floor(t/.5),p=t%.5,f=notes[beat%notes.length];d[i]=(.38*Math.sin(2*Math.PI*f*t)+.13*Math.sin(2*Math.PI*f*2*t))*Math.min(1,p*25)*Math.max(0,1-p/.43)+.12*Math.sin(2*Math.PI*65*t)*Math.max(0,1-p/.09);}return b;}
 function stopBossCue(){const s=bossCueSource;bossCueSource=null;if(s)try{s.stop();s.disconnect();}catch{}}
-function bossCue(){if(activeAlarm()||timing.active?.phase==="paused")return;audioUnlock();try{if(!audioContext)return;stopBossCue();stopBossTrack();const s=audioContext.createBufferSource(),g=audioContext.createGain();s.buffer=bossBuffer(false);g.gain.value=.35*Number(settings().volume)/100;s.connect(g);g.connect(audioContext.destination);bossCueSource=s;s.onended=()=>{try{s.disconnect();g.disconnect();}catch{}if(bossCueSource===s)bossCueSource=null;};s.start();}catch{}}
-function syncBossTrack(){const e=root.evolution?.settings,enabled=e?.mentorEnabled!==false&&e?.strictness==="hard"&&e?.bossTrack===true&&timing.active?.phase==="running"&&!activeAlarm()&&!bossCueSource&&!previewAudio&&!previewToneNodes.length&&Number(settings().volume)>0;if(!enabled){stopBossTrack();return;}if(bossSource){if(bossGain)bossGain.gain.value=.22*Number(settings().volume)/100;return;}if(!audioContext||audioContext.state!=="running")return;try{bossSource=audioContext.createBufferSource();bossGain=audioContext.createGain();bossSource.buffer=bossBuffer(true);bossSource.loop=true;bossGain.gain.value=.22*Number(settings().volume)/100;bossSource.connect(bossGain);bossGain.connect(audioContext.destination);bossSource.start();}catch{stopBossTrack();}}
+function bossCue(){if(activeAlarm()||timing.active?.phase==="paused")return;audioUnlock();try{if(!audioContext)return;stopBossCue();stopBossTrack();const s=audioContext.createBufferSource(),g=audioContext.createGain();s.buffer=bossBuffer(false);g.gain.value=.6*Number(settings().bossVolume)/100;s.connect(g);g.connect(audioContext.destination);bossCueSource=s;s.onended=()=>{try{s.disconnect();g.disconnect();}catch{}if(bossCueSource===s)bossCueSource=null;};s.start();}catch{}}
+function syncBossTrack(){const e=root.evolution?.settings,enabled=e?.mentorEnabled!==false&&e?.strictness==="hard"&&e?.bossTrack===true&&timing.active?.phase==="running"&&!activeAlarm()&&!bossCueSource&&!previewAudio&&!previewToneNodes.length&&Number(settings().bossVolume)>0;if(!enabled){stopBossTrack();return;}if(bossSource){if(bossGain)bossGain.gain.value=.45*Number(settings().bossVolume)/100;return;}if(!audioContext||audioContext.state!=="running")return;try{bossSource=audioContext.createBufferSource();bossGain=audioContext.createGain();bossSource.buffer=bossBuffer(true);bossSource.loop=true;bossGain.gain.value=.45*Number(settings().bossVolume)/100;bossSource.connect(bossGain);bossGain.connect(audioContext.destination);bossSource.start();}catch{stopBossTrack();}}
 function stopPreview(){if(previewAudio){try{previewAudio.pause();previewAudio.currentTime=0;}catch{}previewAudio=null;}for(const n of previewToneNodes){try{n.stop();n.disconnect();}catch{}}previewToneNodes=[];}
 function previewSelected(which){if(activeAlarm())return C.notify("Dispense o alarme ativo antes de testar.");if(timing.active?.phase==="paused")return C.notify("Retome o estudo ou encerre a pausa antes de testar.");audioUnlock();stopPreview();stopBossTrack();stopBossCue();const q=settings(),selected=q[which+"Sound"];if(selected==="none")return C.notify("Som desativado.");const data=selected==="orbita"?presetSound:selected==="custom"?q[which+"Upload"]:null;if(data){const a=new Audio(data);previewAudio=a;a.volume=Math.max(0,Math.min(1,Number(q.volume)/100));a.addEventListener("ended",()=>{if(previewAudio===a)previewAudio=null;},{once:true});a.play()?.catch(()=>{if(previewAudio===a){stopPreview();C.notify("Áudio indisponível. Selecione outro arquivo ou toque novamente.");}});}else if(selected==="custom")C.notify("Importe um áudio para testar.");else tone(selected,true);}
 function resetSound(which){const q=settings();for(const suffix of ["Upload","UploadName","UploadSeconds","UploadBytes"])delete q[which+suffix];q[which+"Sound"]=which==="finish"?"orbita":"digital";stopPreview();persist();C.render();}
@@ -104,7 +104,7 @@ function startPauseReminder(){
   pauseReminderInterval=setInterval(()=>{
    if(timing.active?.phase!=="paused"){stopPauseReminder();return;}
    tone("digital");
-  },20000);
+  },Math.max(5,Number(settings().pauseIntervalSeconds)||20)*1000);
   return;
  }
  if(mode==="continuous"){
@@ -334,7 +334,7 @@ function dismissAlarm(){
  stopAlarmAudio();stopAlarmTimeout();
  if(demoAlarm)demoAlarm=null;
  else if(timing.alarm){timing.alarm=null;persist();}
- renderAlarm();
+ renderAlarm();if(timing.active?.phase==="paused")startPauseReminder();
 }
 function silenceAlarm(){
  const a=activeAlarm();if(!a)return;
@@ -357,7 +357,7 @@ function showDemoAlarm(which="test"){
 }
 function alertUser(message,which){
  if(which==="block"){
-  C.notify(message);tone(settings().finishSound==="custom"?"bell":settings().finishSound);
+  stopBossTrack();stopBossCue();stopPreview();C.notify(message);tone(settings().finishSound==="custom"?"bell":settings().finishSound);
   void systemNotification(which,message);return;
  }
  if(!timing.active)return;
@@ -1073,7 +1073,8 @@ function settingsPanel(){
  s7SettingRow("Som de conclusão",'<select class="pref-select" id="s7-setting-finishSound" aria-label="Som de conclusão">'+soundOptions(q.finishSound)+'</select>')+
  s7SettingRow("Som de pausa",'<select class="pref-select" id="s7-setting-pauseSound" aria-label="Som de pausa">'+soundOptions(q.pauseSound)+'</select>')+
  s7SettingRow("Lembrete durante a pausa",'<select class="pref-select" id="s7-setting-pauseReminderMode" aria-label="Alarme durante toda a pausa">'+
- option("off","Desativado",q.pauseReminderMode)+option("continuous","Som contínuo até silenciar",q.pauseReminderMode)+option("interval","Apitos a cada 20 segundos",q.pauseReminderMode)+option("manual","Apito manual a cada 5 segundos",q.pauseReminderMode)+'</select>',"Opcional: silenciar não encerra a pausa. Alguns celulares impedem áudio com a tela bloqueada.")+
+ option("off","Desativado",q.pauseReminderMode)+option("continuous","Som contínuo até silenciar",q.pauseReminderMode)+option("interval","Apitos periódicos",q.pauseReminderMode)+option("manual","Apito manual a cada 5 segundos",q.pauseReminderMode)+'</select>',"Opcional: silenciar não encerra a pausa. Alguns celulares impedem áudio com a tela bloqueada.")+
+ (q.pauseReminderMode==="interval"?s7SettingRow("Intervalo dos apitos",'<select class="pref-select" id="s7-setting-pauseIntervalSeconds" aria-label="Intervalo dos apitos">'+[5,10,20,30].map(n=>option(String(n),n+" segundos",String(q.pauseIntervalSeconds))).join("")+'</select>'):"")+
  s7SettingRow("Repetir som de conclusão",s7Switch("s7-setting-loopFinish",q.loopFinish,"Repetir som de conclusão"))+
  s7SettingRow("Repetir som de pausa",s7Switch("s7-setting-loopPause",q.loopPause,"Repetir som de pausa"))+
  s7SettingRow("Desligar som por inatividade",'<select class="pref-select" id="s7-setting-alarmIdleMinutes" aria-label="Tempo até desligar alarme">'+[["0","Não desligar automaticamente"],["5","5 minutos"],["10","10 minutos"],["15","15 minutos (padrão)"],["30","30 minutos"]].map(([v,t])=>option(v,t,String(q.alarmIdleMinutes))).join("")+'</select>',"O som é silenciado; a sessão e a pausa continuam")+
@@ -1082,6 +1083,7 @@ function settingsPanel(){
  s7SettingRow("Prévia de áudio",'<div class="s7-test-actions"><button class="btn small ghost" data-s7="previewFinish">Conclusão</button><button class="btn small ghost" data-s7="previewPause">Pausa</button><button class="btn small ghost" data-s7="stopPreview">Parar</button></div>')+
  s7SettingRow("Restaurar sons",'<div class="s7-test-actions"><button class="btn small ghost" data-s7="resetFinish">Conclusão</button><button class="btn small ghost" data-s7="resetPause">Pausa</button></div>')+
  s7SettingRow("Volume",'<div class="s7-volume"><span aria-hidden="true">♪</span><input id="s7-setting-volume" aria-label="Volume do alarme" type="range" min="0" max="100" value="'+Number(q.volume)+'"></div>')+
+ s7SettingRow("Volume do Implacável",'<div class="s7-volume"><input id="s7-setting-bossVolume" aria-label="Volume do Implacável" type="range" min="0" max="100" value="'+Number(q.bossVolume)+'"></div>')+
  s7SettingRow("Efeito visual ao concluir",s7Switch("s7-setting-visual",q.visual,"Efeito visual ao concluir"))+
  '</section>'+
  '<section class="s7-setting-group s7-setting-group-wide" aria-labelledby="s7-notification-heading">'+
@@ -1189,7 +1191,7 @@ async function upload(which,file){
   if(current&&current.textContent==="Preparando áudio...")current.textContent="Selecione outro arquivo para tentar novamente.";
  }
 }
-const numeric={goalMin:[1,720],blockMin:[1,180],restMin:[1,90],pauseMinutes:[0,240],volume:[0,100],alarmIdleMinutes:[0,30],inactivityWarningMinutes:[0,120],autoPauseMinutes:[0,30]};
+const numeric={goalMin:[1,720],blockMin:[1,180],restMin:[1,90],pauseMinutes:[0,240],volume:[0,100],bossVolume:[0,100],pauseIntervalSeconds:[5,30],alarmIdleMinutes:[0,30],inactivityWarningMinutes:[0,120],autoPauseMinutes:[0,30]};
 const strings={mode:["continuous","pomodoro","custom"],finishSound:["orbita","bell","digital","soft","custom","none"],pauseSound:["orbita","bell","digital","soft","custom","none"],pauseReminderMode:["off","continuous","interval","manual"]};
 // Evita dupla contabilização se a pessoa tentar concluir/registrar a sessão com o timer ainda aberto.
 document.addEventListener("click",e=>{
@@ -1303,8 +1305,11 @@ document.addEventListener("change",e=>{
   const n=Number(el.value),[min,max]=numeric[key];
   if(!Number.isFinite(n)||n<min||n>max)return C.notify("Valor inválido.");
   if(key==="alarmIdleMinutes"&&![0,5,10,15,30].includes(n)||key==="inactivityWarningMinutes"&&![0,30,60,120].includes(n)||key==="autoPauseMinutes"&&![0,5,10,15,30].includes(n))return C.notify("Escolha um dos intervalos disponíveis.");
+  if(key==="pauseIntervalSeconds"&&![5,10,20,30].includes(n))return;
   settings()[key]=n;
-  if(key==="volume"&&timing.active?.phase==="paused"){startPauseReminder();}
+  if((key==="volume"||key==="pauseIntervalSeconds")&&timing.active?.phase==="paused"){startPauseReminder();}
+  if(key==="volume"&&activeAlarm()&&!activeAlarm().silenced)alarmSound(activeAlarm().which);
+  if(key==="bossVolume")syncBossTrack();
   if(key==="alarmIdleMinutes"){if(!autoSilenceAlarm())scheduleAlarmTimeout();}
   if(key==="inactivityWarningMinutes")inactivityPrompt=false;
   if(key==="autoPauseMinutes"&&n>0)autoPauseForInactivity();
