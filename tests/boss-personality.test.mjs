@@ -53,3 +53,11 @@ assert.equal(V.model.settings.strictness,"strict");assert.equal(V.profileForDate
 assert.equal(V.finishBossOperation(),false);
 assert.equal(JSON.stringify(V.model.closed),initial);
 console.log("5.79: admissão, cancelamento, alternâncias, saída e expiração do compromisso.");
+
+V.model.settings.strictness="hard";V.bossAppearance();
+assert.equal(document.body.dataset.bossAmbient,"red");
+V.model.settings.bossAmbient="normal";V.bossAppearance();assert.equal(document.body.dataset.bossAmbient,"normal");
+V.model.settings.strictness="firm";V.bossAppearance();assert.equal(document.body.dataset.bossAmbient,"normal");
+V.actions.bossPicker();assert.ok(el("modal-host").innerHTML.includes('data-s4="bossChoose"'));
+assert.equal(JSON.stringify(V.model.closed),initial);
+assert.equal(V.comparisonRows([]).length,0);

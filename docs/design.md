@@ -110,3 +110,6 @@ O tema claro tem identidade própria: fundo cinza-azulado, navegação diferenci
 
 ## 5.80 — Ambientação e feedback sonoro
 Implacável pode conservar fundo avermelhado enquanto ativo ou usar aparência habitual. Efeito de admissão transitório, mais expressivo sem piscadas; opções independentes, respeitando redução de movimento. Robôs e identidade continuam localizados. Diário tem textura sonora orgânica de papel, lápis e borracha; cronômetro, sons eletrônicos curtos. Não tocar a cada tecla sem limite, não reproduzir edição programática ou formatação como escrita. Sons e volumes configuráveis, sem novos controles no Início.
+
+## 5.81 — Comando localizado
+Substitui ambientação global 5.80: conservar as variáveis de tema, realçar apenas placar e assinatura do Implacável e pequeno canto do fundo. Seletor de quatro robôs em modal acessado via menu discreto; piscadas suaves com redução de movimento. Entrada vermelha temporária com rosto em aproximação; efeitos independentes. Intervenções usam modal, botões, fontes e espaçamento existentes. Outros perfis não interrompem estudos.

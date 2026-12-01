@@ -163,3 +163,5 @@ Validar browser-folder-context.test.mjs e browser-all-sections-boot.test.mjs, br
 Testes específicos: tests/boss-personality.test.mjs e tests/browser-boss-personality.test.mjs. A versão anterior 5.78 apresentou falhas em testes de navegação, sincronização simulada, fechamento e referências versionadas; não declarar toda a suíte aprovada até resolver ou verificar cada caso.
 
 5.80: validar alternância de ambientação em claro/escuro, restauração do tema habitual, reativação, redução de movimento, edição de notas (digitação, deleção, colagem, blur), sons de cronômetro, mudo e prioridade de alarmes. Sons sintetizados localmente; navegador pode exigir gesto para liberar reprodução.
+
+5.81: testar seletor em desktop/mobile, ausência de editor de tom no Implacável, tema global inalterado, reativação, notas armazenadas imutáveis, pausa imediata/retomada, pausas programadas, aviso prolongado único, mudo e efeitos reduzidos. Não confundir teste simulado com Chromium real.

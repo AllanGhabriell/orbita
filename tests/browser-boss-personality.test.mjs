@@ -32,8 +32,9 @@ try{
   await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
   await page.waitForFunction(()=>window.OrbitaBootState==="ready",{timeout:20000});
   await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:6}));C.state.evolution.settings.strictness="strict";C.state.evolution.settings.bossSound=false;C.save();C.openPreferences("mentor");});
-  await page.waitForSelector("#s4-tone");
-  await page.select("#s4-tone","hard");
+  const originalBg=await page.evaluate(()=>getComputedStyle(document.body).getPropertyValue("--bg"));
+  const choose=async profile=>{await page.click(".s4-boss-menu>summary");await page.click('[data-s4="bossPicker"]');await page.click('[data-s4="bossChoose"][data-profile="'+profile+'"]');};
+  await choose("hard");
   await page.waitForSelector('[data-s4="bossNext"]');await page.click('[data-s4="bossNext"]');await page.click('[data-s4="bossNext"]');
   await page.waitForSelector("#s4-boss-term-one");
   for(const key of ["one","two","three"])await page.click("#s4-boss-term-"+key);
@@ -41,11 +42,13 @@ try{
   await page.waitForFunction(()=>window.OrbitaCore.state.evolution.settings.strictness==="hard");
   await page.waitForFunction(()=>document.body.dataset.bossAmbient==="red");
   const before=await page.evaluate(()=>getComputedStyle(document.body).getPropertyValue("--bg"));
+  await page.evaluate(()=>{document.querySelector("#s4-bossAmbient").closest("details").open=true;});
   await page.select("#s4-bossAmbient","normal");
   await page.waitForFunction(()=>document.body.dataset.bossAmbient==="normal");
-  assert.notEqual(await page.evaluate(()=>getComputedStyle(document.body).getPropertyValue("--bg")),before);
+  assert.equal(before,originalBg);assert.equal(await page.evaluate(()=>getComputedStyle(document.body).getPropertyValue("--bg")),before);assert.equal(await page.$("#s4-bossVoice"),null);
+  await page.evaluate(()=>{document.querySelector("#s4-bossAmbient").closest("details").open=true;});
   await page.select("#s4-bossAmbient","subtle");await page.waitForFunction(()=>document.body.dataset.bossAmbient==="subtle");
-  await page.select("#s4-tone","strict");
+  await choose("strict");
   await page.waitForFunction(()=>window.OrbitaCore.state.evolution.settings.strictness==="strict");
   assert.equal(await page.evaluate(()=>window.OrbitaStage4.inspect.bossRecurring()),false);
   assert.equal(await page.evaluate(()=>document.body.dataset.bossAmbient),"normal");
@@ -55,5 +58,5 @@ try{
   assert.equal(await page.$eval("#s7-setting-interactionSounds",e=>e.checked),false);
   await page.close();
  }
- console.log("5.80: admissão, retorno, ambientação e preferências no Chromium desktop/mobile.");
+ console.log("5.81: admissão, retorno, ambientação e preferências no Chromium desktop/mobile.");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

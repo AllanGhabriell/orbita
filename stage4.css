@@ -398,17 +398,41 @@ body.s4-boss-activation::after{content:"";position:fixed;inset:0;z-index:10000;p
 @keyframes s4-boss-flare{0%,100%{opacity:0}45%{opacity:1}}
 @media(prefers-reduced-motion:reduce){body.s4-boss-activation::after{animation:none;display:none}}
 
-/* Ambientação opcional: somente cor, sem alterar geometria ou indicadores. */
-body[data-boss-ambient="red"][data-theme="dark"]{--bg:#16090f;--bg2:#211017;--surface:rgba(39,19,29,.88);--surface2:rgba(57,28,39,.88);--surface3:rgba(72,35,49,.88);--border:rgba(240,139,156,.22);--borderStrong:rgba(232,109,130,.48);--accent:#f4a0b3;--accent2:#efb0a8}
-body[data-boss-ambient="subtle"][data-theme="dark"] .ambient{background:radial-gradient(ellipse at 85% 90%,rgba(133,26,45,.36),transparent 65%),var(--bg)}
-body[data-boss-ambient="red"][data-theme="dark"] .ambient{background:radial-gradient(ellipse at 8% 5%,#42101e,transparent 56%),radial-gradient(ellipse at 87% 94%,#641626,transparent 66%),var(--bg)}
-body[data-boss-ambient="red"][data-theme="dark"] .blob-a,body[data-boss-ambient="red"][data-theme="dark"] .blob-b{background:#922b43}
-body[data-boss-ambient="red"][data-theme="light"]{--bg:#f4e4e7;--bg2:#fff8f9;--surface:#fffafb;--surface2:#f7e8ec;--surface3:#f0dce1;--border:#d8b2bf;--borderStrong:#b67c91;--text:#3a2030;--muted:#654251;--soft:#71515e;--accent:#8a2945;--accent2:#884654;--light-nav:#f1dce2;--light-selection:#eac4d0;--light-control:#fffafb;--light-violet:#8a2945}
-body[data-boss-ambient="red"][data-theme="light"] .ambient{background:radial-gradient(ellipse at 10% 5%,#f0c2ce,transparent 60%),radial-gradient(ellipse at 90% 95%,#e9a5b8,transparent 65%),var(--bg)}
-body[data-boss-ambient="subtle"][data-theme="light"] .ambient{background:radial-gradient(ellipse at 88% 92%,#efd1d8,transparent 65%),var(--bg)}
-body[data-boss-ambient="red"][data-theme="light"] .blob-a,body[data-boss-ambient="red"][data-theme="light"] .blob-b{background:#c16d85}
-body[data-boss-ambient="red"][data-theme="light"] .study-home-panel.study-daily-panel{background:var(--surface2)}
-body[data-boss-ambient="red"][data-theme="light"] .hero-goal,body[data-boss-ambient="red"][data-theme="light"] .card-feature,body[data-boss-ambient="red"][data-theme="light"] .study-highlight{background:linear-gradient(120deg,var(--surface2),var(--surface))}
-body.s4-boss-activation::after{background:radial-gradient(ellipse at 50% 50%,rgba(184,19,45,.48),rgba(130,4,24,.72));animation:s4-boss-flare 2.4s ease-out both}
-@media(prefers-reduced-motion:reduce){body.s4-boss-activation::after{animation:none;display:none}}
-body.motion-off.s4-boss-activation::after{display:none}
+
+/* 5.81 — identidade localizada, sem modificar nenhuma variável global do tema. */
+.s4-boss-robot .s4-boss-eyes{transform-box:fill-box;transform-origin:center;animation:s4-blink 7s infinite}
+@keyframes s4-blink{0%,92%,97%,100%{transform:scaleY(1)}94%,95%{transform:scaleY(.12)}}
+.s4-current-boss{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
+.s4-current-boss .s4-boss-robot{width:48px;height:48px}
+.s4-boss-menu{min-width:0;max-width:65%;text-align:right}
+.s4-boss-menu>summary{list-style:none;cursor:pointer;font-size:22px;padding:4px 10px}
+.s4-boss-menu .pref-detail-body{text-align:left}
+.s4-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.s4-picker-item{appearance:none;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:14px 9px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface2);color:var(--text);font:inherit;text-align:center;cursor:pointer}
+.s4-picker-item .s4-boss-robot{width:76px;height:76px;transition:transform 180ms ease}
+.s4-picker-item:hover .s4-boss-robot{transform:translateY(-3px)}
+.s4-picker-item[aria-pressed=true]{border-color:var(--boss-color);box-shadow:inset 0 0 0 1px var(--boss-color)}
+.s4-picker-item small{font-size:11px;color:var(--muted);line-height:1.4}
+.s4-picker-item strong{font-size:13px}
+body[data-boss-ambient="red"] .evo-boss[data-boss="hard"] .evo-boss-score,body[data-boss-ambient="subtle"] .evo-boss[data-boss="hard"] .evo-boss-score{border-color:rgba(190,57,71,.6);box-shadow:inset 3px 0 0 #be3947}
+body[data-boss-ambient="red"] .evo-boss[data-boss="hard"] .evo-boss-score{background:linear-gradient(115deg,rgba(190,57,71,.12),var(--surface2) 65%)}
+.evo-boss[data-boss="hard"] .evo-boss-head .s4-boss-identity{color:var(--danger)}
+.evo-boss[data-boss="hard"] .evo-boss-priority{border-left-color:#be3947}
+.evo-boss[data-boss="gentle"] .evo-boss-priority{border-left-color:#368c78}
+.evo-boss[data-boss="firm"] .evo-boss-priority{border-left-color:#397dcb}
+body[data-boss-ambient="red"] .ambient:after,body[data-boss-ambient="subtle"] .ambient:after{content:"";position:absolute;bottom:0;right:0;width:20vw;height:20vh;background:radial-gradient(ellipse at 100% 100%,rgba(190,57,71,.16),transparent 72%);pointer-events:none}
+body[data-boss-ambient="subtle"] .ambient:after{opacity:.45}
+.s4-compare-grid{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr 1fr;gap:8px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums}
+.s4-compare-grid>span small{display:block;color:var(--muted);font-size:10px}
+body.s4-boss-activation:after{background:radial-gradient(ellipse at 50% 50%,rgba(184,19,45,.48),rgba(130,4,24,.72));animation:s4-boss-flare 2.4s ease-out both}
+.s4-command-flare{position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none;color:#fff;animation:s4-command-enter 2.4s ease both}
+.s4-command-flare .s4-boss-robot{width:clamp(96px,21vw,190px);height:auto;filter:drop-shadow(0 0 20px #f35263)}
+.s4-command-flare strong{font-size:clamp(18px,4vw,32px);letter-spacing:.12em}
+@keyframes s4-command-enter{0%{opacity:0;transform:scale(.65)}25%{opacity:1;transform:scale(1)}60%{opacity:1;transform:scale(1.08)}100%{opacity:0;transform:scale(1.2)}}
+.s4-pause-command .s4-boss-robot{width:58px;height:58px}
+.s4-pause-command .s4-pause-progress{height:7px;background:var(--surface3);border-radius:99px;overflow:hidden}
+.s4-pause-command .s4-pause-progress>i{display:block;height:100%;background:var(--danger)}
+.s4-pause-command .s4-boss-identity{color:var(--danger)}
+body.motion-off .s4-boss-eyes,body.motion-off .s4-command-flare{animation:none}
+body.motion-off .s4-command-flare,body.motion-off.s4-boss-activation:after{display:none}
+@media(prefers-reduced-motion:reduce){.s4-boss-eyes,.s4-command-flare{animation:none!important}.s4-command-flare{display:none}}

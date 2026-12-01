@@ -56,7 +56,7 @@ function stopDiaryEffect(){if(["write","erase","page","bookOpen","bookClose","ne
 function stopBossTrack(){try{bossSource?.stop();bossSource?.disconnect();bossGain?.disconnect();}catch{}bossSource=null;bossGain=null;}
 function bossBuffer(loop){const rate=audioContext.sampleRate||22050,seconds=loop?8:2.4,b=audioContext.createBuffer(1,Math.round(rate*seconds),rate),d=b.getChannelData(0),notes=[130.81,130.81,196,155.56,130.81,196,174.61,130.81];for(let i=0;i<d.length;i++){const t=i/rate,beat=Math.floor(t/.5),p=t%.5,f=notes[beat%notes.length];d[i]=(.38*Math.sin(2*Math.PI*f*t)+.13*Math.sin(2*Math.PI*f*2*t))*Math.min(1,p*25)*Math.max(0,1-p/.43)+.12*Math.sin(2*Math.PI*65*t)*Math.max(0,1-p/.09);}return b;}
 function stopBossCue(){const s=bossCueSource;bossCueSource=null;if(s)try{s.stop();s.disconnect();}catch{}}
-function bossCue(){if(activeAlarm()||timing.active?.phase==="paused")return;stopEffect();stopPreview();audioUnlock();try{if(!audioContext)return;stopBossCue();stopBossTrack();const s=audioContext.createBufferSource(),g=audioContext.createGain();s.buffer=bossBuffer(false);g.gain.value=.6*Number(settings().bossVolume)/100;s.connect(g);g.connect(audioContext.destination);bossCueSource=s;s.onended=()=>{try{s.disconnect();g.disconnect();}catch{}if(bossCueSource===s)bossCueSource=null;};s.start();}catch{}}
+function bossCue(intervention=false){if(activeAlarm()||pauseReminderAudio||pauseReminderSource||pauseReminderInterval!==null||(!intervention&&timing.active?.phase==="paused"))return;stopEffect();stopPreview();audioUnlock();try{if(!audioContext)return;stopBossCue();stopBossTrack();const s=audioContext.createBufferSource(),g=audioContext.createGain();s.buffer=intervention?effectBuffer(audioContext,"pause","digital"):bossBuffer(false);g.gain.value=.6*Number(settings().bossVolume)/100;s.connect(g);g.connect(audioContext.destination);bossCueSource=s;s.onended=()=>{try{s.disconnect();g.disconnect();}catch{}if(bossCueSource===s)bossCueSource=null;};s.start();}catch{}}
 function syncBossTrack(){const e=root.evolution?.settings,enabled=e?.mentorEnabled!==false&&e?.strictness==="hard"&&e?.bossTrack===true&&timing.active?.phase==="running"&&!activeAlarm()&&!bossCueSource&&!effectSource&&!previewAudio&&!previewToneNodes.length&&Number(settings().bossVolume)>0;if(!enabled){stopBossTrack();return;}if(bossSource){if(bossGain)bossGain.gain.value=.45*Number(settings().bossVolume)/100;return;}if(!audioContext||audioContext.state!=="running")return;try{bossSource=audioContext.createBufferSource();bossGain=audioContext.createGain();bossSource.buffer=bossBuffer(true);bossSource.loop=true;bossGain.gain.value=.45*Number(settings().bossVolume)/100;bossSource.connect(bossGain);bossGain.connect(audioContext.destination);bossSource.start();}catch{stopBossTrack();}}
 function stopPreview(){if(previewAudio){try{previewAudio.pause();previewAudio.currentTime=0;}catch{}previewAudio=null;}for(const n of previewToneNodes){try{n.stop();n.disconnect();}catch{}}previewToneNodes=[];}
 function previewSelected(which){if(activeAlarm())return C.notify("Dispense o alarme ativo antes de testar.");if(timing.active?.phase==="paused")return C.notify("Retome o estudo ou encerre a pausa antes de testar.");audioUnlock();stopEffect();stopPreview();stopBossTrack();stopBossCue();const q=settings(),selected=q[which+"Sound"];if(selected==="none")return C.notify("Som desativado.");const data=selected==="orbita"?presetSound:selected==="custom"?q[which+"Upload"]:null;if(data){const a=new Audio(data);previewAudio=a;a.volume=Math.max(0,Math.min(1,Number(q.volume)/100));a.addEventListener("ended",()=>{if(previewAudio===a)previewAudio=null;},{once:true});a.play()?.catch(()=>{if(previewAudio===a){stopPreview();C.notify("Áudio indisponível. Selecione outro arquivo ou toque novamente.");}});}else if(selected==="custom")C.notify("Importe um áudio para testar.");else tone(selected,true);}
@@ -420,14 +420,19 @@ function startTimedPause(minutes,reason){
  p.plannedMinutes=min;p.reason=String(reason||"").trim().slice(0,180);p.restNotified=false;
  persist();C.closeModal();C.render();tick();
 }
-function pause(kind="rest"){
+let lastHardPausePrompt=-Infinity,hardPauseNoticeKey="";
+function hardEnabled(){return root.evolution?.settings?.strictness==="hard"&&root.evolution.settings.mentorEnabled!==false;}
+function hardPauseEligible(r,kind="rest"){if(!hardEnabled()||kind!=="rest"||!r)return false;const studied=studyMs(r),goal=Math.max(1,Number(r.goalMin)||90)*60000;const block=(r.mode==="pomodoro"?25:r.mode==="custom"?Number(settings().blockMin)||25:goal/60000)*60000;return studied<goal&&studied<block&&clock()-lastHardPausePrompt>=180000;}
+function hardPauseFeedback(r){const a=timing.active;if(!a||a.phase!=="paused"||!hardEnabled())return;lastHardPausePrompt=clock();const studied=studyMs(r),goal=Math.max(1,Number(r.goalMin)||90)*60000,remaining=Math.max(0,goal-studied);const api=window.OrbitaStage4?.inspect;api?.bossFlare?.("MISSÃO INTERROMPIDA");if(root.evolution.settings.bossInterventionSound!==false)bossCue(true);C.openModal("Interrupção antecipada",'<div class="section-stack s4-pause-command"><span class="s4-boss-identity">'+(api?.bossRobot?.("hard")||"")+'Chefe implacável</span><h3>O objetivo ainda está à sua frente.</h3><p>Você realmente quer interromper agora? Você assumiu este compromisso. Não confunda falta de vontade com incapacidade.</p><div class="row-between"><span>Realizado <strong>'+E(duration(studied))+'</strong></span><span>Restante <strong>'+E(duration(remaining))+'</strong></span></div><div class="s4-pause-progress"><i style="width:'+Math.max(0,Math.min(100,studied/goal*100))+'%"></i></div><p class="note">Seu cronômetro já está pausado. Se precisar descansar, mantenha a pausa. Se estiver pronto, retome a missão.</p></div>','<button class="btn ghost" data-action="closeModal">Manter pausa</button><button class="btn primary s4-boss-command" data-s7="hardResume">Retomar missão</button>');}
+function hardPauseTick(a,r){if(!hardEnabled()||a?.phase!=="paused"||!r||document.hidden)return false;const p=r.pauses?.at(-1);if(!p)return false;const planned=Number(p.plannedMinutes)||(r.mode==="pomodoro"?5:r.mode==="custom"?Number(settings().restMin)||5:Number(settings().pauseMinutes)||10);if(clock()-a.since<(planned+5)*60000)return false;const key=a.sessionId+":"+a.since;if(hardPauseNoticeKey===key)return false;hardPauseNoticeKey=key;const api=window.OrbitaStage4?.inspect;api?.bossFlare?.("É GUERRA!");if(root.evolution.settings.bossInterventionSound!==false)bossCue(true);C.notify("É GUERRA! É GUERRA! É GUERRA! O tempo previsto passou. Retome a missão quando estiver pronto.");return true;}
+function pause(kind="rest",intervene=false){
  const a=timing.active,r=activeRecord();
  if(!a||!r||a.phase!=="running")throw Error("Não há estudo em andamento.");
- const at=clock();r.studyMs=studyMs(r,at);
+ const challenge=intervene&&hardPauseEligible(r,kind);const at=clock();r.studyMs=studyMs(r,at);
  r.pauses.push({startedAt:at,endedAt:null,kind,corrected:false});
  timing.active={sessionId:a.sessionId,phase:"paused",since:at,alertIndex:0};
  pauseReminderSilenced=false;audioUnlock();startPauseReminder();
- persist();C.render();tick();playEffect("pause");
+ persist();C.render();tick();playEffect("pause");if(challenge)hardPauseFeedback(r);
 }
 function resume(){
  const a=timing.active,r=activeRecord();
@@ -460,7 +465,7 @@ function keyboard(command){
  if(command==="t"){if(!a)return false;const x=session(a.sessionId);if(x&&C.state.date!==x.date){C.state.date=x.date;C.save();}C.go("inicio");document.querySelector?.(".s7-timer")?.scrollIntoView?.({block:"nearest"});return true;}
  if(command==="p")return extendKeyboardPause();
  if(command==="f"){if(!a||a.phase==="idle")return false;finishChoices();return true;}
- if(command==="toggle"){if(!a)return false;if(a.phase==="idle")return false;a.phase==="paused"?resume():pause("rest");return true;}
+ if(command==="toggle"){if(!a)return false;if(a.phase==="idle")return false;a.phase==="paused"?resume():pause("rest",true);return true;}
  if(command==="timed"){if(a?.phase!=="running")return false;timedPauseModal();return true;}
  if(command==="start"){
   if(a||C.state.date!==C.today())return false;
@@ -1139,6 +1144,7 @@ function tick(){
  }
  if(a.phase==="running"&&!r.overtimeWarned&&studied>=goal+120*60000){r.overtimeWarned=true;persist();C.notify("O cronômetro está ativo há muito tempo. Se esqueceu de pausar, utilize Corrigir horário.");}
  if(a.phase==="paused"){
+  hardPauseTick(a,r);
   const pp=r.pauses.at(-1);
   const threshold=Number(settings().pauseMinutes)*60000;
   if(threshold>0&&!pp?.plannedMinutes){
@@ -1228,7 +1234,8 @@ document.addEventListener("click",e=>{
   const act=b.dataset.s7;
   if(act==="start")start(b.dataset.id);
   else if(act==="timedPause")timedPauseModal();
-  else if(act==="pause")pause(b.dataset.kind||"rest");
+  else if(act==="pause")pause(b.dataset.kind||"rest",true);
+  else if(act==="hardResume"){C.closeModal();if(hardEnabled()&&timing.active?.phase==="paused")resume();}
    else if(act==="pauseKind")changePause(b.dataset.kind||"rest");
    else if(act==="togglePauseSound"){togglePauseSound();openTimerMenu("pause");}
   else if(act==="resume")resume();
@@ -1346,6 +1353,6 @@ document.addEventListener("change",e=>{
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopEffect();tick();});
 window.addEventListener("focus",tick);
 setInterval(tick,1000);
-window.OrbitaStage7={keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},playEffect,stopDiaryEffect,effectAllowed,effectBuffer,bossCue,syncBossTrack,previewSelected,resetSound,tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
+window.OrbitaStage7={keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},hardPauseEligible,hardPauseTick,playEffect,stopDiaryEffect,effectAllowed,effectBuffer,bossCue,syncBossTrack,previewSelected,resetSound,tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
 C.render();renderAlarm();if(timing.active?.phase==="paused")startPauseReminder();if(timing.alarm&&!timing.alarm.silenced&&!autoSilenceAlarm()){alarmSound(timing.alarm.which);scheduleAlarmTimeout();}tick();
 })();

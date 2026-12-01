@@ -83,3 +83,23 @@ test("preferências independentes, efeitos limitados e prioridade do alarme",()=
  s.dismissAlarm();assert.equal(s.effectAllowed("write"),true);
  q.diarySounds=false;assert.equal(s.effectAllowed("page"),false);assert.equal(s.effectAllowed("page",true),true);
 });
+
+test("intervenção Implacável é exclusiva, respeita pausa e não repete alerta",()=>{
+ const h=harness(),s=h.stage,q=s.model.settings;
+ h.state.evolution.settings={strictness:"firm"};
+ s.start("math-1");h.setTime(10*60000);
+ assert.equal(s.hardPauseEligible(s.model.records["math-1"]),false);
+ h.state.evolution.settings.strictness="hard";
+ assert.equal(s.hardPauseEligible(s.model.records["math-1"]),true);
+ assert.equal(s.hardPauseEligible(s.model.records["math-1"],"scheduled"),false);
+ s.pause("rest",true);assert.equal(s.model.active.phase,"paused");
+ assert.ok(h.modal.includes("Seu cronômetro já está pausado"));
+ assert.equal(s.model.records["math-1"].studyMs,10*60000);
+ h.setTime(20*60000);assert.equal(s.hardPauseTick(s.model.active,s.model.records["math-1"]),false);
+ h.setTime(25*60000);assert.equal(s.hardPauseTick(s.model.active,s.model.records["math-1"]),true);
+ assert.equal(s.hardPauseTick(s.model.active,s.model.records["math-1"]),false);
+ assert.ok(h.notifications.some(n=>n.includes("É GUERRA")));
+ s.resume();assert.equal(s.model.active.phase,"running");
+ h.state.evolution.settings.mentorEnabled=false;
+ assert.equal(s.hardPauseEligible(s.model.records["math-1"]),false);
+});

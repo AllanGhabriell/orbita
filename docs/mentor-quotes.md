@@ -29,3 +29,6 @@ Trechos de obras identificáveis em tradução livre. Não use citações de aut
 - **Provérbios 13:4** — A alma dos diligentes será satisfeita. ([texto de referência](https://www.biblegateway.com/passage/?search=Proverbs%2013%3A4&version=KJV))
 - **Romanos 12:11** — Sede fervorosos de espírito, servindo ao Senhor. ([texto de referência](https://www.biblegateway.com/passage/?search=Romans%2012%3A11&version=KJV))
 - **Hebreus 12:12** — Fortalecei as mãos cansadas e os joelhos enfraquecidos. ([texto de referência](https://www.biblegateway.com/passage/?search=Hebrews%2012%3A12&version=KJV))
+
+- **Sun Tzu · A arte da guerra, IV** — O exército vitorioso vence primeiro e só então procura a batalha. ([Lionel Giles, tradução de referência](https://en.wikisource.org/wiki/The_Art_of_War_(Giles)/Tactical_dispositions)). Tradução livre.
+- **Sun Tzu · A arte da guerra, I** — Por método e disciplina entende-se a organização do exército em suas subdivisões adequadas. ([Lionel Giles, tradução de referência](https://classics.mit.edu/Tzu/artwar.html)). Tradução livre de trecho.
