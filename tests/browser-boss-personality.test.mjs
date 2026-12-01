@@ -95,7 +95,7 @@ try{
   await page.evaluate(()=>window.OrbitaCore.go("inicio"));assert.equal(await page.$(".s4-backstage-chat"),null);
   assert.equal(await page.$eval("#view",e=>e.dataset.festival),"halloween");
   assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"1");
-  assert.ok(await page.$('[data-s4="seasonalEdit"]'));
+  assert.equal(await page.$('[data-s4="seasonalEdit"]'),null);
   await page.click(".s4-date-star");assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"0");
   await page.click(".s4-date-star");assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"1");
   await page.click(".s4-date-special-name");assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"2");
@@ -111,7 +111,15 @@ try{
   assert.equal(await page.$eval("#view",e=>e.dataset.festival),undefined);
   assert.equal(await page.$eval(".s4-date-special",n=>n.dataset.labelState),"2");assert.match(await page.$eval(".s4-date-star",n=>n.getAttribute("aria-label")),/Natal/);
   await page.evaluate(()=>window.OrbitaCore.openPreferences("appearance"));
-  await page.click(".s4-seasonal-options summary");await page.click("#s4-seasonal-enabled");
+  await page.click(".s4-seasonal-options summary");
+  await page.click(".s4-seasonal-individual summary");
+  await page.click('[data-s4="seasonalSaved"][data-key="halloween"]');
+  await page.waitForSelector("#s4-occasion-theme",{visible:true});
+  await page.click("#s4-occasion-theme");
+  assert.equal(await page.evaluate(()=>window.OrbitaCore.state.settings.seasonal.occasions.halloween.theme),false);
+  await page.click('[data-s4="seasonalReset"]');
+  assert.equal(await page.evaluate(()=>window.OrbitaCore.state.settings.seasonal.occasions.halloween),undefined);
+  await page.click("#s4-seasonal-enabled");
   await page.evaluate(()=>{const C=window.OrbitaCore;C.state.date=C.today();C.go("inicio");});
   assert.equal(await page.$(".s4-date-special"),null);assert.equal(await page.$eval("#view",e=>e.dataset.festival),undefined);
   await page.evaluate(()=>window.OrbitaCore.openPreferences("mentor"));

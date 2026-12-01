@@ -6,7 +6,7 @@ assert.ok(block.includes("function weeklyBackstage"));
 let currentDay="2026-12-01";
 const storage=new Map(),C={state:{settings:{}},preferenceSection:"about"},today=()=>currentDay,parse=d=>new Date(d+"T12:00:00"),add=(d,n)=>{const v=parse(d);v.setDate(v.getDate()+n);return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0")},esc=v=>String(v).replaceAll("<","&lt;");
 const rendered=[],header={insertAdjacentHTML:(p,s)=>rendered.push(s)},view={dataset:{},querySelector:()=>header};
-const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {library:backstageLibrary,visits:backstageVisits,picker:backstagePicker,admission:backstageAdmission,weekly:weeklyBackstage,choose:chooseBackstage,visit:backstageVisit,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,rare:backstageRare,festivals:seasonalScenes,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
+const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {library:backstageLibrary,visits:backstageVisits,picker:backstagePicker,admission:backstageAdmission,weekly:weeklyBackstage,choose:chooseBackstage,visit:backstageVisit,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,rare:backstageRare,festivals:seasonalScenes,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup,occasions:seasonalOccasions};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
 const t=make(),all=[...t.library,...t.visits,...t.picker,...t.admission];
 assert.ok(all.length>=60);
 for(const scene of all)assert.ok(scene.length>=3&&scene.every(([p,v])=>["gentle","firm","strict","hard"].includes(p)&&v.length>0));
@@ -80,10 +80,22 @@ C.state.date="2026-10-12";rendered.length=0;t.home("inicio");assert.ok(rendered.
 console.log("5.91: repertório, narrativa persistente, digitação, arquivo e datas expansíveis.");
 
 currentDay="2026-12-01";C.state.settings.seasonal={};C.state.date="2026-12-24";rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,undefined);assert.ok(rendered.join("").includes("Véspera de Natal"));assert.ok(!rendered.join("").includes("seasonalEdit"));
-currentDay="2026-12-25";rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,"christmas");assert.ok(rendered.join("").includes("seasonalEdit"));
+currentDay="2026-12-25";rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,"christmas");assert.ok(!rendered.join("").includes("seasonalEdit"));
 C.state.date="2027-12-25";rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,undefined);assert.ok(!rendered.join("").includes("seasonalEdit"));
 C.state.date="2026-12-25";rendered.length=0;t.home("fechamento");assert.equal(view.dataset.festival,"christmas");
 C.state.settings.seasonal={mode:0,zoom:130};rendered.length=0;t.home("inicio");assert.ok(rendered.join("").includes('data-label-state="0"'));assert.ok(rendered.join("").includes('--seasonal-zoom:1.3'));
 C.state.settings.seasonal={occasions:{christmas:{enabled:false,label:"Natal"}}};rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,undefined);assert.equal(rendered.length,0);C.state.date="2027-12-24";rendered.length=0;t.home("inicio");assert.equal(rendered.length,0);
 C.state.settings.seasonal={occasions:{christmas:{theme:false,label:"Natal"}}};C.state.date="2026-12-25";rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,undefined);assert.ok(rendered.join("").includes("Natal"));
 console.log("5.93: data real, histórico, ano futuro, expansão, zoom e preferências recorrentes.");
+
+// Individual settings can be started from preferences, not Home, after the date arrives.
+currentDay="2026-12-01";C.state.firstAccess="2026-10-01";C.state.settings.seasonal={};
+const ids=()=>t.occasions().map(x=>x.id);
+assert.ok(ids().includes("halloween"));assert.ok(!ids().includes("christmas"));assert.ok(!ids().includes("junina"));
+C.state.date="2027-12-25";assert.ok(!ids().includes("christmas"));
+C.state.settings.seasonal={occasions:{halloween:{enabled:false,label:"Halloween"},junina:{label:"São João",previewTheme:"junina"}}};
+assert.ok(ids().includes("halloween"));assert.ok(ids().includes("junina"));
+currentDay="2026-12-25";assert.equal(ids().filter(x=>x==="christmas").length,1);
+assert.ok(!t.label("Natal",1,true,100).includes("seasonalEdit"));
+rendered.length=0;C.state.date=currentDay;t.home("fechamento");assert.ok(!rendered.join("").includes("seasonalEdit"));
+console.log("5.100: personalização exclusiva em Preferências, datas alcançadas e configurações salvas.");

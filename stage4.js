@@ -743,18 +743,32 @@ function seasonalPreview(label,p,theme=""){
  const mark=p.enabled&&p.theme&&p.decorations&&theme?themes[theme]||"":"";
  return '<div class="s4-seasonal-preview"'+(p.enabled&&p.theme&&theme?' data-preview-festival="'+A(theme)+'"':"")+'><div class="s4-seasonal-preview-line" style="--seasonal-zoom:'+p.zoom/100+'">'+(p.enabled&&p.labels?'<span class="s4-seasonal-preview-star">✧</span>'+(p.mode!==0?'<span>'+E(label)+'</span>':""):'<span class="note">Identificação oculta</span>')+(mark?'<span aria-hidden="true" class="s4-seasonal-preview-mark'+(p.effects?' s4-seasonal-preview-motion':'')+'">'+E(mark)+'</span>':"")+'</div></div>';
 }
-function seasonalPreferences(){
- const p=seasonalOptions(),stored=state.settings?.seasonal?.occasions||{};
- const custom=Object.keys(stored).filter(k=>stored[k]?.label&&typeof stored[k].label==="string");
- const list=custom.map(k=>'<button type="button" class="btn ghost small" data-s4="seasonalSaved" data-key="'+A(k)+'">'+E(stored[k].label)+'</button>').join("");
- return '<details class="pref-details s4-seasonal-options"><summary>Datas especiais</summary><div class="pref-detail-body">'+seasonalPreview("Data especial",p)+seasonalFields(p,"s4-seasonal-")+(list?'<details class="pref-details"><summary>Personalizações salvas</summary><div class="pref-detail-body s4-seasonal-saved">'+list+'</div></details>':"")+'</div></details>';
+function seasonalOccasions(){
+ const now=today(),year=Number(now.slice(0,4)),stored=state.settings?.seasonal?.occasions||{},items=new Map();
+ // Only recurring occasions whose date has already occurred within the user's timeline.
+ const earliest=String(year-1)+"-01-01",first=state.firstAccess||now;
+ for(let d=first>earliest?first:earliest;d<=now;d=add(d,1)){
+  for(const item of seasonalDates(d))items.set(item.id,{...item,label:item.id==="christmas"?"Natal":item.id==="junina"?"São João":item.label});
+ }
+ // Saved customizations remain editable even when imported from another device.
+ for(const [id,raw] of Object.entries(stored))if(raw?.label&&typeof raw.label==="string"){
+  const item=items.get(id);items.set(id,{id,label:raw.label,theme:item?.theme||raw.previewTheme||""});
+ }
+ return [...items.values()].sort((a,b)=>a.label.localeCompare(b.label,"pt-BR"));
 }
+function seasonalPreferences(){
+ const p=seasonalOptions(),items=seasonalOccasions();
+ const list=items.map(item=>'<button type="button" class="btn ghost small" data-s4="seasonalSaved" data-key="'+A(item.id)+'">'+E(item.label)+'</button>').join("");
+ return '<details class="pref-details s4-seasonal-options"><summary>Datas especiais</summary><div class="pref-detail-body">'+seasonalPreview("Data especial",p)+seasonalFields(p,"s4-seasonal-")+'<details class="pref-details s4-seasonal-individual"><summary>Personalizar por comemoração</summary><div class="pref-detail-body s4-seasonal-saved">'+(list||'<p class="note">Nenhuma comemoração disponível.</p>')+'</div></details></div></details>';
+}
+function seasonalSettingsOpen(){return $("view")?.dataset?.route==="configuracoes"&&C.preferenceSection==="appearance";}
+function seasonalKeepOpen(){if(!seasonalSettingsOpen())return;for(const selector of [".s4-seasonal-options",".s4-seasonal-individual"]){const el=document.querySelector?.(selector);if(el)el.open=true;}}
 let seasonalEditingKey="",seasonalEditingLabel="",seasonalEditingTheme="";
-function seasonalEdit(key,label){
- if(!key||!label)return;
+function seasonalEdit(key,label,theme=""){
+ if(!seasonalSettingsOpen()||!key||!label)return;
  seasonalEditingKey=key;seasonalEditingLabel=label;
  const raw=state.settings?.seasonal?.occasions?.[key]||{};
- seasonalEditingTheme=seasonalDates(state.date).find(x=>x.id===key&&state.date<=today())?.theme||raw.previewTheme||"";
+ seasonalEditingTheme=theme||raw.previewTheme||"";
  const p={...raw,zoom:raw.zoom??seasonalOptions().zoom};
  C.openModal(label,seasonalPreview(label,seasonalOptions({id:key}),seasonalEditingTheme)+seasonalFields(p,"s4-occasion-",true),'<button type="button" class="btn ghost" data-s4="seasonalReset">Restaurar padrão</button><button type="button" class="btn primary" data-action="closeModal">Concluir</button>');
 }
@@ -798,7 +812,7 @@ function seasonalMentor(){
  return '<details class="pref-details s4-festival-mentor"><summary>'+E(hard?hard[0]:event.item.label)+'</summary><div class="pref-detail-body">'+bossIdentity(profile)+'<p>'+E(hard?hard[1]:line?.[1]||event.item.label)+'</p></div></details>';
 }
 let seasonalEffectDay="",seasonalLabelDate="",seasonalLabelState=1;
-function seasonalLabelMarkup(label,mode=1,editable=false,zoom=100,preview=false){const star='<button type="button" class="s4-date-star" data-s4="seasonalStar" aria-label="Data especial: '+A(label)+'" aria-expanded="'+(mode>0)+'" title="Data especial"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.3.9-4.55 4.4 1.07 6.3L12 17.3l-5.62 3 1.07-6.3L2.9 9.6l6.3-.9z"/></svg></button>';return '<span class="s4-date-special" data-label-state="'+mode+'" style="--seasonal-zoom:'+(zoom/100)+'">'+star+'<button type="button" class="s4-date-special-name" data-s4="seasonalExpand" aria-label="Mostrar nome completo: '+A(label)+'"'+(mode===1?"":" hidden")+'>'+E(label)+'</button><span class="s4-date-special-full"'+(mode===2?"":" hidden")+'><span>'+E(label)+'</span><button type="button" class="s4-date-close" data-s4="seasonalClose" aria-label="Recolher data especial" title="Recolher">×</button></span>'+(editable&&!preview?'<button type="button" class="s4-date-edit" data-s4="seasonalEdit" aria-label="Personalizar data especial" title="Personalizar">⚙</button>':"")+'</span>';}
+function seasonalLabelMarkup(label,mode=1,_editable=false,zoom=100){const star='<button type="button" class="s4-date-star" data-s4="seasonalStar" aria-label="Data especial: '+A(label)+'" aria-expanded="'+(mode>0)+'" title="Data especial"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.3.9-4.55 4.4 1.07 6.3L12 17.3l-5.62 3 1.07-6.3L2.9 9.6l6.3-.9z"/></svg></button>';return '<span class="s4-date-special" data-label-state="'+mode+'" style="--seasonal-zoom:'+(zoom/100)+'">'+star+'<button type="button" class="s4-date-special-name" data-s4="seasonalExpand" aria-label="Mostrar nome completo: '+A(label)+'"'+(mode===1?"":" hidden")+'>'+E(label)+'</button><span class="s4-date-special-full"'+(mode===2?"":" hidden")+'><span>'+E(label)+'</span><button type="button" class="s4-date-close" data-s4="seasonalClose" aria-label="Recolher data especial" title="Recolher">×</button></span>'+'</span>';}
 function seasonalSetLabel(b,mode){const root=b?.closest?.(".s4-date-special");if(!root||root.closest?.(".s4-seasonal-preview"))return;seasonalLabelState=mode;seasonalWrite("mode",mode);root.dataset.labelState=String(mode);const star=root.querySelector(".s4-date-star"),name=root.querySelector(".s4-date-special-name"),full=root.querySelector(".s4-date-special-full");star?.setAttribute("aria-expanded",String(mode>0));if(name)name.hidden=mode!==1;if(full)full.hidden=mode!==2;const target=mode===0?star:mode===1?name:full?.querySelector("button");target?.focus?.({preventScroll:true});}
 function seasonalHome(route){
  const view=$("view");if(!view?.dataset)return;
@@ -814,7 +828,7 @@ function seasonalHome(route){
  seasonalLabelDate=state.date;seasonalLabelState=p.mode;
  if(p.labels&&header?.insertAdjacentHTML){
   const label=rows.filter(x=>seasonalOptions(x).labels).map(x=>x.label).join(" · ");
-  if(label)header.insertAdjacentHTML("beforeend",seasonalLabelMarkup(label,seasonalLabelState,eligible,p.zoom));
+  if(label)header.insertAdjacentHTML("beforeend",seasonalLabelMarkup(label,seasonalLabelState,false,p.zoom));
  }
  if(!eligible||!primary||!p.theme)return;
  view.dataset.festival=primary.theme;
@@ -2196,9 +2210,8 @@ const actions={
  correctionUndo(b){C.openModal("Desfazer retificação",'<p>A duração original voltará a ser utilizada nas consultas.</p>','<button class="btn ghost" data-action="closeModal">Cancelar</button><button class="btn primary" data-s4="correctionUndoConfirm" data-date="'+A(b.dataset.date)+'" data-id="'+A(b.dataset.id)+'">Confirmar</button>');},
  correctionUndoConfirm(b){writeStudyCorrection(b.dataset.date,b.dataset.id,null,"undo",true);C.closeModal();C.render();const el=document.querySelector?.(".s4-correction-panel");if(el)el.open=true;C.notify("Duração original restaurada.");},
  seasonalStar(b){seasonalSetLabel(b,seasonalLabelState===0?1:0);},seasonalExpand(b){seasonalSetLabel(b,2);},seasonalClose(b){seasonalSetLabel(b,0);},
- seasonalEdit(){if(state.date>today())return;const rows=seasonalDates(state.date).filter(x=>seasonalOptions(x).enabled&&seasonalOptions(x).labels),item=rows.find(x=>x.theme)||rows[0];if(item)seasonalEdit(seasonalKey(item),item.id==="christmas"?"Natal":item.id==="junina"?"São João":item.label);},
- seasonalSaved(b){const key=b.dataset.key,stored=state.settings?.seasonal?.occasions?.[key];if(stored?.label)seasonalEdit(key,stored.label);},
- seasonalReset(){const p=state.settings?.seasonal;if(p?.occasions&&seasonalEditingKey){delete p.occasions[seasonalEditingKey];C.save();C.closeModal();C.render();}},
+ seasonalSaved(b){if(!seasonalSettingsOpen())return;const item=seasonalOccasions().find(x=>x.id===b.dataset.key);if(item)seasonalEdit(item.id,item.label,item.theme);},
+ seasonalReset(){if(!seasonalSettingsOpen())return;const p=state.settings?.seasonal;if(p?.occasions&&seasonalEditingKey){delete p.occasions[seasonalEditingKey];C.save();}C.closeModal();C.render();seasonalKeepOpen();},
  bossResetStory(){C.openModal("Redefinir memória",'<p>Somente os diálogos e encontros dos personagens serão reiniciados. Seus dados acadêmicos e orientador ativo não mudarão.</p>','<button class="btn ghost" data-action="closeModal">Cancelar</button><button class="btn danger" data-s4="bossResetStoryConfirm">Redefinir</button>');},
  bossResetStoryConfirm(){C.closeModal();resetStory();backstageSwitch={id:"reset-story",lines:[["gentle","Espera... Vamos esquecer tudo?"],["firm","Somente nossas interações. Os registros acadêmicos continuam intactos."],["strict","O trabalho realizado permanece."],["hard","Memória reiniciada. Responsabilidades preservadas."],["gentle","Olá! Prazer em conhecer vocês!"],["hard","Já começamos."]]};C.render();},
  commandFrame(b){const id=b.dataset.frame;if(id&&!ev.mentor.commandRewards?.[id])return;ev.settings.commandFrame=id;C.save();C.render();},
@@ -2288,7 +2301,7 @@ document.addEventListener("change",event=>{
  if(event.target.id==="s4-correction-reason"){const el=$("s4-correction-duration"),hidden=event.target.value==="unknown";if(el){el.hidden=hidden;for(const field of el.querySelectorAll("input")){field.disabled=hidden;field.required=!hidden;}}return;}
  if(event.target.id==="s4-stats-mode"){statsSave({mode:event.target.value==="calendar"?"calendar":"rolling"});C.render();const details=document.querySelector?.(".evo-stats-options");if(details)details.open=true;return;}
  const occasionId=event.target.id?.match(/^s4-occasion-(enabled|labels|theme|effects|decorations|voices|hard|zoom)$/);
- if(occasionId&&seasonalEditingKey){const id=occasionId[1];if(id==="hard"&&!hardActive())return;const key=seasonalEditingKey,label=seasonalEditingLabel;if(!label)return;seasonalWrite("label",label,key);if(seasonalEditingTheme)seasonalWrite("previewTheme",seasonalEditingTheme,key);seasonalWrite(id,id==="zoom"?Number(event.target.value):event.target.checked,key);C.render();const preview=document.querySelector?.("#modal-host .s4-seasonal-preview");if(preview)preview.outerHTML=seasonalPreview(label,seasonalOptions({id:key}),seasonalEditingTheme);return;}
+ if(occasionId&&seasonalEditingKey&&seasonalSettingsOpen()&&event.target.closest?.("#modal-host")){const id=occasionId[1];if(id==="hard"&&!hardActive())return;const key=seasonalEditingKey,label=seasonalEditingLabel;if(!label)return;seasonalWrite("label",label,key);if(seasonalEditingTheme)seasonalWrite("previewTheme",seasonalEditingTheme,key);seasonalWrite(id,id==="zoom"?Number(event.target.value):event.target.checked,key);C.render();seasonalKeepOpen();const preview=document.querySelector?.("#modal-host .s4-seasonal-preview");if(preview)preview.outerHTML=seasonalPreview(label,seasonalOptions({id:key}),seasonalEditingTheme);return;}
  const seasonalId=event.target.id?.match(/^s4-seasonal-(enabled|labels|theme|effects|decorations|voices|hard|zoom|open)$/);
  if(seasonalId){if(seasonalId[1]==="hard"&&!hardActive())return;const id=seasonalId[1];seasonalWrite(id==="open"?"mode":id,id==="zoom"?Number(event.target.value):id==="open"?(event.target.checked?1:0):event.target.checked);C.render();const current=$("s4-seasonal-"+seasonalId[1]);if(current?.closest){const details=current.closest("details");if(details)details.open=true;}return;}
  if(event.target.name==="reviewed"&&event.target.form?.id==="s4-finalize"){const form=event.target.form,button=form.querySelector("button[type=submit]");if(button)button.disabled=!event.target.checked||pendingDates(form.elements.date.value).length>0;}
