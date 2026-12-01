@@ -1,14 +1,16 @@
 /* Órbita: bootstrap offline-first, sem dependência de servidor no primeiro uso. */
 (async function(){
 "use strict";
-window.ORBITA_VERSION="5.76";
+window.ORBITA_VERSION="5.77";
 for(const node of document.querySelectorAll('[aria-label="Versão do Órbita"]'))node.textContent="v"+window.ORBITA_VERSION;
-const RELEASE="20261130-v5-76-shortcuts";
+const RELEASE="20261130-v5-77-startup";
 window.OrbitaBootState="loading";
 window.OrbitaRelease=RELEASE;
 let bootReady;window.OrbitaBootReady=new Promise(resolve=>{bootReady=resolve;});
 const KEY="orbita:stage1:v1",DB="orbita-offline-v1",STORE="documents";
 let database=null;
+let databaseReady;
+function validLocal(value){try{const doc=JSON.parse(value);return !!(doc&&doc.schema===1&&doc.firstAccess&&doc.settings&&Array.isArray(doc.goals));}catch{return false;}}
 function openDb(){
  return new Promise((resolve,reject)=>{
   if(!("indexedDB" in window))return reject(Error("IndexedDB indisponível"));
@@ -16,6 +18,7 @@ function openDb(){
   req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE);};
   req.onsuccess=()=>resolve(req.result);
   req.onerror=()=>reject(req.error);
+  req.onblocked=()=>reject(Error("Armazenamento de recuperação bloqueado."));
  });
 }
 function writeDoc(value){
@@ -57,34 +60,45 @@ function clearSync(account){
  return new Promise(resolve=>{try{const tx=database.transaction(STORE,"readwrite");const store=tx.objectStore(STORE);for(const kind of ["base","recovery"])store.delete(syncKey(kind,account));store.delete(syncKey("prelogin","local"));tx.oncomplete=()=>resolve(true);tx.onerror=tx.onabort=()=>resolve(false);}catch{resolve(false);}});
 }
 const storage={
- putSync,getSync,clearSync,
+ putSync(...args){return databaseReady.then(()=>putSync(...args));},
+ getSync(...args){return databaseReady.then(()=>getSync(...args));},
+ clearSync(...args){return databaseReady.then(()=>clearSync(...args));},
+ get ready(){return databaseReady;},
  get supportsIndexedDB(){return !!database;},
- markSynced,
+ markSynced(){return databaseReady.then(()=>markSynced());},
  get currentKey(){return KEY;},
  replaceDocument(doc){
   const serialized=JSON.stringify(doc);
   localStorage.setItem(KEY,serialized);
-  return writeDoc(serialized);
+  return databaseReady.then(()=>writeDoc(serialized));
  },
  async clearDocument(){
+  await databaseReady;
   if(!await deleteDoc())return false;
   localStorage.removeItem(KEY);
   return true;
  },
  onSave(json){
-  writeDoc(json);
+  void databaseReady.then(()=>writeDoc(json));
   if(typeof storage.onUserSave==="function")storage.onUserSave(json);
  },
  onUserSave:null,
- async persistNow(){const s=localStorage.getItem(KEY);if(s)await writeDoc(s);}
+ async persistNow(){await databaseReady;const s=localStorage.getItem(KEY);if(s)await writeDoc(s);}
 };
 window.OrbitaStorage=storage;
-try{
- database=await openDb();
- const existing=localStorage.getItem(KEY),idb=await readDoc();
- if(!existing&&idb)localStorage.setItem(KEY,idb); // resgate de configuração, não cria dados exemplo
- if(existing&&!idb)await writeDoc(existing);
-}catch(err){console.warn("Órbita: usando armazenamento local de compatibilidade.",err);}
+// A cópia principal válida é suficiente para inicializar. A recuperação IndexedDB
+// só bloqueia quando é necessária; nenhuma cópia local válida é sobrescrita.
+let localUsable=false;
+try{localUsable=validLocal(localStorage.getItem(KEY));}catch{}
+databaseReady=(async()=>{
+ try{
+  database=await openDb();
+  const idb=await readDoc(),existing=localStorage.getItem(KEY);
+  if(!localUsable&&!validLocal(existing)&&validLocal(idb))localStorage.setItem(KEY,idb);
+  if(validLocal(existing)&&!validLocal(idb))await writeDoc(existing);
+ }catch(err){console.warn("Órbita: usando armazenamento local de compatibilidade.",err);}
+})();
+if(!localUsable)await databaseReady;
 function load(src){
  return new Promise((resolve,reject)=>{
   const script=document.createElement("script");script.src=src;script.onload=resolve;script.onerror=()=>reject(Error("Não foi possível carregar "+src));document.head.appendChild(script);

@@ -101,3 +101,5 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 5.75: Sobre com expansões aninhadas, guia por tela e referências agrupadas, sem modais para leitura. Interruptores de Preferências compartilham a base do cronômetro; foto Google sem alternador. Confirmação de exclusão com dois trechos breves do ENEM 2026, alternados a cada abertura. Fonte oficial: https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/enem/provas-e-gabaritos/2026 . Não alterar Início.
 
 5.76: loader orbital centralizado na área útil e respeitando movimento reduzido; atalhos fixos apenas na consulta de Preferências. Referências adicionais de aprendizagem de idiomas e tecnologia educacional incorporadas à biblioteca.
+
+5.77: hierarquia de Preferências em três níveis, expansão identificável por chevron; restaurado dourado do dia atual de Planejamento/Estudos. Início permanece referência visual e intacto.

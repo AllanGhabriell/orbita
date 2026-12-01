@@ -8,6 +8,7 @@ function checks(assert,sw,boot,html,app){
  assert.ok(sw.includes("orbita-app-"+release));
  const scripts=JSON.parse(boot.match(/for\(const file of (\[[^\n]+\])\)/)[1]);
  for(const p of ["boot.js",...scripts])assert.ok(core.includes("./"+p+"?v="+release),p);
+ for(const p of scripts)assert.ok(html.includes('rel="preload" as="script" href="./'+p+'?v='+release+'"'),p);
  for(const m of html.matchAll(/href="(\.\/[^"]+\.(?:css|webmanifest)\?v=[^"]+)"/g))assert.ok(core.includes(m[1]),m[1]);
  assert.ok(html.includes("boot.js?v="+release));
  assert.ok(boot.includes('load("./"+file+"?v="+RELEASE)'));

@@ -706,3 +706,22 @@ body.motion-off .home-visibility-eye,body.motion-off .home-visibility-eye svg,bo
 body.motion-off .orb-boot-orbit{animation:none}
 .pref-key-row kbd{flex:none;background:var(--surface2);border:1px solid var(--border);padding:5px 8px;border-radius:7px;font:inherit;color:var(--text)}
 .pref-key-row strong{min-width:0}
+
+/* Preferências: hierarquia de expansão, sem alterações em outras áreas. */
+#view[data-area="configuracoes"] .pref-details{border-top:0;padding:0}
+#view[data-area="configuracoes"] .pref-details>summary::after{display:none}
+#view[data-area="configuracoes"] .pref-chevron{width:18px;height:18px;flex:0 0 18px;color:var(--muted);transition:transform 160ms ease}
+#view[data-area="configuracoes"] .pref-details[open]>summary>.pref-chevron{transform:rotate(90deg);color:var(--accent)}
+#view[data-area="configuracoes"] .pref-root>summary{font-size:14px;font-weight:700;padding:12px 14px;background:var(--surface2);border:1px solid var(--border)}
+#view[data-area="configuracoes"] .pref-root[open]>summary{color:var(--text);border-color:var(--borderStrong);background:var(--surface3)}
+#view[data-area="configuracoes"] .pref-root>.pref-detail-body{padding:8px 0 4px 14px;margin-left:10px;border-left:2px solid var(--borderStrong);gap:5px}
+#view[data-area="configuracoes"] .pref-topic>summary{font-size:13px;font-weight:650;color:var(--text);padding:9px 10px;border-radius:8px}
+#view[data-area="configuracoes"] .pref-topic[open]>summary{background:var(--surface2);color:var(--accent)}
+#view[data-area="configuracoes"] .pref-topic>.pref-detail-body{margin-left:12px;padding:6px 0 6px 12px;gap:5px}
+#view[data-area="configuracoes"] .pref-subtopic>summary{font-size:12px;font-weight:550;color:var(--muted);padding:7px 9px}
+#view[data-area="configuracoes"] .pref-subtopic[open]>summary{color:var(--text);background:var(--surface2)}
+#view[data-area="configuracoes"] .pref-subtopic>.pref-detail-body{padding:6px 9px 8px}
+#view[data-area="configuracoes"] .pref-summary-label{min-width:0;overflow-wrap:anywhere}
+@media(max-width:500px){#view[data-area="configuracoes"] .pref-root>.pref-detail-body{margin-left:5px;padding-left:8px}#view[data-area="configuracoes"] .pref-topic>.pref-detail-body{margin-left:5px;padding-left:8px}}
+@media(prefers-reduced-motion:reduce){#view[data-area="configuracoes"] .pref-chevron{transition:none}}
+body.motion-off #view[data-area="configuracoes"] .pref-chevron{transition:none}

@@ -60,7 +60,14 @@ try{
   await click('.orb-area-tabs [data-s4="viewStats"]');assert.ok(await page.$("#evo-boss-statistics"));
   await click('.orb-area-tabs [data-s3="studyStats"]');assert.ok(await page.$(".study-profile-panel"));
   assert.equal(await page.$eval("#view",n=>n.dataset.appLoad||""),"");
+  await click(nav+'[data-nav="configuracoes"]');
+  for(const section of ["appearance","mentor","timer","about"]){await page.keyboard.press("ArrowRight");assert.equal(await page.$eval(".orb-area-tab.is-active",n=>n.dataset.prefSection),section);}
+  await page.keyboard.press("ArrowRight");assert.equal(await page.$eval(".orb-area-tab.is-active",n=>n.dataset.prefSection),"about");
+  await page.keyboard.press("ArrowLeft");assert.equal(await page.$eval(".orb-area-tab.is-active",n=>n.dataset.prefSection),"timer");
+  await click('[data-pref-section="about"]');await click(".pref-root>summary");assert.ok(await page.$(".pref-root[open] .pref-topic .pref-chevron"));
+  await click(nav+'[data-nav="planejamento"]');await click('.orb-area-tabs [data-s3="openPlanner"]');
+  assert.equal(await page.$eval(".study-plan-day.is-today",n=>getComputedStyle(n).borderTopColor),"rgb(188, 145, 60)");
   await page.close();
  }
- console.log("5.76 Chromium: inicialização retardada e navegação definitiva em desktop e mobile, sem conteúdo legado.");
+ console.log("5.77 Chromium: inicialização retardada e navegação definitiva em desktop e mobile, sem conteúdo legado.");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

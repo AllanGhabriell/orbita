@@ -295,6 +295,11 @@ function explainOAuthError(err){
   return "Não foi possível recuperar a verificação de segurança do login Google. Abra o Órbita e conclua o login na mesma aba e navegador. Detalhe: "+message;
  return "O retorno do Google não concluiu a autenticação. Detalhe: "+message;
 }
+function refreshAccountView(){
+ // A mudança de conexão não substitui o DOM da tela em uso. Importações
+ // efetivas continuam renderizando os dados através de importState/integrate.
+ if($("view")?.dataset?.route==="configuracoes"&&!$("modal-host")?.innerHTML)C.render();
+}
 async function create(){
  if(window.OrbitaBootReady)await window.OrbitaBootReady;
  cfg=readConfig();
@@ -343,7 +348,7 @@ async function create(){
   oauthReturnError=explainOAuthError(err);
   status(navigator.onLine?"error":"offline",oauthReturnError);
  }
- C.render();
+ refreshAccountView();
 }
 function startRemoteTimer(){if(remoteTimer===null&&typeof setInterval==="function")remoteTimer=setInterval(()=>{checkRemoteUpdates().catch(err=>status("error",err));},2500);}
 async function onSession(session,event){
@@ -352,14 +357,15 @@ async function onSession(session,event){
   user=null;cloudVersion=0;clearTimeout(saveTimer);
   if(remoteTimer!==null&&typeof clearInterval==="function")clearInterval(remoteTimer);remoteTimer=null;
   status(oauthReturnError?"error":isConfigured(readConfig())?"signedout":"guest",oauthReturnError||"");
-  C.render();return;
+  refreshAccountView();return;
  }
  if(user?.id===next.id)return;
  oauthReturnError=null;
  user=next;
  startRemoteTimer();status("loading");
+ refreshAccountView();
  await initialReconcile();
- C.render();
+ refreshAccountView();
 }
 async function fetchRemote(){
  if(!client||!user)throw Error("Conecte sua conta Google.");
@@ -778,7 +784,7 @@ document.addEventListener("submit",e=>{
  if(e.target?.getAttribute?.("id")!=="s5-reset-form")return;e.preventDefault();
  if(!resetPhrase||$("s5-reset-phrase")?.value.trim()!==resetPhrase||user||authInitializing||busy||remoteCheckBusy||C.state.timing?.active)return notify("Não foi possível confirmar a exclusão.");
  const b=$("s5-reset-confirm");if(b)b.disabled=true;
- (async()=>{try{if(Storage.supportsIndexedDB&&!await Storage.clearSync("local"))throw Error("Não foi possível limpar a recuperação local.");if(await Storage.clearDocument()===false)throw Error("Não foi possível limpar os registros.");localStorage.removeItem(META);resetPhrase="";window.location.reload();}catch(err){notify(err.message);if(b)b.disabled=false;}})();
+ (async()=>{try{await Storage.ready;if(Storage.supportsIndexedDB&&!await Storage.clearSync("local"))throw Error("Não foi possível limpar a recuperação local.");if(await Storage.clearDocument()===false)throw Error("Não foi possível limpar os registros.");localStorage.removeItem(META);resetPhrase="";window.location.reload();}catch(err){notify(err.message);if(b)b.disabled=false;}})();
 });
 function decorate(route,base){
  if(route==="configuracoes"&&(!C.preferenceSection||C.preferenceSection==="data"))return base+settingsPanel();

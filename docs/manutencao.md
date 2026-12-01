@@ -152,3 +152,5 @@ Validar browser-folder-context.test.mjs e browser-all-sections-boot.test.mjs, br
 5.75: revisar testes de Preferências e versões antigas fixadas nos testes. O catálogo editorial está em prefGuideSections e prefReferences, com links públicos; manter dados pessoais e mecanismos de pontuação fora dele. Envio direto de e-mail e exclusão remota seguem pendentes de infraestrutura. A versão anterior apresentou falhas de regressão; não considerar os testes aprovados até a conclusão da suíte.
 
 5.76: atalhos delegam a funções existentes; revisar conflitos e foco. P estende pausa já registrada; nunca criar sessões duplicadas, retomar automaticamente ou alterar histórico. Testes anteriores apresentaram falhas; não declarar regressão aprovada sem execução.
+
+5.77: preloads versionados permitem download concorrente sem alterar ordem de execução; cópia local válida não espera recuperação IndexedDB, mas operações de escrita/recuperação aguardam a abertura; sem dados locais válidos, aguardar resgate. Login e sincronização permanecem em segundo plano, sem renderização integral por mera mudança de status. Medir desempenho em navegador antes de prometer ganho real.
