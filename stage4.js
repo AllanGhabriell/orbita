@@ -667,7 +667,7 @@ function seasonalHome(route){
 }
 function resetStory(){
  backstageVisitAt=0;backstagePickerAt=0;backstageSwitch=null;backstageShown="";backstageAdmissionChoice=null;
- backstageMemory={release:storyRelease,week:"",index:-1,recent:[],visitDay:"",visits:0,pickerVisits:0,lastVisitEvent:0,lastPickerEvent:0,visitRecent:[],pickerRecent:[],visitIndex:-1,pickerIndex:-1,seenWeek:"",seenProfiles:[],hardSeen:false};
+ backstageMemory={week:"",index:-1,recent:[],visitDay:"",visits:0,pickerVisits:0,lastVisitEvent:0,lastPickerEvent:0,visitRecent:[],pickerRecent:[],visitIndex:-1,pickerIndex:-1,seenWeek:"",seenProfiles:[],hardSeen:false};
  saveBackstage();return backstageMemory;
 }
 function storyEncounter(profile){const m=backstageState(),returning=m.seenProfiles.includes(profile);if(!returning){m.seenProfiles.push(profile);saveBackstage();}return returning;}
@@ -778,12 +778,12 @@ const backstageReturn={
  hard:["De volta ao meu comando. Você conhece as condições.","Já nos conhecemos. Não precisamos de apresentações."]
 };
 let backstageMemory=null,backstageRoute="",backstageVisitAt=0,backstagePickerAt=0,backstageSwitch=null,backstageShown="",backstageAdmissionChoice=null;
-const backstageKey="orbita:backstage:v1",storyRelease=C.release||"narrative-v2";
+const backstageKey="orbita:backstage:v1";
 function backstageState(){
  if(backstageMemory)return backstageMemory;
  let data={};try{data=JSON.parse(localStorage.getItem(backstageKey)||"{}")||{};}catch{}
- if(!data||typeof data!=="object"||Array.isArray(data)||data.release!==storyRelease)data={};
- backstageMemory={release:storyRelease,seenProfiles:Array.isArray(data.seenProfiles)?[...new Set(data.seenProfiles.filter(p=>Object.hasOwn(bossNames,p)))]:[],hardSeen:data.hardSeen===true,week:typeof data.week==="string"?data.week:"",index:Number.isInteger(data.index)?data.index:-1,recent:Array.isArray(data.recent)?data.recent.filter(n=>Number.isInteger(n)&&n>=0&&n<backstageLibrary.length).slice(-backstageLibrary.length):[],visitDay:typeof data.visitDay==="string"?data.visitDay:"",visits:Math.max(0,Math.min(30,Number(data.visits)||0)),pickerVisits:Math.max(0,Math.min(30,Number(data.pickerVisits)||0)),lastVisitEvent:Number(data.lastVisitEvent)||0,lastPickerEvent:Number(data.lastPickerEvent)||0,visitRecent:Array.isArray(data.visitRecent)?data.visitRecent.slice(-7):[],pickerRecent:Array.isArray(data.pickerRecent)?data.pickerRecent.slice(-4):[],visitIndex:Number.isInteger(data.visitIndex)?data.visitIndex:-1,pickerIndex:Number.isInteger(data.pickerIndex)?data.pickerIndex:-1,seenWeek:typeof data.seenWeek==="string"?data.seenWeek:""};
+ if(!data||typeof data!=="object"||Array.isArray(data))data={};
+ backstageMemory={seenProfiles:Array.isArray(data.seenProfiles)?[...new Set(data.seenProfiles.filter(p=>Object.hasOwn(bossNames,p)))]:[],hardSeen:data.hardSeen===true,week:typeof data.week==="string"?data.week:"",index:Number.isInteger(data.index)?data.index:-1,recent:Array.isArray(data.recent)?data.recent.filter(n=>Number.isInteger(n)&&n>=0&&n<backstageLibrary.length).slice(-backstageLibrary.length):[],visitDay:typeof data.visitDay==="string"?data.visitDay:"",visits:Math.max(0,Math.min(30,Number(data.visits)||0)),pickerVisits:Math.max(0,Math.min(30,Number(data.pickerVisits)||0)),lastVisitEvent:Number(data.lastVisitEvent)||0,lastPickerEvent:Number(data.lastPickerEvent)||0,visitRecent:Array.isArray(data.visitRecent)?data.visitRecent.slice(-7):[],pickerRecent:Array.isArray(data.pickerRecent)?data.pickerRecent.slice(-4):[],visitIndex:Number.isInteger(data.visitIndex)?data.visitIndex:-1,pickerIndex:Number.isInteger(data.pickerIndex)?data.pickerIndex:-1,seenWeek:typeof data.seenWeek==="string"?data.seenWeek:""};
  try{localStorage.setItem(backstageKey,JSON.stringify(backstageMemory));}catch{}
  return backstageMemory;
 }

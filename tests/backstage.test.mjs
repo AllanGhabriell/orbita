@@ -38,8 +38,11 @@ C.state.settings.seasonal={labels:false};rendered.length=0;t.home("inicio");asse
 C.state.settings.seasonal={};rendered.length=0;t.home("configuracoes");assert.equal(rendered.length,0);
 const before=JSON.stringify(C.state);t.reset();assert.equal(t.encounter("hard"),false);assert.equal(t.encounter("hard"),true);assert.equal(t.memory().hardSeen,false);assert.equal(JSON.stringify(C.state),before);
 t.reset();assert.equal(t.encounter("hard"),false);
-C.release="new-release";const upgraded=make();assert.equal(upgraded.encounter("hard"),false);assert.equal(make().encounter("hard"),true);
-console.log("5.86: calendário móvel, cenas comemorativas, isolamento, preferências e reset narrativo por versão.");
+const priorMemory=JSON.parse(storage.get("orbita:backstage:v1"));priorMemory.release="legacy-version";storage.set("orbita:backstage:v1",JSON.stringify(priorMemory));
+C.release="new-release";const upgraded=make();assert.equal(upgraded.encounter("hard"),true);assert.equal(make().encounter("hard"),true);
+const previousWeek=upgraded.weekly("2026-12-01",()=>0);C.release="another-release";assert.equal(make().weekly("2026-12-01",()=>.99).index,previousWeek.index);
+upgraded.reset();assert.equal(make().encounter("hard"),false,"somente o reset explícito limpa a memória");
+console.log("5.86: calendário móvel, cenas comemorativas, isolamento, preferências e persistência narrativa entre versões.");
 
 currentDay="2026-10-31";C.state.date=currentDay;C.state.settings.motion=true;C.state.settings.seasonal={};
 rendered.length=0;t.home("inicio");assert.equal(view.dataset.festival,"halloween");assert.ok(rendered.join("").includes("s4-festival-halloween"));
