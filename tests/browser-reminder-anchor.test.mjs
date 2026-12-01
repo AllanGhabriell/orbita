@@ -29,7 +29,7 @@ try{
  const page=await browser.newPage();
  await page.setViewport({width:1180,height:850,deviceScaleFactor:1});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>!!window.OrbitaStage8,{timeout:20000});
+ await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage8,{timeout:20000});
  for(const viewport of [{width:1180,height:850},{width:390,height:720}]){
   await page.setViewport(viewport);
   for(const [x,y] of [[20,20],[viewport.width-80,20],[20,viewport.height-130],[viewport.width-80,viewport.height-130]]){

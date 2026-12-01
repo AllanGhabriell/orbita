@@ -32,7 +32,7 @@ try{
  page.on("pageerror",err=>errors.push(err.message));
  await page.setViewport({width:1440,height:1000,deviceScaleFactor:1});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>!!window.OrbitaStage8,{timeout:20000});
+ await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage8,{timeout:20000});
  await page.evaluate(()=>{
   const C=window.OrbitaCore,T=window.OrbitaStage3.inspect,R=window.OrbitaStage8.inspect,date=C.today();
   C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));

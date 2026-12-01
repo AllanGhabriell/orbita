@@ -31,7 +31,7 @@ try{
  const errors=[];
  page.on("pageerror",err=>errors.push(err.message));
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#disponibilidade",{waitUntil:"load"});
- await page.waitForFunction(()=>!!window.OrbitaStage6,{timeout:20000});
+ await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage6,{timeout:20000});
  await page.evaluate(()=>{const c=window.OrbitaCore;c.state.firstAccess=c.addDays(c.today(),-10);c.go("inicio");});
  const current=await page.evaluate(()=>window.OrbitaCore.today());
  const dateValue=()=>page.evaluate(()=>window.OrbitaCore.state.date);
@@ -108,7 +108,7 @@ try{
  assert.equal(stored.filter((a,i)=>i>=1&&i<=5).every(list=>list.some(x=>x.title==="IFPB - ELETRÔNICA")),true,"persistência real no navegador");
  assert.equal(stored[0].some(x=>x.title==="IFPB - ELETRÔNICA"),false);
  await page.reload({waitUntil:"load"});
- await page.waitForFunction(()=>!!window.OrbitaStage6,{timeout:20000});
+ await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage6,{timeout:20000});
  await page.waitForFunction(()=>document.querySelector(".s6-busy-row")?.textContent.includes("IFPB - ELETRÔNICA"),{timeout:10000});
  await page.click('.s6-busy-row [data-s6="editBusy"]');
  await page.waitForSelector("#s6-busy-form");

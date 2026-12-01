@@ -29,7 +29,7 @@ test("cronômetro integrado: iniciar, pausar, recuperar da atualização e final
   const page=await browser.newPage(),errors=[];
   page.on("pageerror",err=>errors.push(err.message));
   await page.goto("http://127.0.0.1:"+server.address().port+"/index.html#inicio",{waitUntil:"load"});
-  await page.waitForFunction(()=>!!window.OrbitaStage7,{timeout:20000});
+  await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage7,{timeout:20000});
   await page.evaluate(()=>{
    const c=window.OrbitaCore,t=window.OrbitaStage3.inspect,date=c.today();
    c.state.date=date;
@@ -73,7 +73,7 @@ test("cronômetro integrado: iniciar, pausar, recuperar da atualização e final
   assert.equal(await page.$(".study-daily-summary"),null);
   await page.waitForSelector(".s7-timer.s7-paused");
   await page.reload({waitUntil:"load"});
-  await page.waitForFunction(()=>!!window.OrbitaStage7,{timeout:20000});
+  await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage7,{timeout:20000});
   await page.waitForSelector(".s7-timer.s7-paused");
   assert.equal(await page.$(".study-daily-summary"),null,"preferência preservada ao recarregar");
   assert.equal(await page.$eval(titleToggle,el=>el.getAttribute("aria-expanded")),"false");
@@ -141,7 +141,7 @@ test("cronômetro integrado: iniciar, pausar, recuperar da atualização e final
   await page.click('#s7-alarm-host [data-s7="alarmSilence"]');
   assert.equal(await page.evaluate(()=>window.OrbitaCore.state.timing.alarm.silenced),true);
   await page.reload({waitUntil:"load"});
-  await page.waitForFunction(()=>!!window.OrbitaStage7,{timeout:20000});
+  await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage7,{timeout:20000});
   await page.waitForSelector('#s7-alarm-host:not([hidden])');
   assert.equal(await page.evaluate(()=>window.OrbitaCore.state.timing.alarm.silenced),true);
   await page.click('#s7-alarm-host [data-s7="alarmContinue"]');
@@ -222,7 +222,7 @@ test("cronômetro integrado: iniciar, pausar, recuperar da atualização e final
   // para uma coluna de letras quando os botões coexistem no cartão.
   await page.setViewport({width:390,height:850,deviceScaleFactor:1,isMobile:true,hasTouch:true});
   // Alternar isMobile pode recarregar a página; aguarde o bootstrap terminar.
-  await page.waitForFunction(()=>!!window.OrbitaCore?.state&&!!window.OrbitaStage7?.inspect,{timeout:15000});
+  await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaCore?.state&&!!window.OrbitaStage7?.inspect,{timeout:15000});
   await page.evaluate(()=>{
    const c=window.OrbitaCore;
    c.state.goals=[

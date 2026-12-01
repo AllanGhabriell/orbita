@@ -32,7 +32,7 @@ try{
  page.on("pageerror",err=>errors.push(err.message));
  await page.setViewport({width:1180,height:850,deviceScaleFactor:1});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>!!window.OrbitaStage8,{timeout:20000});
+ await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage8,{timeout:20000});
  await page.evaluate(()=>{
   const C=window.OrbitaCore,R=window.OrbitaStage8.inspect;
   C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:6}));
@@ -99,7 +99,7 @@ try{
  await page.keyboard.press("Escape");
 
  await page.reload({waitUntil:"load"});
- await page.waitForFunction(()=>!!window.OrbitaStage8,{timeout:20000});
+ await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage8,{timeout:20000});
  await page.evaluate(()=>window.OrbitaStage8.inspect.openPanel());
  await page.waitForSelector(".s8-gallery");
  assert.equal((await measure()).count,"1 / 2");
