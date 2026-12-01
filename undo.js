@@ -1,6 +1,6 @@
 "use strict";
 function createHistory(root, persist, opts={}) {
- const paths=["goals","primaryGoalId","availability.weekly","availability.overrides","availability.periods","extension.busyWeekly","extension.busyDates","planner.blocks","planner.entries","planner.records","planner.overrides","planner.dayPauses","planner.routineExceptions","planner.futureMessages","planner.dayJournal","planner.registryArchive","planner.registryPinned","studies.cycles","studies.subjects","studies.methods","studies.sessions","studies.topics","studies.templates","studies.folders","timing.records","reminders","reminderUi.manualOrder","reminderUi.orderMode","reminderUi.x","reminderUi.y","reminderUi.panelX","reminderUi.panelY","reminderUi.width","reminderUi.height","reminderUi.zoom","reminderUi.locked","settings.theme","settings.motion","settings.visibilityControls","settings.seasonal"];
+ const paths=["goals","primaryGoalId","availability.weekly","availability.overrides","availability.periods","extension.busyWeekly","extension.busyDates","planner.blocks","planner.entries","planner.records","planner.overrides","planner.dayPauses","planner.routineExceptions","planner.futureMessages","planner.dayJournal","planner.registryArchive","planner.registryPinned","studies.cycles","studies.subjects","studies.methods","studies.sessions","studies.topics","studies.templates","studies.folders","timing.records","reminders","reminderUi.manualOrder","reminderUi.orderMode","reminderUi.width","reminderUi.height","reminderUi.zoom","reminderUi.locked","settings.theme","settings.motion","settings.visibilityControls","settings.seasonal"];
  const fixed=["planner.closedDays","planner.erasedEntries","evolution.closed","evolution.weekRatings","evolution.events"];
  const audit=["planner.events","studies.events"];
  const get=(o,path)=>path.split(".").reduce((v,k)=>v?.[k],o);
@@ -25,7 +25,7 @@ function createHistory(root, persist, opts={}) {
  let last=snapshot(root),pending=null,replaying=false,undo=[],redo=[],serial=0;
  const now=opts.now||(()=>Date.now()),id=opts.id||(()=>globalThis.crypto?.randomUUID?.()||("undo-"+now()+"-"+Math.random().toString(36).slice(2)));
  const clear=()=>{undo=[];redo=[];};
- function invalidate(){pending=null;clear();last=snapshot(root);}
+ function invalidate(){if(replaying)return;pending=null;clear();last=snapshot(root);}
  function finish(){
   if(!pending)return null;
   const t=pending;pending=null;

@@ -23,5 +23,6 @@ function coreTests(createHistory,effectiveEvents,assert){
  act(()=>state.reminders.push({id:"z"}));const entry=h.latest;assert(!h.undo("wrong-id"),"expired or mismatched mobile offer cannot undo newer action");assert(h.undo(entry.id),"mobile token");
  act(()=>{state.timing.active={sessionId:"live"};state.studies.cycles.push({id:"blocked"});});assert(!h.undo(),"active timing protected");
  act(()=>arr.push({id:"safe"}));assert(h.undo(),"reminders safe during timing");
+ act(()=>arr.push({id:"layout"}));state.reminderUi.panelX=88;h.saved(JSON.stringify(state));assert(h.undo(),"opening mural does not consume content history");
 }
 coreTests(createHistory,effectiveEvents,(v,m)=>assertNode.ok(v,m));
