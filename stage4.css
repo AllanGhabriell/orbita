@@ -570,3 +570,6 @@ body.motion-off .s4-date-star,body.motion-off .s4-date-special-name,body.motion-
 .s4-seasonal-preview-motion{animation:s4-date-expand .25s ease-out}
 @media(prefers-reduced-motion:reduce){.s4-seasonal-preview-motion{animation:none}}
 body.motion-off .s4-seasonal-preview-motion{animation:none}
+
+/* 5.94 statistics */
+.evo-toolbar,.evo-toolbar .tab-line,.evo-toolbar .row{flex-wrap:wrap;gap:6px;min-width:0}.evo-stats-options>summary{list-style:none;cursor:pointer;padding:6px 9px;border:1px solid var(--border);border-radius:7px;color:var(--muted)}.evo-stats-options>summary::-webkit-details-marker{display:none}.evo-stats-options-body{padding:8px 0;min-width:0}.evo-stats-options-body form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.evo-stats-options-body form label{display:grid;gap:4px;font-size:11px;color:var(--muted)}.evo-stats-options-body input{max-width:100%;min-width:0}.evo-toolbar:has(.evo-stats-options[open]) .row{flex:1}.evo-stats-options[open]{flex-basis:100%;width:100%}

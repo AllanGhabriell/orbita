@@ -36,7 +36,27 @@ const periodEnd=(kind,date)=>{
  if(kind==="month"){const d=parse(date);return iso(new Date(d.getFullYear(),d.getMonth()+1,0,12));}
  return date.slice(0,4)+"-12-31";
 };
-let period="week",referenceDate=today(),showDetails=false;
+const statsKinds=["day","week","month","quarter","year","all","custom"],statsLengths={day:1,week:7,month:30,quarter:90,year:365};
+function statsPrefs(){const p=state.settings?.statistics||{};return {period:statsKinds.includes(p.period)?p.period:"week",mode:p.mode==="calendar"?"calendar":"rolling",from:p.from,to:p.to};}
+function statsSave(patch){state.settings||={};state.settings.statistics={...state.settings.statistics,...patch};C.save();}
+let period=statsPrefs().period,referenceDate=today(),showDetails=false;
+function statsBounds(kind,date,mode="rolling",custom={}){
+ const now=today(),anchor=date>now?now:date;
+ if(kind==="all")return {from:first(),to:now};
+ if(kind==="custom"){const to=validDate(custom.to)&&custom.to<=now&&custom.to>=first()?custom.to:now;const from=validDate(custom.from)&&custom.from>=first()&&custom.from<=to?custom.from:first();return {from,to};}
+ if(mode==="calendar"){const d=parse(anchor),from=kind==="quarter"?iso(new Date(d.getFullYear(),Math.floor(d.getMonth()/3)*3,1,12)):periodStart(kind,anchor),end=kind==="quarter"?iso(new Date(d.getFullYear(),Math.floor(d.getMonth()/3)*3+3,0,12)):periodEnd(kind,anchor);return {from,to:end>now?now:end};}
+ return {from:add(anchor,1-(statsLengths[kind]||7)),to:anchor};
+}
+function statsData(kind,date){const prefs=statsPrefs(),b=statsBounds(kind,date,prefs.mode,prefs),x=periodData(kind,date,true,b);return {...x,from:b.from,to:b.to,mode:prefs.mode,stats:true};}
+function statsShift(direction){
+ if(period==="all"||period==="custom")return;
+ const prefs=statsPrefs(),b=statsBounds(period,referenceDate,prefs.mode,prefs);let next;
+ if(prefs.mode==="rolling")next=add(referenceDate,direction*(statsLengths[period]||7));
+ else if(direction<0)next=add(b.from,-1);
+ else if(period==="day"||period==="week")next=add(b.from,statsLengths[period]);
+ else {const d=parse(b.from),n=period==="month"?1:period==="quarter"?3:12;next=iso(new Date(d.getFullYear(),d.getMonth()+n,1,12));}
+ referenceDate=next<first()?first():next>today()?today():next;C.render();
+}
 function dayAvailability(date){const a=C.resolveAvailability(date);return a?clone(a):null;}
 function pauseInfo(date){const p1=p.dayPauses[date];if(p1)return clone(p1);const a=C.resolveAvailability(date);return a?.mode==="rest"?{kind:"planejado",reason:"Descanso habitual",registeredAt:null}:null;}
 function evaluationRows(date){const rows=S2.allOn(date),ids=new Set(rows.map(x=>x.id));return [...rows,...(window.OrbitaAgenda?.inspect?.evidenceRows(date)||[]).filter(x=>!ids.has(x.id))];}
@@ -405,8 +425,8 @@ function finalize(date){
  }
  C.save();return snap;
 }
-function periodData(kind,date,preview=true){
- const start=kind==="all"?first():periodStart(kind,date),end=kind==="all"?today():periodEnd(kind,date);
+function periodData(kind,date,preview=true,range=null){
+ const start=range?.from||(kind==="all"?first():periodStart(kind,date)),end=range?.to||(kind==="all"?today():periodEnd(kind,date));
  const from=start<first()?first():start;
  const rows=[];let open=0,unobserved=0,pastDays=0;
  for(let d=from;d<=end;d=add(d,1)){
@@ -1846,9 +1866,9 @@ function chartDays(x){
 }
 function previousComparison(x){
  if(x.kind!=="week"&&x.kind!=="month"&&x.kind!=="year")return "";
- const old=x.kind==="week"?add(x.from,-7):x.kind==="month"?iso(new Date(parse(x.from).getFullYear(),parse(x.from).getMonth()-1,1,12)):(Number(x.from.slice(0,4))-1)+"-01-01";
+ const old=x.mode==="rolling"?add(x.from,-(statsLengths[x.kind]||7)):x.kind==="week"?add(x.from,-7):x.kind==="month"?iso(new Date(parse(x.from).getFullYear(),parse(x.from).getMonth()-1,1,12)):(Number(x.from.slice(0,4))-1)+"-01-01";
  if(old<first())return "";
- const prior=periodData(x.kind,old);
+ const prior=x.mode==="rolling"?periodData(x.kind,old,true,{from:old,to:add(x.from,-1)}):periodData(x.kind,old);
  const a=x.count,b=prior.count;
  if(a.closed<5||b.closed<5||a.focus<5||b.focus<5)return "";
  const currentRate=Math.round(a.doneFocus/a.focus*100),previousRate=Math.round(b.doneFocus/b.focus*100);
@@ -1878,15 +1898,15 @@ function mentorActivitySummary(x){
  '<p class="note">Acompanhe o que você entregou e o que ainda precisa resolver.</p></section>';
 }
 function timeSeries(x){
- const map=new Map(x.days.map(d=>[d.date,d])),points=[];
- if(x.kind==="year"){
-  for(let m=0;m<12;m++){const key=x.from.slice(0,4)+"-"+String(m+1).padStart(2,"0");if(key>today().slice(0,7))break;const rows=x.days.filter(d=>d.date.startsWith(key)),known=rows.filter(d=>d.studyKnown);points.push({label:key.slice(5)+"/"+key.slice(0,4),value:known.length?known.reduce((a,d)=>a+d.studyMin,0)/60:null,planned:rows.some(d=>d.studyPlannedMin!=null)?rows.reduce((a,d)=>a+Number(d.studyPlannedMin||0),0)/60:null});}
- }else for(let d=x.from;d<=x.to&&d<=today();d=add(d,1)){const v=map.get(d);points.push({label:d.slice(8)+"/"+d.slice(5,7),value:v?.studyKnown?v.studyMin/60:null,planned:v?.studyPlannedMin==null?null:v.studyPlannedMin/60});}
- return points;
+ const map=new Map(x.days.map(d=>[d.date,d])),points=[],end=x.to>today()?today():x.to;if(x.from>end)return points;
+ const monthly=x.kind==="year"||((x.kind==="all"||x.kind==="custom")&&(new Date(end+"T12:00:00Z")-new Date(x.from+"T12:00:00Z"))/86400000>92);
+ if(monthly){const buckets=new Map();for(const row of x.days){if(row.date<x.from||row.date>end)continue;const key=row.date.slice(0,7);if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(row);}
+ let key=x.from.slice(0,7);while(key<=end.slice(0,7)){const rows=buckets.get(key)||[],known=rows.filter(d=>d.studyKnown);points.push({label:key.slice(5)+"/"+key.slice(0,4),value:known.length?known.reduce((a,d)=>a+d.studyMin,0)/60:null,planned:rows.some(d=>d.studyPlannedMin!=null)?rows.reduce((a,d)=>a+Number(d.studyPlannedMin||0),0)/60:null});const y=Number(key.slice(0,4)),m=Number(key.slice(5));key=(m===12?y+1:y)+"-"+String(m===12?1:m+1).padStart(2,"0");}
+ }else for(let d=x.from;d<=end;d=add(d,1)){const v=map.get(d);points.push({label:d.slice(8)+"/"+d.slice(5,7),value:v?.studyKnown?v.studyMin/60:null,planned:v?.studyPlannedMin==null?null:v.studyPlannedMin/60});}return points;
 }
 // Shape-preserving cubic interpolation for display only. No values are added to the series.
 function studyCurvePaths(pts,key,xpos,ypos){
- const nodes=pts.flatMap((p,i)=>Number.isFinite(p[key])?[{i,x:xpos(i),y:ypos(p[key])}]:[]);
+ const nodes=pts.map((p,i)=>({i,x:xpos(i),y:ypos(Number.isFinite(p[key])?p[key]:0)}));
  const fmt=n=>n.toFixed(2),point=n=>fmt(n.x)+" "+fmt(n.y);
  const slopes=nodes.slice(1).map((n,i)=>(n.y-nodes[i].y)/(n.x-nodes[i].x));
  const tangent=nodes.map((n,i)=>{
@@ -1901,14 +1921,13 @@ function studyCurvePaths(pts,key,xpos,ypos){
   const a=nodes[i-1],b=nodes[i],h=(b.x-a.x)/3,lo=Math.min(a.y,b.y),hi=Math.max(a.y,b.y);
   const clamp=y=>Math.max(lo,Math.min(hi,y));
   const curve="C"+fmt(a.x+h)+" "+fmt(clamp(a.y+h*tangent[i-1]))+" "+fmt(b.x-h)+" "+fmt(clamp(b.y-h*tangent[i]))+" "+point(b);
-  if(b.i-a.i>1){bridge+="M"+point(a)+curve;path+="M"+point(b);}
-  else path+=curve;
+  path+=curve;
  }
  return {path,bridge};
 }
 function studyTrendChart(x,comparison=false){
  const pts=timeSeries(x),known=pts.some(p=>p.value!==null),planned=comparison&&pts.some(p=>p.planned!==null);
- if(!known&&!planned)return '<div class="orb-chart-empty" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4v16h18M7 15l4-4 4 2 5-7"/></svg><strong>Sem registros de estudo neste período</strong><small>Quando houver tempo de estudo registrado, ele aparecerá aqui.</small></div>';
+ if(!pts.length)return '<p class="note">Nenhum dia neste intervalo.</p>';
  const peak=Math.max(0,...pts.flatMap(p=>[p.value??0,comparison?(p.planned??0):0])),step=Math.max(.5,Math.ceil(peak/4)),max=step*4,left=47,right=675,top=20,bottom=172;
  const xpos=i=>pts.length===1?(left+right)/2:left+i*(right-left)/Math.max(1,pts.length-1),ypos=v=>bottom-v/max*(bottom-top);
  const labelHours=v=>v===null?"Sem registro":minutes(Math.round(v*60));
@@ -1916,9 +1935,8 @@ function studyTrendChart(x,comparison=false){
  for(let i=0;i<=4;i++){const val=step*i,y=ypos(val);svg+='<line x1="'+left+'" x2="'+right+'" y1="'+y+'" y2="'+y+'" class="orb-chart-grid"/><text x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end">'+E(String(val).replace(".",","))+'h</text>';}
  svg+='<path d="M'+left+' '+top+'V'+bottom+'H'+right+'" class="orb-chart-axis"/>';
  for(const [key,klass] of (comparison?[["planned","planned"],["value","actual"]]:[["value","actual"]])){
-  const {path,bridge}=studyCurvePaths(pts,key,xpos,ypos);
-  if(bridge)svg+='<path d="'+bridge+'" class="orb-chart-bridge '+klass+'" aria-hidden="true"/>';
-  if(path)svg+='<path d="'+path+'" class="orb-chart-line '+klass+'"/>';
+  const {path}=studyCurvePaths(pts,key,xpos,ypos),single=pts.length===1?"M"+left+" "+ypos(pts[0][key]??0)+"H"+right:path;
+  if(single)svg+='<path d="'+single+'" class="orb-chart-line '+klass+'"/>';
   pts.forEach((p,i)=>{if(p[key]!==null)svg+='<circle cx="'+xpos(i)+'" cy="'+ypos(p[key])+'" r="'+(pts.length>16?2:3)+'" class="orb-chart-point '+klass+'"/>';});
  }
  const stride=Math.max(1,Math.ceil((pts.length-1)/6));
@@ -1929,16 +1947,17 @@ function studyTrendChart(x,comparison=false){
   const desc=p.label+" · Realizado: "+labelHours(p.value)+(comparison?" · Planejado: "+labelHours(p.planned):"");
   svg+='<g class="orb-chart-hit" tabindex="0" role="img" aria-label="'+E(desc)+'"><rect class="orb-chart-hitbox" x="'+start+'" y="'+top+'" width="'+Math.max(1,end-start)+'" height="'+(bottom-top)+'"/><g class="orb-chart-tooltip" pointer-events="none"><line x1="'+px+'" x2="'+px+'" y1="'+top+'" y2="'+bottom+'" class="orb-chart-crosshair"/><rect x="'+tx+'" y="24" width="185" height="64" rx="8"/><text x="'+(tx+10)+'" y="40">'+E(p.label)+'</text><text class="actual" x="'+(tx+10)+'" y="59">Realizado: '+E(labelHours(p.value))+'</text>'+(comparison?'<text class="planned" x="'+(tx+10)+'" y="77">Planejado: '+E(labelHours(p.planned))+'</text>':"")+'</g></g>';
  });
- return '<div class="orb-chart-legend"><span class="actual">Realizado</span>'+(comparison?'<span class="planned">Planejado</span>':"")+'</div>'+svg+'</svg><p class="note">'+(!known?"Ainda não há tempo de estudo registrado. ":"")+'Traços suaves e finos ligam registros separados por dias sem dados; não representam horas registradas.</p>';
+ return '<div class="orb-chart-legend"><span class="actual">Realizado</span>'+(comparison?'<span class="planned">Planejado</span>':"")+'</div>'+svg+'</svg><p class="note">'+(!known?"Ainda não há tempo de estudo registrado. ":"")+'Períodos sem registro aparecem na linha de base.</p>';
 }
 function overviewPeriod(x){
  const n=x.count,rate=focusRate(n),source=x.final?"Relatório definitivo":"Análise provisória",noData=x.days.length===0;
  let html='<div class="row-between"><div><div class="overline">EVOLUÇÃO · '+E(source.toUpperCase())+'</div><h2 style="margin:7px 0">'+E(fmt(x.from,false))+' — '+E(fmt(x.to,false))+'</h2></div><div class="row">'+C.tag(x.final?"Consolidado":"Provisório",x.final?"good":"warn")+'</div></div>';
- if(noData)return html+'<section class="card orb-chart-empty" role="status"><strong>Sem registros neste período</strong><small>Selecione outro período para consultar seu histórico.</small></section>';
+ if(noData)return html+'<section class="card evo-period-chart"><div class="card-head"><h2>Evolução do tempo de estudo</h2></div>'+studyTrendChart(x)+'</section>';
  if(!x.final)html+='<p class="note">Período em andamento ou com registros ainda não finalizados.</p>';
  html+='<div class="metrics-grid">'+metric("Compromissos",rate==null?"—":rate+"",n.doneFocus+" de "+n.focus+" focos concluídos")+metric("Horas reais de estudo",n.knownStudyMinutes?minutes(n.studyActualMin):"—",n.daysWithStudy+" dias com registro")+metric("Sessões concluídas",String(n.studiesDone),n.daysWithStudy+" dias com tempo registrado")+metric("Descansos",n.rest+" planejado(s)",n.unplannedPauses+" pausa(s) extraordinária(s)")+'</div>';
  const until=x.to>today()?today():x.to;
- if(x.from<=until&&x.from>=first()){const data=mentorRows(x.from,until),grade=period==="week"?mentorWeek(referenceDate,null,true).score:periodGrade(x.from,until,data.rows,data.open,period);html+='<section class="card"><div class="row-between"><h2>'+(period==="week"?"Nota semanal":period==="day"?(data.open.has(x.from)?"Nota diária provisória":"Nota diária"):"Média das notas diárias")+'</h2><strong>'+(grade==null?"—":grade+"/100")+'</strong></div><small class="note">Avaliação independente da nota geral do Orientador.</small></section>';}
+ const gradeFrom=x.from<first()?first():x.from,calendarWeek=period==="week"&&x.mode==="calendar";
+ if(gradeFrom<=until){const data=mentorRows(gradeFrom,until),grade=calendarWeek?mentorWeek(referenceDate,null,true).score:periodGrade(gradeFrom,until,data.rows,data.open,period==="day"?"day":"custom");html+='<section class="card"><div class="row-between"><h2>'+(calendarWeek?"Nota semanal":period==="day"?(data.open.has(x.from)?"Nota diária provisória":"Nota diária"):"Média das notas diárias")+'</h2><strong>'+(grade==null?"—":grade+"/100")+'</strong></div><small class="note">Avaliação independente da nota geral do Orientador.</small></section>';}
  html+=mentorActivitySummary(x);
  html+=previousComparison(x);
  html+='<section class="card evo-period-chart"><div class="card-head"><h2>Evolução do tempo de estudo</h2></div>'+studyTrendChart(x)+'</section>';
@@ -1980,9 +1999,10 @@ function viewEvolution(){
  const heading='<div class="hero-row"><div><h1>'+ (evolutionSection==="mentor"?"Orientador":evolutionSection==="timing"?"Cronômetro":"Estatísticas")+'</h1></div><button class="btn small" data-s4="reviewDate" data-date="'+A(state.date)+'">Fechar dia</button></div>';
  if(evolutionSection==="mentor")return heading+mentorPanel().replace("nas preferências abaixo.","em Preferências → Orientador.");
  if(evolutionSection==="timing")return heading;
- const current=periodData(period,referenceDate);
+ const current=statsData(period,referenceDate),prefs=statsPrefs(),fixed=period==="all"||period==="custom",range=statsBounds("custom",today(),prefs.mode,prefs);
+ const options='<details class="evo-stats-options"><summary aria-label="Configurar intervalo" title="Configurar intervalo">⚙</summary><div class="evo-stats-options-body">'+C.prefRow("Período",C.prefSelect("s4-stats-mode",[["rolling","Últimos dias"],["calendar","Calendário"]],prefs.mode,"Período"))+'<form id="s4-stats-range"><label>De<input type="date" name="from" min="'+A(first())+'" max="'+A(today())+'" value="'+A(range.from)+'" required></label><label>Até<input type="date" name="to" min="'+A(first())+'" max="'+A(today())+'" value="'+A(range.to)+'" required></label><button class="btn small" type="submit">Aplicar intervalo</button></form></div></details>';
  return heading+'<section class="card evo-boss-stat-panel" id="evo-boss-statistics"><div class="evo-statistics-area">'+
- '<div class="evo-toolbar"><div class="tab-line">'+[["day","Dia"],["week","Semana"],["month","Mês"],["year","Ano"]].map(([key,label])=>'<button class="tab '+(period===key?"active":"")+'" data-s4="period" data-period="'+key+'">'+label+'</button>').join("")+'</div><div class="row"><button class="btn small ghost" data-s4="prevPeriod">‹</button><button class="btn small" data-s4="currentPeriod">Atual</button><button class="btn small ghost" data-s4="nextPeriod">›</button></div></div>'+
+ '<div class="evo-toolbar"><div class="tab-line">'+[["day","Dia"],["week","Semana"],["month","Mês"],["quarter","Trimestre"],["year","Ano"],["all","Geral"],...(period==="custom"?[["custom","Personalizado"]]:[])].map(([key,label])=>'<button class="tab '+(period===key?"active":"")+'" data-s4="period" data-period="'+key+'">'+label+'</button>').join("")+'</div><div class="row"><button class="btn small ghost" data-s4="prevPeriod"'+(fixed||referenceDate<=first()?' disabled':'')+' aria-label="Período anterior">‹</button><button class="btn small" data-s4="currentPeriod">Atual</button><button class="btn small ghost" data-s4="nextPeriod"'+(fixed||referenceDate>=today()?' disabled':'')+' aria-label="Próximo período">›</button>'+options+'</div></div>'+
  overviewPeriod(current)+'</div></section>';
 }
 function yesterday(){return add(today(),-1);}
@@ -2063,7 +2083,7 @@ function markViewed(){
  }
  ev.lastStatsView=now();ev.mentor.lastViewed=now();ev.mentor.lastReadSignature=analysis.digest;ev.mentor.dismissedSignature="";ev.mentor.snoozeUntil="";mentorOptionsOpen=false;C.save();
 }
-function goView(section="mentor"){evolutionSection=section;if(section!=="timing"){period="week";referenceDate=state.date;}if(section!=="timing")markViewed();C.go("evolucao");}
+function goView(section="mentor"){evolutionSection=section;if(section==="stats"){period=statsPrefs().period;referenceDate=today();}else if(section!=="timing"){referenceDate=today();}if(section!=="timing")markViewed();C.go("evolucao");}
 function confirmSubmit(data){
  if(!data.has("reviewed"))throw Error("Confirme a revisão dos registros.");
  const date=String(data.get("date")||"");
@@ -2125,9 +2145,9 @@ const actions={
  mentorSnooze(b){const min=Number(b.dataset.min);if(![10,15,1440].includes(min))return;const until=min===1440?new Date(new Date().setHours(23,59,59,999)):new Date(Date.now()+min*60000);ev.mentor.snoozeUntil=until.toISOString();ev.mentor.lastDelivery=now();mentorOptionsOpen=false;C.save();C.render()},
  mentorDismiss(){ev.mentor.lastDelivery=now();mentorOptionsOpen=false;C.save();C.render()},
  mentorDisableNotices(){ev.settings.mentorNotices=false;mentorOptionsOpen=false;C.save();C.render()},
- period(b){statsExpanded=true;period=b.dataset.period;C.render()},
- prevPeriod(){statsExpanded=true;referenceDate=period==="day"?add(referenceDate,-1):period==="week"?add(referenceDate,-7):period==="month"?iso(new Date(parse(referenceDate).getFullYear(),parse(referenceDate).getMonth()-1,1,12)):referenceDate.slice(0,4)-1+"-01-01";if(referenceDate<first())referenceDate=first();C.render()},
- nextPeriod(){statsExpanded=true;referenceDate=period==="day"?add(referenceDate,1):period==="week"?add(referenceDate,7):period==="month"?iso(new Date(parse(referenceDate).getFullYear(),parse(referenceDate).getMonth()+1,1,12)):(Number(referenceDate.slice(0,4))+1)+"-01-01";C.render()},
+ period(b){if(!statsKinds.includes(b.dataset.period))return;statsExpanded=true;period=b.dataset.period;statsSave({period});C.render()},
+ prevPeriod(){statsExpanded=true;statsShift(-1)},
+ nextPeriod(){statsExpanded=true;statsShift(1)},
  currentPeriod(){statsExpanded=true;referenceDate=today();C.render()},
  dismissReminder(){ev.lastReminderDismissed=now();C.save();C.render()},
  disableReminder(){ev.settings.reminders=false;C.save();C.render()}
@@ -2155,7 +2175,9 @@ function updateMentorTarget(input){
  input.style?.setProperty?.("--mentor-progress",mentorDraftTarget+"%");input.setAttribute?.("aria-valuetext",mentorDraftTarget+"%");
 }
 document.addEventListener("input",event=>{if(event.target?.id==="s4-mentor-target")updateMentorTarget(event.target);});
+document.addEventListener("submit",event=>{if(event.target?.id!=="s4-stats-range")return;event.preventDefault();const from=event.target.elements.from.value,to=event.target.elements.to.value;if(!validDate(from)||!validDate(to)||from<first()||from>to||to>today())return C.notify("Selecione um intervalo válido.");period="custom";statsSave({period,from,to});C.render();});
 document.addEventListener("change",event=>{
+ if(event.target.id==="s4-stats-mode"){statsSave({mode:event.target.value==="calendar"?"calendar":"rolling"});C.render();const details=document.querySelector?.(".evo-stats-options");if(details)details.open=true;return;}
  const occasionId=event.target.id?.match(/^s4-occasion-(enabled|labels|theme|effects|decorations|voices|hard|zoom)$/);
  if(occasionId&&seasonalEditingKey){const id=occasionId[1];if(id==="hard"&&!hardActive())return;const key=seasonalEditingKey,label=seasonalEditingLabel;if(!label)return;seasonalWrite("label",label,key);if(seasonalEditingTheme)seasonalWrite("previewTheme",seasonalEditingTheme,key);seasonalWrite(id,id==="zoom"?Number(event.target.value):event.target.checked,key);C.render();const preview=document.querySelector?.("#modal-host .s4-seasonal-preview");if(preview)preview.outerHTML=seasonalPreview(label,seasonalOptions({id:key}),seasonalEditingTheme);return;}
  const seasonalId=event.target.id?.match(/^s4-seasonal-(enabled|labels|theme|effects|decorations|voices|hard|zoom|open)$/);
@@ -2189,7 +2211,7 @@ window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(route){
   if(!previous&&node.insertAdjacentHTML)node.insertAdjacentHTML("beforeend",'<span class="evo-mentor-badge" title="Consultar o Orientador" aria-label="Consultar o Orientador">'+unread+'</span>');
   else if(previous){previous.textContent=String(unread);previous.title="Consultar o Orientador";}
  }
-},inspect:{get model(){return ev},seasonal:{dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,home:seasonalHome,label:seasonalLabelMarkup,resetStory,storyEncounter},backstage:{library:backstageLibrary,visits:backstageVisits,rare:backstageRare,seasonal:seasonalScenes,picker:backstagePicker,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,admission:backstageAdmission,intro:bossIntro,choose:chooseBackstage,weekly:weeklyBackstage,visit:backstageVisit,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
+},inspect:{get model(){return ev},seasonal:{dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,home:seasonalHome,label:seasonalLabelMarkup,resetStory,storyEncounter},backstage:{library:backstageLibrary,visits:backstageVisits,rare:backstageRare,seasonal:seasonalScenes,picker:backstagePicker,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,admission:backstageAdmission,intro:bossIntro,choose:chooseBackstage,weekly:weeklyBackstage,visit:backstageVisit,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,statsBounds,statsData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
 finishBossOperation();
 C.render();
 })();
