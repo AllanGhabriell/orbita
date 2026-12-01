@@ -103,3 +103,7 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 5.76: loader orbital centralizado na área útil e respeitando movimento reduzido; atalhos fixos apenas na consulta de Preferências. Referências adicionais de aprendizagem de idiomas e tecnologia educacional incorporadas à biblioteca.
 
 5.77: hierarquia de Preferências em três níveis, expansão identificável por chevron; restaurado dourado do dia atual de Planejamento/Estudos. Início permanece referência visual e intacto.
+
+
+## 5.78 — tema claro azulado
+O tema claro tem identidade própria: fundo cinza-azulado, navegação diferenciada, superfícies opacas escalonadas, azul profundo para texto e azul para seleção/ações. Roxo complementar pontual. Cores semânticas devem ser legíveis sobre as superfícies claras; não usar texto pastel do tema escuro. `theme-light.css` é carregado por último e todas as regras são restritas a `body[data-theme="light"]`. Não modificar geometria, visibilidade, componentes, ações, atalhos ou regras de negócio; Início mantém estrutura e modo escuro permanece intacto. Preservar papel do diário, cores personalizadas de lembretes e dourado do dia atual exclusivamente em Planejamento → Estudos.

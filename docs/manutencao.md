@@ -154,3 +154,6 @@ Validar browser-folder-context.test.mjs e browser-all-sections-boot.test.mjs, br
 5.76: atalhos delegam a funções existentes; revisar conflitos e foco. P estende pausa já registrada; nunca criar sessões duplicadas, retomar automaticamente ou alterar histórico. Testes anteriores apresentaram falhas; não declarar regressão aprovada sem execução.
 
 5.77: preloads versionados permitem download concorrente sem alterar ordem de execução; cópia local válida não espera recuperação IndexedDB, mas operações de escrita/recuperação aguardam a abertura; sem dados locais válidos, aguardar resgate. Login e sincronização permanecem em segundo plano, sem renderização integral por mera mudança de status. Medir desempenho em navegador antes de prometer ganho real.
+
+
+5.78: tema claro em stylesheet final isolado, com tokens e correções de cores fixas de estados. Atualizar todos os identificadores de release, incluindo cache offline. Testar contraste de texto, troca de tema, equivalência de estilo escuro e geometria, desktop/mobile e rotas. Verificar CI e Pages separadamente; nenhuma migração ou alteração de dados.
