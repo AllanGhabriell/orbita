@@ -97,3 +97,24 @@ assert.equal(V.awardCommandReward(),"honor");assert.equal(V.awardCommandReward()
  sample83.activities[2].status="done";sample83.taskContext[2].status="done";
  assert.equal(V.currentRating(sample83,true).rate,100);
  console.log("5.83: rigor efetivo, distinção entre falha e pendência e avaliação perfeita.");
+
+const hardIds=["s4-bossAmbient","s4-bossEffects","s4-bossSound","s4-bossTrack","s4-bossInterventionSound"];
+const renderPref=section=>{C.openPreferences(section);return el("view").innerHTML;};
+const change=(id,value,checked)=>{for(const fn of handlers.change||[])fn({target:{id,value,checked}});};
+V.model.settings.mentorEnabled=true;V.model.settings.strictness="hard";
+V.model.settings.bossAmbient="subtle";V.model.settings.bossSound=false;V.model.settings.bossTrack=true;
+C.state.settings.seasonal={hard:false};
+for(const [profile,enabled] of [["gentle",true],["firm",true],["strict",true],["hard",false],["hard",true]]){
+ V.model.settings.strictness=profile;V.model.settings.mentorEnabled=enabled;
+ const active=profile==="hard"&&enabled;
+ const mentor=renderPref("mentor"),appearance=renderPref("appearance");
+ for(const id of hardIds)assert.equal(mentor.includes('id="'+id+'"'),active,profile+" "+id);
+ assert.equal(mentor.includes("Efeitos do Implacável"),active);
+ assert.equal(appearance.includes('id="s4-seasonal-hard"'),active);
+ assert.ok(appearance.includes('id="s4-seasonal-voices"'));
+ if(enabled)assert.ok(mentor.includes('id="s4-bossSuggestions"'));
+ if(!active){const old=JSON.stringify(V.model.settings);change("s4-bossAmbient","normal");change("s4-bossEffects","",false);change("s4-bossSound","",true);change("s4-bossTrack","",false);change("s4-bossInterventionSound","",false);change("s4-seasonal-hard","",true);assert.equal(JSON.stringify(V.model.settings),old);assert.equal(C.state.settings.seasonal.hard,false);}
+}
+assert.equal(V.model.settings.bossAmbient,"subtle");assert.equal(V.model.settings.bossSound,false);assert.equal(V.model.settings.bossTrack,true);assert.equal(C.state.settings.seasonal.hard,false);
+change("s4-bossAmbient","normal");assert.equal(V.model.settings.bossAmbient,"normal");change("s4-seasonal-hard","",true);assert.equal(C.state.settings.seasonal.hard,true);
+console.log("5.92: opções específicas somente com Implacável ativo, preferências preservadas e eventos obsoletos ignorados.");

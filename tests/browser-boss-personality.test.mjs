@@ -57,7 +57,20 @@ try{
   assert.equal(before,originalBg);assert.equal(await page.evaluate(()=>getComputedStyle(document.body).getPropertyValue("--bg")),before);assert.equal(await page.$("#s4-bossVoice"),null);
   await page.evaluate(()=>{document.querySelector("#s4-bossAmbient").closest("details").open=true;});
   await page.select("#s4-bossAmbient","subtle");await page.waitForFunction(()=>document.body.dataset.bossAmbient==="subtle");
+  await page.evaluate(()=>window.OrbitaCore.openPreferences("appearance"));
+  assert.ok(await page.$("#s4-seasonal-hard"));
+  await page.evaluate(()=>window.OrbitaCore.openPreferences("timer"));
+  assert.ok(await page.$("#s7-setting-bossVolume"));
+  await page.evaluate(()=>window.OrbitaCore.openPreferences("mentor"));
   await choose("strict");
+  for(const id of ["s4-bossAmbient","s4-bossEffects","s4-bossSound","s4-bossTrack","s4-bossInterventionSound"])assert.equal(await page.$("#"+id),null);
+  await page.evaluate(()=>window.OrbitaCore.openPreferences("appearance"));
+  assert.equal(await page.$("#s4-seasonal-hard"),null);assert.ok(await page.$("#s4-seasonal-voices"));
+  await page.evaluate(()=>window.OrbitaCore.openPreferences("timer"));
+  assert.equal(await page.$("#s7-setting-bossVolume"),null);assert.ok(await page.$("#s7-setting-volume"));
+  await page.evaluate(()=>window.OrbitaCore.openPreferences("mentor"));
+  assert.equal(await page.evaluate(()=>window.OrbitaCore.state.evolution.settings.bossAmbient),"subtle");
+
   await page.waitForFunction(()=>window.OrbitaCore.state.evolution.settings.strictness==="strict");
   await page.evaluate(()=>document.querySelector('[data-s4="evaluationMode"]').closest("details").open=true);await page.click('[data-mode="historical"][data-s4="evaluationMode"]');await page.waitForFunction(()=>window.OrbitaStage4.inspect.evaluationMode()==="historical");await page.evaluate(()=>document.querySelector('[data-s4="evaluationMode"]').closest("details").open=true);await page.click('[data-mode="current"][data-s4="evaluationMode"]');await page.waitForFunction(()=>window.OrbitaStage4.inspect.evaluationMode()==="current");
   assert.equal(await page.evaluate(()=>window.OrbitaStage4.inspect.bossRecurring()),false);

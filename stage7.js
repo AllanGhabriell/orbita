@@ -1110,7 +1110,7 @@ function settingsPanel(){
  s7SettingRow("Prévia de áudio",'<div class="s7-test-actions"><button class="btn small ghost" data-s7="previewFinish">Conclusão</button><button class="btn small ghost" data-s7="previewPause">Pausa</button><button class="btn small ghost" data-s7="stopPreview">Parar</button></div>')+
  s7SettingRow("Restaurar sons",'<div class="s7-test-actions"><button class="btn small ghost" data-s7="resetFinish">Conclusão</button><button class="btn small ghost" data-s7="resetPause">Pausa</button></div>')+
  s7SettingRow("Volume",'<div class="s7-volume"><span aria-hidden="true">♪</span><input id="s7-setting-volume" aria-label="Volume do alarme" type="range" min="0" max="100" value="'+Number(q.volume)+'"></div>')+
- s7SettingRow("Volume do Implacável",'<div class="s7-volume"><input id="s7-setting-bossVolume" aria-label="Volume do Implacável" type="range" min="0" max="100" value="'+Number(q.bossVolume)+'"></div>')+
+ (hardEnabled()?s7SettingRow("Volume do Implacável",'<div class="s7-volume"><input id="s7-setting-bossVolume" aria-label="Volume do Implacável" type="range" min="0" max="100" value="'+Number(q.bossVolume)+'"></div>'):"")+
  s7SettingRow("Efeito visual ao concluir",s7Switch("s7-setting-visual",q.visual,"Efeito visual ao concluir"))+
  '</section>'+
  '<section class="s7-setting-group s7-setting-group-wide" aria-labelledby="s7-notification-heading">'+
@@ -1331,6 +1331,7 @@ document.addEventListener("change",e=>{
  }
  if(!el.id?.startsWith("s7-setting-"))return;
  const key=el.id.slice("s7-setting-".length);
+ if(key==="bossVolume"&&!hardEnabled())return;
  if(key in numeric){
   const n=Number(el.value),[min,max]=numeric[key];
   if(!Number.isFinite(n)||n<min||n>max)return C.notify("Valor inválido.");

@@ -530,3 +530,18 @@ test("preferências do cronômetro têm grupos, alternâncias acessíveis e arqu
  assert.match(markup,/data-s7="testPauseNotification"/);
  assert.doesNotMatch(markup,/O alarme permanece na tela até ser resolvido/);
 });
+
+test("volume exclusivo do Implacável respeita perfil ativo e mantém valor",()=>{
+ const h=harness();
+ h.stage.model.settings.bossVolume=42;
+ for(const [profile,enabled] of [["gentle",true],["firm",true],["strict",true],["hard",false],["hard",true]]){
+  h.state.evolution.settings={strictness:profile,mentorEnabled:enabled};
+  const active=profile==="hard"&&enabled,markup=String(h.decorate("configuracoes",""));
+  assert.equal(markup.includes('id="s7-setting-bossVolume"'),active);
+  assert.ok(markup.includes('id="s7-setting-volume"'));
+  if(!active){for(const cb of h.callbacks.change||[])cb.fn({target:{id:"s7-setting-bossVolume",value:"90"}});assert.equal(h.stage.model.settings.bossVolume,42);}
+ }
+ assert.match(String(h.decorate("configuracoes","")),/id="s7-setting-bossVolume"[^>]+value="42"/);
+ for(const cb of h.callbacks.change||[])cb.fn({target:{id:"s7-setting-bossVolume",value:"70"}});
+ assert.equal(h.stage.model.settings.bossVolume,70);
+});
