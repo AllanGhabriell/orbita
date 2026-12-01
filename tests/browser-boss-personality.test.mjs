@@ -58,5 +58,5 @@ try{
   assert.equal(await page.$eval("#s7-setting-interactionSounds",e=>e.checked),false);
   await page.close();
  }
- console.log("5.81: admissão, retorno, ambientação e preferências no Chromium desktop/mobile.");
+ console.log("5.82: admissão, retorno, ambientação e preferências no Chromium desktop/mobile.");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

@@ -67,3 +67,15 @@ const oldSample=JSON.stringify(sample),comparison=V.comparisonRows([sample]);
 assert.equal(comparison[0].original,83);assert.equal(comparison[0].profile,"strict");
 assert.equal(comparison[0].current,V.reviewTone(sample,true).rate);assert.equal(JSON.stringify(sample),oldSample);
 delete sample.reviewRating;assert.equal(V.comparisonRows([sample])[0].original,null);
+
+const sample2=V.capture(C.today());sample2.confirmed=new Date().toISOString();sample2.reviewRating={rate:83,profile:"strict",label:"Original",kind:"good",description:"",quote:null};
+const frozen=JSON.stringify(sample2);assert.equal(V.evaluationMode(),"current");
+V.actions.evaluationMode({dataset:{mode:"historical"}});assert.equal(V.displayRating(sample2,true).rate,83);
+assert.equal(V.displayRating(sample2,true).profile,"strict");
+V.actions.evaluationMode({dataset:{mode:"current"}});assert.equal(V.displayRating(sample2,true).profile,"firm");assert.equal(JSON.stringify(sample2),frozen);
+assert.ok(V.visualSummary(sample2,true).includes('class="s4-hidden-comparison"'));
+assert.ok(V.quoteCount()>=150);
+const q1=V.selectQuote("challenge","hard",C.today());V.rememberQuote(q1,C.today(),"daily","challenge");
+assert.equal(V.selectQuote("challenge","strict",C.today()).id,q1.id);
+const tomorrow=C.addDays(C.today(),1);assert.ok(V.selectQuote("challenge","hard",tomorrow).id!==q1.id);
+assert.equal(V.frameOptions(),"");assert.equal(V.frameChoice(),"");assert.equal(V.commandCandidate(C.today(),0),null);

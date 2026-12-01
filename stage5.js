@@ -759,6 +759,7 @@ function settingsPanel(){
  '<div class="pref-account">'+(user&&photo?'<img class="pref-avatar s4-frame-'+A(window.OrbitaStage4?.inspect?.frameChoice?.()||"none")+'" src="'+A(photo)+'" alt="" referrerpolicy="no-referrer">':'<div class="pref-avatar pref-avatar-placeholder s4-frame-'+A(window.OrbitaStage4?.inspect?.frameChoice?.()||"none")+'" aria-hidden="true">◎</div>')+
  '<div class="pref-account-copy"><strong>'+E(user?label:"Você não está conectado")+'</strong><small>'+E(user?(user.email||"Conta Google"):"Dados somente neste navegador")+'</small></div>'+
  (user?'<button type="button" class="btn ghost" data-s5="logout">Sair da conta</button>':client?'<button type="button" class="btn primary" data-s5="login">Continuar com Google</button>':'<button type="button" class="btn ghost" disabled>Google indisponível</button>')+'</div>'+
+ (window.OrbitaStage4?.inspect?.frameOptions?.()||"")+
  (!user?'<p class="note">Proteja seu histórico: limpar o navegador ou trocar de aparelho pode fazer você perder registros locais.</p><details class="pref-details"><summary>Saiba mais</summary><div class="pref-detail-body"><p>Sem login, não há sincronização entre navegadores. Você pode entrar com Google ou guardar um backup manual.</p></div></details>':"")+
  '<div class="setting-row"><div><strong>Sincronização</strong><small id="s5-last-sync"></small></div>'+(user?'<button class="btn small ghost" data-s5="sync">Sincronizar</button>':"")+'</div>'+
  '<p class="note s5-auth-error" id="s5-error" role="alert" '+(!lastError?'hidden':'')+'>'+E(lastError)+'</p>'+
