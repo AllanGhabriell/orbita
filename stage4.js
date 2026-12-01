@@ -1434,7 +1434,15 @@ function overviewPeriod(x){
  return html;
 }
 function reportRow(left,right){return '<div class="row-between evo-row"><span>'+left+'</span><strong>'+E(right)+'</strong></div>';}
-function mentorPreferences(){return '<section class="card"><div class="card-head"><h2>Preferências do orientador</h2></div><div class="evo-settings"><label class="checkline"><input id="s4-mentor-enabled" type="checkbox" '+(ev.settings.mentorEnabled!==false?"checked":"") +'> Ativar Orientador</label><label class="checkline"><input id="s4-mentor-notices" type="checkbox" '+(ev.settings.mentorNotices!==false?"checked":"")+'> Avisos discretos na tela inicial</label><label class="field">Personalidade<select id="s4-tone"><option value="hard" '+(ev.settings.strictness==="hard"?"selected":"")+'>Chefe implacável</option><option value="strict" '+(ev.settings.strictness==="strict"?"selected":"")+'>Chefe exigente</option><option value="firm" '+(ev.settings.strictness==="firm"?"selected":"")+'>Equilibrado</option><option value="gentle" '+(ev.settings.strictness==="gentle"?"selected":"")+'>Compreensivo</option></select></label><label class="field">Intervalo do lembrete<select id="s4-mentor-interval">'+[3,7,14,30].map(n=>'<option value="'+n+'" '+(Number(ev.settings.mentorInterval||7)===n?"selected":"")+'>A cada '+n+' dias</option>').join("")+'</select></label><label class="checkline"><input id="s4-reminders" type="checkbox" '+(ev.settings.reminders!==false?"checked":"")+'> Lembretes discretos de estatísticas</label></div></section>';}
+function mentorPreferences(){
+ const enabled=ev.settings.mentorEnabled!==false,notices=ev.settings.mentorNotices!==false;
+ return '<section class="card pref-card"><div class="card-head"><h2>Orientador</h2>'+C.prefSwitch("s4-mentor-enabled","Ativar Orientador",enabled)+'</div>'+
+ (enabled?C.prefRow("Personalidade",C.prefSelect("s4-tone",[["hard","Chefe implacável"],["strict","Chefe exigente"],["firm","Equilibrado"],["gentle","Compreensivo"]],ev.settings.strictness,"Personalidade"))+
+ '<details class="pref-details"><summary>Conhecer personalidades</summary><div class="pref-detail-body"><p><strong>Compreensivo</strong> · Acolhimento e progresso.</p><p><strong>Equilibrado</strong> · Objetividade e equilíbrio.</p><p><strong>Chefe exigente</strong> · Disciplina e evolução.</p><p><strong>Chefe implacável</strong> · Constância e alta exigência.</p></div></details>'+
+ C.prefRow("Avisos discretos",C.prefSwitch("s4-mentor-notices","Avisos discretos",notices))+
+ (notices?C.prefRow("Frequência",C.prefSelect("s4-mentor-interval",[3,7,14,30].map(n=>[n,n+" dias"]),Number(ev.settings.mentorInterval||7),"Frequência")):""):"")+
+ C.prefRow("Lembretes de estatísticas",C.prefSwitch("s4-reminders","Lembretes de estatísticas",ev.settings.reminders!==false))+'</section>';
+}
 function viewEvolution(){
  const heading='<div class="hero-row"><div><h1>'+ (evolutionSection==="mentor"?"Orientador":evolutionSection==="timing"?"Cronômetro":"Estatísticas")+'</h1></div><button class="btn small" data-s4="reviewDate" data-date="'+A(state.date)+'">Fechar dia</button></div>';
  if(evolutionSection==="mentor")return heading+mentorPanel().replace("nas preferências abaixo.","em Preferências → Orientador.");

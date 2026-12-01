@@ -146,3 +146,5 @@ Validar browser-compact-menus.test.mjs, browser-folder-integration, browser-stud
 
 ## 5.72 — Filtros contextuais e primeira renderização
 Validar browser-folder-context.test.mjs e browser-all-sections-boot.test.mjs, browser-planning-boot, release-cache, navegação, menus, histórico e mobile. Simular atraso do último módulo e trocar rotas durante boot; conferir ausência de conteúdo legado e estado de erro para estilos/módulos incompatíveis. Esperar OrbitaBootState ready antes de interagir em testes que não estudam carregamento. Verificar main e Pages separadamente.
+
+5.74: reformulação de Preferências sem mudança no banco. Feedback abre composição de e-mail; envio direto e exclusão da nuvem exigem infraestrutura segura ainda não configurada. Redefinição local só quando deslogado e sem cronômetro ativo; frases provisórias originais. Verificar fluxos de conta, armazenamento e regressões antes de declarar validados.

@@ -31,9 +31,9 @@ function readDoc(){
  });
 }
 function deleteDoc(){
- if(!database)return Promise.resolve(false);
+ if(!database)return Promise.resolve(true);
  return new Promise(resolve=>{
-  try{const tx=database.transaction(STORE,"readwrite");tx.objectStore(STORE).delete("current");tx.objectStore(STORE).delete("pending");tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);}catch{resolve(false);}
+  try{const tx=database.transaction(STORE,"readwrite");tx.objectStore(STORE).delete("current");tx.objectStore(STORE).delete("pending");tx.oncomplete=()=>resolve(true);tx.onerror=tx.onabort=()=>resolve(false);}catch{resolve(false);}
  });
 }
 function markSynced(){
@@ -67,8 +67,9 @@ const storage={
   return writeDoc(serialized);
  },
  async clearDocument(){
+  if(!await deleteDoc())return false;
   localStorage.removeItem(KEY);
-  await deleteDoc();
+  return true;
  },
  onSave(json){
   writeDoc(json);

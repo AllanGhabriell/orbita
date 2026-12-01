@@ -36,7 +36,7 @@ function checksum(doc){
  return str.length.toString(36)+"-"+(hash>>>0).toString(36);
 }
 // Presentation preferences remain local; retain the legacy document schema for backups and old clients.
-const deviceSettings=["theme","motion","weekStart","visibilityControls","hideCompletedEntries","hideCompletedGoals"];
+const deviceSettings=["theme","motion","weekStart","visibilityControls","hideCompletedEntries","hideCompletedGoals","accountPhoto"];
 function sharedHash(doc){
  const copy={...doc,settings:{...(doc.settings||{})}};
  delete copy.date;delete copy.reminderUi;
@@ -576,7 +576,8 @@ async function receiveBackup(file){
  const local=currentDoc(),incoming=input.content;
  // Nenhum backup antigo pode apagar ou modificar dias já encerrados no dispositivo.
  if(!checkFrozenCompatibility(incoming,local))throw Error("O backup removeria ou alteraria dias finalizados. Importe uma cópia que preserve esse histórico.");
- if(!window.confirm("Substituir seus dados locais por este backup? Exporte uma cópia atual antes de continuar."))return;
+ const summary="Backup de "+(input.exportedAt?new Date(input.exportedAt).toLocaleString("pt-BR"):"data desconhecida")+"\nObjetivos: "+incoming.goals.length+" · Ciclos: "+(incoming.studies?.cycles?.length||0)+" · Sessões: "+(incoming.studies?.sessions?.length||0)+"\n\nSubstituir os dados? Exporte uma cópia atual antes de continuar.";
+ if(!window.confirm(summary))return;
  if(user&&mode==="ready"&&!remoteCheckBusy&&!busy){
   // A gravação remota é verificada pelo CAS e pela proteção do banco.
   const existing=await fetchRemote();
@@ -739,18 +740,44 @@ async function exportRecovery(side){
  if(!doc)return notify("Nenhuma cópia disponível.");
  downloadBackup(doc,"orbita-recuperacao-"+side+"-"+C.today()+".json");
 }
-function settingsPanel(){
- const label=user?.user_metadata?.name||user?.email||"";
- return '<section class="card s5-panel"><div class="card-head"><h2>Dados e sincronização</h2><span class="status" id="s5-status">'+E({ready:dirty()?"Aguardando sincronização":"Sincronizado",syncing:"Enviando alterações",conflict:"Conflito de versões",loading:"Conectando",offline:"Offline",error:"Atenção",signedout:"Não conectado",unconfigured:"Não configurado"}[mode]||mode)+'</span></div>'+
- '<p class="note s5-auth-error" id="s5-error" role="alert" '+(!lastError?'hidden':'')+'>'+E(lastError)+'</p>'+
- '<p class="note" id="s5-last-sync"></p>'+
- (user?'<div class="s5-user"><div><strong>'+E(label)+'</strong><small>Dados sincronizados automaticamente entre dispositivos conectados à mesma conta.</small></div></div><div class="row"><button class="btn small" data-s5="sync">Sincronizar agora</button><button class="btn small" data-s5="logout">Sair da conta</button></div>':
- (client?'<div class="row"><button class="btn primary" data-s5="login">Continuar com Google</button><span class="note">Sem login, seus dados permanecem neste aparelho.</span></div>':'<p class="note">A conexão com o banco já está configurada no Órbita. Se o login não aparecer, confira sua conexão com a internet e atualize a página.</p>'))+
- '<div class="s5-conflict" id="s5-conflict-actions" '+(mode!=="conflict"?"hidden":"")+'>'+conflictPanel()+'</div>'+
- '<div class="row"><button class="btn small ghost" data-s5="backupLocal">Cópia anterior local</button><button class="btn small ghost" data-s5="backupRemote">Cópia anterior da nuvem</button></div>'+
- '<div class="row" style="margin-top:12px"><button class="btn" data-s5="export">Exportar backup JSON</button><button class="btn" data-s5="import">Importar backup JSON</button><input id="s5-import-file" type="file" accept=".json,application/json" hidden></div>'+
- '<p class="note">Armazenamento offline: '+(Storage.supportsIndexedDB?"IndexedDB com cópia compatível no navegador.":"armazenamento local de compatibilidade.")+' Se limpar dados do navegador, poderá perder registros ainda não sincronizados. Faça backups periódicos.</p></section>';
+function accountPhoto(){
+ const raw=user?.user_metadata?.avatar_url||user?.user_metadata?.picture||"";
+ try{const u=new URL(raw);return u.protocol==="https:"&&/(^|\.)googleusercontent\.com$/.test(u.hostname)?u.href:"";}catch{return "";}
 }
+function settingsPanel(){
+ const label=user?.user_metadata?.full_name||user?.user_metadata?.name||user?.email||"";
+ const photo=accountPhoto(),show=C.state.settings.accountPhoto!==false,localSize=(new Blob([JSON.stringify(currentDoc())]).size/1024).toFixed(1);
+ const action=(label,id)=>'<button type="button" class="pref-link" data-s5="'+A(id)+'"><span>'+E(label)+'</span><span aria-hidden="true">›</span></button>';
+ return '<section class="card s5-panel pref-card"><div class="card-head"><h2>Minha conta</h2><span class="status" id="s5-status">'+E({ready:dirty()?"Pendente":"Sincronizado",syncing:"Sincronizando",conflict:"Conflito",loading:"Conectando",offline:"Offline",error:"Atenção",signedout:"Desconectado",guest:"Desconectado",unconfigured:"Desconectado"}[mode]||"Desconectado")+'</span></div>'+
+ '<div class="pref-account">'+(user&&photo&&show?'<img class="pref-avatar" src="'+A(photo)+'" alt="" referrerpolicy="no-referrer">':'<div class="pref-avatar pref-avatar-placeholder" aria-hidden="true">◎</div>')+
+ '<div class="pref-account-copy"><strong>'+E(user?label:"Você não está conectado")+'</strong><small>'+E(user?(user.email||"Conta Google"):"Dados somente neste navegador")+'</small></div>'+
+ (user?'<button type="button" class="btn ghost" data-s5="logout">Sair da conta</button>':client?'<button type="button" class="btn primary" data-s5="login">Continuar com Google</button>':'<button type="button" class="btn ghost" disabled>Google indisponível</button>')+'</div>'+
+ (user&&photo?C.prefRow("Exibir foto do Google",C.prefSwitch("s5-account-photo","Exibir foto do Google",show)):"")+
+ (!user?'<p class="note">Proteja seu histórico: limpar o navegador ou trocar de aparelho pode fazer você perder registros locais.</p><details class="pref-details"><summary>Saiba mais</summary><div class="pref-detail-body"><p>Sem login, não há sincronização entre navegadores. Você pode entrar com Google ou guardar um backup manual.</p></div></details>':"")+
+ '<div class="setting-row"><div><strong>Sincronização</strong><small id="s5-last-sync"></small></div>'+(user?'<button class="btn small ghost" data-s5="sync">Sincronizar</button>':"")+'</div>'+
+ '<p class="note s5-auth-error" id="s5-error" role="alert" '+(!lastError?'hidden':'')+'>'+E(lastError)+'</p>'+
+ '<div class="s5-conflict" id="s5-conflict-actions" '+(mode!=="conflict"?"hidden":"")+'>'+conflictPanel()+'</div></section>'+
+ '<section class="card pref-card"><div class="card-head"><h2>Backups</h2></div>'+action("Exportar backup","export")+action("Importar backup","import")+
+ '<input id="s5-import-file" type="file" accept=".json,application/json" hidden><details class="pref-details"><summary>Cópias de recuperação</summary><div class="pref-detail-body">'+action("Cópia anterior local","backupLocal")+action("Cópia anterior da nuvem","backupRemote")+'</div></details></section>'+
+ '<section class="card pref-card"><div class="card-head"><h2>Armazenamento</h2><small class="note">'+E(localSize)+' KB em registros</small></div><details class="pref-details"><summary>Detalhes</summary><div class="pref-detail-body"><p class="note">Os dados são salvos neste navegador. Mantenha uma cópia de segurança.</p><details class="pref-details"><summary>Opções avançadas</summary><div class="pref-detail-body">'+action("Redefinição de dados","resetOptions")+'</div></details></div></details></section>';
+}
+function resetOptions(){
+ C.openModal("Redefinição de dados",'<p class="note">Gerencie os registros deste navegador. A exclusão da nuvem não está disponível nesta versão.</p><div class="section-stack"><button class="btn ghost" data-s5="export">Exportar backup</button><button class="btn ghost" data-s5="resetLocal">Excluir registros locais</button></div>');
+}
+const resetPhrases=["Todo recomeço tem seu próprio tempo.","O futuro começa em cada escolha.","Há novos caminhos a cada dia."];
+let resetPhrase="";
+function resetLocal(){
+ if(user||authInitializing||["loading","syncing","conflict","offline","error","pending"].includes(mode)||C.state.timing?.active)return notify("Saia da conta com segurança e encerre o cronômetro antes de redefinir.");
+ resetPhrase=resetPhrases[Math.floor(Math.random()*resetPhrases.length)];
+ C.openModal("Excluir registros locais",'<form id="s5-reset-form" class="section-stack"><p>Seus registros locais serão apagados. Guarde um backup antes de continuar.</p><button type="button" class="btn ghost" data-s5="export">Exportar backup</button><p class="pref-confirm-phrase">'+E(resetPhrase)+'</p><div class="field"><label for="s5-reset-phrase">Transcreva a frase</label><input id="s5-reset-phrase" autocomplete="off" required></div><div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="submit" class="btn danger" id="s5-reset-confirm" disabled>Excluir registros</button></div></form>');
+}
+document.addEventListener("input",e=>{if(e.target?.id==="s5-reset-phrase"){const b=$("s5-reset-confirm");if(b)b.disabled=e.target.value.trim()!==resetPhrase;}});
+document.addEventListener("submit",e=>{
+ if(e.target?.getAttribute?.("id")!=="s5-reset-form")return;e.preventDefault();
+ if(!resetPhrase||$("s5-reset-phrase")?.value.trim()!==resetPhrase||user||authInitializing||busy||remoteCheckBusy||C.state.timing?.active)return notify("Não foi possível confirmar a exclusão.");
+ const b=$("s5-reset-confirm");if(b)b.disabled=true;
+ (async()=>{try{if(Storage.supportsIndexedDB&&!await Storage.clearSync("local"))throw Error("Não foi possível limpar a recuperação local.");if(await Storage.clearDocument()===false)throw Error("Não foi possível limpar os registros.");localStorage.removeItem(META);resetPhrase="";window.location.reload();}catch(err){notify(err.message);if(b)b.disabled=false;}})();
+});
 function decorate(route,base){
  if(route==="configuracoes"&&(!C.preferenceSection||C.preferenceSection==="data"))return base+settingsPanel();
  return base;
@@ -762,6 +789,8 @@ function setStatusDetails(open,returnFocus=false){
 }
 async function handleAction(type){
  switch(type){
+ case "resetOptions":resetOptions();break;
+ case "resetLocal":resetLocal();break;
  case "login":await signIn();break;
  case "logout":await signOut();break;
  case "sync":await syncNow();break;
@@ -785,6 +814,7 @@ document.addEventListener("keydown",event=>{
 window.addEventListener("hashchange",()=>setStatusDetails(false));
 document.addEventListener("submit",event=>{if(event.target?.id!=="s5-merge-form")return;event.preventDefault();resolveRecords(new FormData(event.target)).catch(err=>{status("conflict",err);notify(textError(err));});});
 document.addEventListener("change",event=>{
+ if(event.target?.id==="s5-account-photo"){C.state.settings.accountPhoto=event.target.checked;C.save();C.render();return;}
  if(event.target?.id!=="s5-import-file")return;
  receiveBackup(event.target.files?.[0]).catch(err=>{status(mode==="conflict"?"conflict":"error",err);notify(textError(err));});
 });

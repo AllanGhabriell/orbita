@@ -999,7 +999,7 @@ function s7Switch(id,enabled,title){
  return '<label class="s7-switch" for="'+A(id)+'"><input id="'+A(id)+'" type="checkbox" aria-label="'+A(title)+'" '+(enabled?"checked":"")+'><span class="s7-switch-track" aria-hidden="true"></span></label>';
 }
 function s7SettingRow(title,control,hint="",extra=""){
- return '<div class="setting-row s7-setting-row '+extra+'"><div class="s7-setting-copy"><strong>'+E(title)+'</strong>'+(hint?'<small>'+E(hint)+'</small>':"")+'</div><div class="s7-setting-control">'+control+'</div></div>';
+ return '<div class="setting-row s7-setting-row '+extra+'"><div class="s7-setting-copy"><strong>'+E(title)+'</strong>'+(hint?'<details class="pref-hint"><summary aria-label="Mais informações">ⓘ</summary><small>'+E(hint)+'</small></details>':"")+'</div><div class="s7-setting-control">'+control+'</div></div>';
 }
 function s7AudioPicker(which,name){
  const id="s7-upload-"+which,saveName=settings()[which==="finish"?"finishUploadName":"pauseUploadName"];
@@ -1016,10 +1016,10 @@ function settingsPanel(){
  '<header class="s7-group-head"><span class="s7-group-icon" aria-hidden="true">◷</span><div><h3 id="s7-study-heading">Ritmo de estudo</h3><p>Contagem e intervalos</p></div></header>'+
  s7SettingRow("Método",'<select id="s7-setting-mode" aria-label="Método de estudo">'+option("continuous","Contínuo",q.mode)+option("pomodoro","Pomodoro (25/5)",q.mode)+option("custom","Personalizado",q.mode)+'</select>')+
  s7SettingRow("Meta padrão",number("goalMin",q.goalMin,1,720,"min"))+
- s7SettingRow("Bloco personalizado",number("blockMin",q.blockMin,1,180,"min"))+
- s7SettingRow("Descanso personalizado",number("restMin",q.restMin,1,90,"min"))+
+ (q.mode==="custom"?s7SettingRow("Bloco personalizado",number("blockMin",q.blockMin,1,180,"min"))+
+ s7SettingRow("Descanso personalizado",number("restMin",q.restMin,1,90,"min")):"")+
  s7SettingRow("Avisar pausa prolongada",number("pauseMinutes",q.pauseMinutes,0,240,"min"),"0 para desativar")+
- s7SettingRow("Proteção contra esquecimento após a meta",'<select id="s7-setting-autoPauseMinutes" aria-label="Tolerância após a meta antes de interromper o excedente">'+[["0","Desativada"],["5","5 minutos"],["10","10 minutos (padrão)"],["15","15 minutos"],["30","30 minutos"]].map(([v,t])=>option(v,t,String(q.autoPauseMinutes))).join("")+'</select>',"Nunca pausa durante a meta. Após atingi-la, interrompe apenas o excedente sem interação; Continuar estudando confirma a extensão.")+
+ s7SettingRow("Proteção após a meta",'<select id="s7-setting-autoPauseMinutes" aria-label="Tolerância após a meta antes de interromper o excedente">'+[["0","Desativada"],["5","5 minutos"],["10","10 minutos (padrão)"],["15","15 minutos"],["30","30 minutos"]].map(([v,t])=>option(v,t,String(q.autoPauseMinutes))).join("")+'</select>',"Nunca pausa durante a meta. Após atingi-la, interrompe apenas o excedente sem interação; Continuar estudando confirma a extensão.")+
  s7SettingRow("Verificar possível esquecimento",'<select id="s7-setting-inactivityWarningMinutes" aria-label="Aviso de possível esquecimento">'+[["0","Desativado"],["30","30 minutos"],["60","1 hora (padrão)"],["120","2 horas"]].map(([v,t])=>option(v,t,String(q.inactivityWarningMinutes))).join("")+'</select>',"Aviso discreto: não pausa nem encerra o estudo")+
  s7SettingRow("Repetir lembrete",s7Switch("s7-setting-repeatPause",q.repeatPause,"Repetir lembrete de pausa"))+
  '</section>'+
@@ -1027,7 +1027,7 @@ function settingsPanel(){
  '<header class="s7-group-head"><span class="s7-group-icon" aria-hidden="true">♫</span><div><h3 id="s7-sound-heading">Sons e efeitos</h3><p>Escolha como será avisado</p></div></header>'+
  s7SettingRow("Som de conclusão",'<select id="s7-setting-finishSound" aria-label="Som de conclusão">'+soundOptions(q.finishSound)+'</select>')+
  s7SettingRow("Som de pausa",'<select id="s7-setting-pauseSound" aria-label="Som de pausa">'+soundOptions(q.pauseSound)+'</select>')+
- s7SettingRow("Lembrete enquanto o estudo estiver pausado",'<select id="s7-setting-pauseReminderMode" aria-label="Alarme durante toda a pausa">'+
+ s7SettingRow("Lembrete durante a pausa",'<select id="s7-setting-pauseReminderMode" aria-label="Alarme durante toda a pausa">'+
  option("off","Desativado",q.pauseReminderMode)+option("continuous","Som contínuo até silenciar",q.pauseReminderMode)+option("interval","Apitos a cada 20 segundos",q.pauseReminderMode)+option("manual","Apito manual a cada 5 segundos",q.pauseReminderMode)+'</select>',"Opcional: silenciar não encerra a pausa. Alguns celulares impedem áudio com a tela bloqueada.")+
  s7SettingRow("Repetir som de conclusão",s7Switch("s7-setting-loopFinish",q.loopFinish,"Repetir som de conclusão"))+
  s7SettingRow("Repetir som de pausa",s7Switch("s7-setting-loopPause",q.loopPause,"Repetir som de pausa"))+

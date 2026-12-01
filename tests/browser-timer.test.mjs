@@ -158,7 +158,7 @@ test("cronômetro integrado: iniciar, pausar, recuperar da atualização e final
   }),{minutes:90,hasTimer:false},"registro manual não depende de iniciar o cronômetro");
 
   // Testar notificação deve mostrar o aviso dentro do site e sinalizar a aba.
-  await page.evaluate(()=>window.OrbitaCore.go("configuracoes"));
+  await page.evaluate(()=>window.OrbitaCore.openPreferences("timer"));
   await page.waitForSelector('[data-s7="testNotification"]');
   await page.click('[data-s7="testNotification"]');
   await page.waitForSelector('#s7-alarm-host:not([hidden])');
