@@ -1122,7 +1122,7 @@ function settingsPanel(){
  '</div></section>';
 }
 function tick(){
- window.OrbitaStage4?.inspect?.finishBossOperation?.();syncBossTrack();
+ window.OrbitaStage4?.inspect?.finishBossOperation?.();window.OrbitaStage4?.inspect?.commandEventTick?.();syncBossTrack();
  if(timing.active?.phase!=="paused"&&(pauseReminderAudio||pauseReminderSource||pauseReminderInterval!==null))stopPauseReminder();
  autoPauseForInactivity();
  autoSilenceAlarm();

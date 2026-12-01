@@ -607,6 +607,45 @@ function hardActive(){return ev.settings.mentorEnabled!==false&&ev.settings.stri
 function bossAppearance(){const active=ev.settings.mentorEnabled!==false&&ev.settings.strictness==="hard";const ambient=active?(["normal","subtle","red"].includes(ev.settings.bossAmbient)?ev.settings.bossAmbient:"red"):"normal";if(document.body?.dataset){document.body.dataset.bossAmbient=ambient;document.body.dataset.bossProfile=ev.settings.mentorEnabled===false?"off":ev.settings.strictness||"firm";}if(!active||ev.settings.bossEffects===false){document.body?.classList?.remove?.("s4-boss-activation");clearTimeout(activationTimer);document.body?.querySelector?.(".s4-command-flare")?.remove();}}
 function bossFlare(label="COMANDO ATIVADO"){if(ev.settings.bossEffects===false||C.state.settings?.motion===false||window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)return;const body=document.body;if(!body?.classList?.add)return;body.classList.remove?.("s4-boss-activation");body.querySelector?.(".s4-command-flare")?.remove();clearTimeout(activationTimer);if(document.createElement&&body.append){const node=document.createElement("div");node.className="s4-command-flare";node.setAttribute("aria-hidden","true");node.innerHTML=bossRobot("hard")+'<strong>'+E(label)+'</strong>';body.append(node);}void body.offsetWidth;body.classList.add("s4-boss-activation");activationTimer=setTimeout(()=>{body.classList.remove?.("s4-boss-activation");body.querySelector?.(".s4-command-flare")?.remove();},2400);}
 function bossActivation(){bossAppearance();bossFlare();if(ev.settings.bossSound!==false)window.OrbitaStage7?.inspect?.bossCue?.();C.notify("Protocolo Implacável ativado.");}
+function commandRewardRows(){return Object.values(ev.closed).filter(s=>s.reviewRating?.profile==="hard"&&s.reviewRating?.rate>=90&&!s.pause&&s.availability?.mode!=="rest"&&studyEvidence(s.studies||[]).known&&actualStudy(s)>0);}
+function awardCommandReward(){const rows=commandRewardRows();const reward=ev.mentor.commandRewards||{};if(rows.length>=7&&!reward.honor){ev.mentor.commandRewards={...reward,honor:{at:now(),id:"honor"}};return "honor";}if(rows.length>=21&&!reward.command){ev.mentor.commandRewards={...reward,command:{at:now(),id:"command"}};return "command";}return null;}
+function frameChoice(){const id=ev.settings.commandFrame;return ["honor","command"].includes(id)&&ev.mentor.commandRewards?.[id]?id:"";}
+function frameOptions(){const rewards=ev.mentor.commandRewards||{},ids=["honor","command"].filter(id=>rewards[id]);if(!ids.length)return "";return '<details class="pref-details"><summary>Borda do perfil</summary><div class="pref-detail-body s4-mode-options">'+["",...ids].map(id=>'<button class="s4-mode-option" type="button" data-s4="commandFrame" data-frame="'+id+'" aria-pressed="'+(frameChoice()===id)+'"><strong>'+({honor:"Honra ao mérito",command:"Implacável"}[id]||"Padrão")+'</strong></button>').join("")+'</div></details>';}
+function commandCandidate(date=today(),roll=stableHash(first()+":"+date+":command")%100){
+ if(!hardActive()||date!==today()||isClosed(date))return null;
+ const last=Object.keys(ev.mentor.commandEvents||{}).filter(validDate).sort().at(-1);
+ if(last&&elapsedDays(last,date)<5)return null;
+ const snapshot=capture(date),cap=studyCapacity(snapshot);if(cap===null||cap<=0||snapshot.pause)return null;
+ const rows=closedRows(add(date,-28),add(date,-1)).filter(s=>!s.pause&&s.availability?.mode!=="rest");
+ const recent=rows.slice(-7),grades=recent.map(s=>currentRating(s,true).rate).filter(Number.isFinite);
+ if(grades.length<3)return null;
+ const lastGrade=grades.at(-1),bad=grades.filter(n=>n<60).length,good=grades.filter(n=>n>=85).length;
+ const done=snapshot.studies.filter(x=>x.status==="done"&&Number(x.actualMin)>0),planned=snapshot.studies.filter(x=>["pending","progress","done"].includes(x.status)).reduce((n,x)=>n+Math.max(Number(x.plannedMin)||0,Number(x.actualMin)||0),0);
+ const recentLoad=loadAssessment(add(date,-1)),goal=C.activeGoal?.(),recentAvg=recent.filter(s=>actualStudy(s)>0).reduce((n,s)=>n+actualStudy(s),0)/Math.max(1,recent.filter(s=>actualStudy(s)>0).length);
+ const extra=30;
+ if(roll<4&&recent.length>=5&&done.length>=2&&planned+extra<=cap&&recentAvg>=planned&&["sustain","growth","forming"].includes(recentLoad.kind)&&good>=3)return {kind:"offensive",extra,planned};
+ if(roll<13&&lastGrade>=80&&grades.slice(0,-1).some(n=>n<60))return {kind:"recovery"};
+ if(roll<20&&good>=5)return {kind:"honors"};
+ if(roll<29&&bad>=3&&goal)return {kind:"accountability"};
+ if(roll<32&&recentLoad.kind==="overload")return {kind:"recover"};
+ if(roll<37&&bad>=2)return {kind:"correction"};
+ return null;
+}
+let commandCheckAt=0,commandPending=null;
+function commandEventTick(){if(!hardActive()||document.hidden||Date.now()-commandCheckAt<60000||state.date!==today()||state.timing?.active||!["#inicio","#planejamento"].includes(location.hash)||document.querySelector?.("#modal-host .modal-layer")||window.OrbitaBootState!=="ready")return false;
+ commandCheckAt=Date.now();const date=today(),event=commandCandidate(date);
+ if(!event||ev.mentor.commandEvents?.[date])return false;
+ const goal=C.activeGoal?.(),analysis=mentorAnalysis(),issues=analysis.items.filter(x=>x.tone==="warning").slice(0,3);
+ const reward=awardCommandReward();ev.mentor.commandEvents||={};ev.mentor.commandEvents[date]={kind:event.kind,at:now()};C.save();commandPending=event;
+ const title={offensive:"OPERAÇÃO OFENSIVA",recovery:"CONTRAOFENSIVA",honors:"HONRAS MILITARES",accountability:"PRESTAÇÃO DE CONTAS",recover:"ORDEM DE RECUPERAÇÃO",correction:"CONVOCAÇÃO EXTRAORDINÁRIA"}[event.kind];
+ const knownDate=goal?.createdAt&&validDate(dateOnly(goal.createdAt))?dateOnly(goal.createdAt):null;
+ const body=event.kind==="offensive"?"Você já entregou sessões hoje. Existe espaço para mais um bloco de estudo sem ultrapassar a disponibilidade registrada. Aceita planejar mais "+event.extra+" minutos?":event.kind==="recovery"?"A recuperação está registrada. Identifique o que funcionou e consolide essa estratégia.":event.kind==="honors"?"Resultados consistentes. Reconheço a execução. Preserve o padrão e a recuperação.":event.kind==="recover"?"A carga recente exige recuperação. Reorganize os próximos compromissos; a missão precisa continuar amanhã.":event.kind==="accountability"?"Você declarou um objetivo. O que seus registros mostram sobre a execução? Corrija os obstáculos concretos.":"As falhas recorrentes exigem mudança de estratégia. Escolha uma correção e execute.";
+ const goalHtml=event.kind==="accountability"&&goal?'<div class="s4-event-fact"><small>Objetivo principal</small><strong>'+E(goal.title)+'</strong>'+(knownDate?'<small>Registrado em '+E(fmt(knownDate,false))+'</small>':"")+'</div>':"";
+ const issueHtml=["accountability","correction","recover"].includes(event.kind)?issues.map(i=>'<div class="s4-event-fact"><strong>'+E(i.title)+'</strong><small>'+E(i.evidence)+'</small><p>'+E(i.action)+'</p></div>').join(""):"";
+ bossFlare(title);if(ev.settings.bossInterventionSound!==false)window.OrbitaStage7?.inspect?.bossCue?.(true);
+ C.openModal("Implacável",'<div class="section-stack s4-special-event">'+bossIdentity("hard")+'<h3>'+E(title)+'</h3><p>'+E(body)+'</p>'+goalHtml+issueHtml+(reward?'<p class="s4-event-reward">Honra concedida. Uma nova borda está disponível nas preferências da conta.</p>':"")+'</div>','<button class="btn ghost" data-action="closeModal">'+(event.kind==="offensive"?"Manter planejamento":"Entendido")+'</button>'+(event.kind==="offensive"?'<button class="btn primary s4-boss-command" data-s4="commandAccept">Planejar sessão extra</button>':""));
+ return true;
+}
 function bossPicker(){C.openModal("Alterar Orientador",'<div class="s4-picker">'+Object.keys(bossNames).map(p=>'<button type="button" class="s4-picker-item" data-s4="bossChoose" data-profile="'+A(p)+'" aria-pressed="'+(p===mentorTone())+'" style="--boss-color:'+bossColors[p]+'">'+bossRobot(p)+'<strong>'+E(bossNames[p])+'</strong><small>'+E(bossDescriptions[p])+'</small>'+(p===mentorTone()?'<span class="tag">Atual</span>':"")+'</button>').join("")+'</div>');}
 function comparisonRows(rows){return rows.filter(s=>s&&s.confirmed).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,31).map(s=>({date:s.date,original:s.reviewRating&&Object.hasOwn(s.reviewRating,"rate")?s.reviewRating.rate:null,profile:s.reviewRating?.profile||null,current:withProfile(mentorTone(),()=>reviewTone(s,true).rate)}));}
 function comparisonPanel(rows){const r=comparisonRows(rows),num=n=>Number.isFinite(n)?n+"/100":"—";return '<div class="s4-note-compare"><p class="note">Visão de '+E(bossNames[mentorTone()])+'. Até 31 dias finalizados mais recentes do período. Reavaliação consultiva, sem alterar registros.</p>'+(r.length?'<div class="s4-compare-grid"><strong>Data / original</strong><strong>Original</strong><strong>Visão atual</strong>'+r.map(x=>'<span>'+E(fmt(x.date,false))+'<small>'+E(bossNames[x.profile]||"Sem perfil registrado")+'</small></span><span>'+num(x.original)+'</span><strong>'+num(x.current)+'</strong>').join("")+'</div>':'<p class="note">Nenhuma avaliação definitiva neste período.</p>')+'</div>';}
@@ -1614,6 +1653,8 @@ function confirmSubmit(data){
  showFinishedFeedback([date]);window.OrbitaStage7?.inspect?.playEffect?.("day");
 }
 const actions={
+ commandFrame(b){const id=b.dataset.frame;if(id&&!ev.mentor.commandRewards?.[id])return;ev.settings.commandFrame=id;C.save();C.render();},
+ commandAccept(){const event=commandPending;commandPending=null;if(!event||event.kind!=="offensive"||!hardActive()||state.date!==today()||isClosed(today())||state.timing?.active)return;const snap=capture(today()),capacity=studyCapacity(snap);if(capacity==null||snap.plan.totalMin+event.extra>snap.availableMin||snap.plan.studyMin+event.extra>capacity){C.closeModal();C.notify("O planejamento mudou. Preserve a disponibilidade registrada.");return;}C.closeModal();bossFlare("É GUERRA!");if(ev.settings.bossInterventionSound!==false)window.OrbitaStage7?.inspect?.bossCue?.(true);window.OrbitaStage3?.inspect?.commandSession?.(today(),event.extra);},
  evaluationMode(b){const v=b.dataset.mode;if(!["current","historical"].includes(v)||v===evaluationMode())return;ev.settings.evaluationMode=v;C.save();C.render();C.notify("Perspectiva de avaliação atualizada.");},
  bossPicker(){bossPicker()},
  bossChoose(b){const p=b.dataset.profile;if(!profileValid(p))return;C.closeModal();requestBoss(p);},
@@ -1712,7 +1753,7 @@ window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(){
   if(!previous&&node.insertAdjacentHTML)node.insertAdjacentHTML("beforeend",'<span class="evo-mentor-badge" title="Consultar o Orientador" aria-label="Consultar o Orientador">'+unread+'</span>');
   else if(previous){previous.textContent=String(unread);previous.title="Consultar o Orientador";}
  }
-},inspect:{get model(){return ev},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
+},inspect:{get model(){return ev},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
 finishBossOperation();
 C.render();
 })();

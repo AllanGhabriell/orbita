@@ -282,7 +282,7 @@ case "openProfile":go("perfil");break;
 case "addGoal":goalModal();break;
 case "toggleCompletedGoals":state.settings.hideCompletedGoals=!state.settings.hideCompletedGoals;save();render();break;
 case "editGoal":goalModal(id);break;
-case "duplicateGoal":{const original=state.goals.find(x=>x.id===id);if(original){const copy={...original,id:uid(),title:original.title+" (cópia)",archived:false,completedAt:null};state.goals.push(copy);save();render();notify("Objetivo copiado.");}break;}
+case "duplicateGoal":{const original=state.goals.find(x=>x.id===id);if(original){const copy={...original,id:uid(),title:original.title+" (cópia)",archived:false,completedAt:null,createdAt:new Date().toISOString()};state.goals.push(copy);save();render();notify("Objetivo copiado.");}break;}
 case "makePrimary":state.primaryGoalId=id;save();render();notify("Objetivo principal atualizado.");break;
 case "archiveGoal":{const g=state.goals.find(x=>x.id===id);if(g){g.archived=true;if(state.primaryGoalId===id)state.primaryGoalId=null;save();render();notify("Objetivo arquivado.");}break;}
 case "restoreGoal":{const g=state.goals.find(x=>x.id===id);if(g){g.archived=false;save();render();notify("Objetivo reativado.");}break;}
@@ -310,7 +310,7 @@ event.preventDefault();const data=new FormData(form);
 if(formId==="goal-form"){
 const title=String(data.get("title")||"").trim();if(!title)return notify("Informe o nome do objetivo.");
 const id=String(data.get("id")||"")||uid();let g=state.goals.find(x=>x.id===id);
-if(!g){g={id,archived:false};state.goals.push(g);}
+if(!g){g={id,archived:false,createdAt:new Date().toISOString()};state.goals.push(g);}
 g.title=title;g.area=String(data.get("area")||"").trim();g.description=String(data.get("description")||"").trim();g.deadline=String(data.get("deadline")||"");g.completedAt=data.has("completed")?(g.completedAt||new Date().toISOString()):null;
 if(data.has("primary")){g.archived=false;state.primaryGoalId=id;}else if(state.primaryGoalId===id)state.primaryGoalId=null;
 save();closeModal();render();notify("Objetivo salvo.");return;
