@@ -1594,7 +1594,7 @@ function confirmSubmit(data){
  if(!data.has("reviewed"))throw Error("Confirme a revisão dos registros.");
  const date=String(data.get("date")||"");
  finalize(date);
- showFinishedFeedback([date]);
+ showFinishedFeedback([date]);window.OrbitaStage7?.inspect?.playEffect?.("day");
 }
 const actions={
  bossNext(){if(admission&&admission.step<2)admissionView(admission.step+1,admission.operation)},
