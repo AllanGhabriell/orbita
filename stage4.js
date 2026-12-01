@@ -63,6 +63,54 @@ function evaluationRows(date){const rows=S2.allOn(date),ids=new Set(rows.map(x=>
 function rowsToday(date){
  return evaluationRows(date).filter(x=>!(x.type==="task"&&x.sourceDate&&x.sourceDate!==date&&x.status!=="done"&&x.dueDate!==date));
 }
+/* Retificação de duração: histórico independente da fotografia definitiva. */
+const correctionReasons={timer:"Cronômetro esquecido",bug:"Falha no aplicativo",manual:"Registro incorreto",unknown:"Tempo real desconhecido"};
+function correctionIndex(){
+ const index=new Map();
+ for(const e of ev.events||[]){
+  if(e.kind!=="study_duration_correction"||typeof e.date!=="string"||typeof e.sessionId!=="string"||typeof e.at!=="string"||typeof e.id!=="string")continue;
+  if(!e.reverted&&e.minutes!==null&&(!Number.isInteger(e.minutes)||e.minutes<0||e.minutes>1440))continue;
+  const key=e.date+"@"+e.sessionId,p=index.get(key);
+  if(!p||e.at>p.at||e.at===p.at&&e.id>p.id)index.set(key,e);
+ }return index;
+}
+function studyCorrection(date,id,index=correctionIndex()){const c=index.get(date+"@"+id);return c&&!c.reverted?c:null;}
+function effectiveStudy(x,date=x.date,index=correctionIndex()){const c=studyCorrection(date,x.id,index);return c?{...x,actualMin:c.minutes,durationCorrected:true}:x;}
+function correctedSnapshot(snap,index=correctionIndex()){
+ if(!snap?.studies?.some(x=>studyCorrection(snap.date,x.id,index)))return snap;
+ const list=snap.studies.map(x=>effectiveStudy(x,snap.date,index));
+ return {...snap,studies:list,result:{...snap.result,actualStudyMin:list.reduce((n,x)=>n+Number(x.actualMin||0),0),recordedStudies:list.filter(x=>x.actualMin!=null).length}};
+}
+function rawStudy(date,id){const frozen=ev.closed[date];return frozen?(frozen.studies||[]).find(x=>x.id===id):(studies.sessions||[]).find(x=>x.id===id&&x.date===date&&!x.archived);}
+function writeStudyCorrection(date,id,value,reason,reverted=false){
+ if(!validDate(date)||date<first()||date>=today())throw Error("Selecione uma sessão de um dia anterior.");
+ if(state.timing?.active?.sessionId===id)throw Error("Encerre o cronômetro antes de corrigir.");
+ const x=rawStudy(date,id),prior=studyCorrection(date,id);
+ if(!x||x.actualMin==null&&!prior)throw Error("Não há duração registrada para corrigir.");
+ if(reverted&&!prior)throw Error("Não há retificação para desfazer.");
+ if(!reverted&&(!Object.hasOwn(correctionReasons,reason)||value!==null&&(!Number.isInteger(value)||value<0||value>1440)||(reason==="unknown")!==(value===null)))throw Error("Confira a duração e o motivo.");
+ const history=ev.events||[],stamp=now(),event={kind:"study_duration_correction",id:stamp+"-"+Math.random().toString(36).slice(2),at:stamp,date,sessionId:id,original:x.actualMin??null,minutes:reverted?null:value,reason:reverted?"undo":reason,reverted};
+ ev.events=[...history,event];if(C.save()===false){ev.events=history;throw Error("Não foi possível salvar a retificação.");}return event;
+}
+function correctionRows(){
+ const index=correctionIndex(),frozen=Object.values(ev.closed||{}).flatMap(s=>(s.studies||[]).map(x=>({...x,date:s.date}))),open=(studies.sessions||[]).filter(x=>!x.archived&&!ev.closed[x.date]);
+ const entries=[...frozen,...open].filter(x=>x.date>=first()&&x.date<today()&&x.actualMin!=null&&state.timing?.active?.sessionId!==x.id);
+ const totals=new Map();for(const x of entries){const v=effectiveStudy(x,x.date,index).actualMin;totals.set(x.date,(totals.get(x.date)||0)+Number(v||0));}
+ return entries.map(x=>{const c=studyCorrection(x.date,x.id,index),v=effectiveStudy(x,x.date,index).actualMin;return {...x,original:x.actualMin,actualMin:v,correction:c,attention:!c&&(Number(v)>=360||totals.get(x.date)>=480||Number(x.plannedMin)>0&&Number(v)>=180&&Number(v)>=Number(x.plannedMin)*3)};}).sort((a,b)=>b.date.localeCompare(a.date)||String(a.id).localeCompare(String(b.id)));
+}
+let correctionFilter="attention",correctionQuery="",correctionPage=0;
+function correctionHistory(){
+ const q=correctionQuery.trim().toLocaleLowerCase("pt-BR"),rows=correctionRows().filter(x=>(correctionFilter==="all"||correctionFilter==="corrected"&&x.correction||correctionFilter==="attention"&&x.attention)&&(!q||[x.discipline,x.topic,x.date,x.date.split("-").reverse().join("/")].join(" ").toLocaleLowerCase("pt-BR").includes(q))),pages=Math.max(1,Math.ceil(rows.length/30));correctionPage=Math.min(correctionPage,pages-1);
+ return '<div class="s4-correction-list">'+(rows.length?rows.slice(correctionPage*30,correctionPage*30+30).map(x=>'<div class="s4-correction-row"><div><strong>'+E(x.discipline||"Estudo")+'</strong><small>'+E(fmt(x.date,false))+(x.topic?" · "+E(x.topic):"")+'</small></div><div><strong>'+E(x.actualMin==null?"Sem duração":minutes(x.actualMin))+'</strong>'+(x.correction?'<small>Retificado · original '+E(minutes(x.original))+'</small>':x.attention?'<small>Conferir duração</small>':"")+'</div><button type="button" class="btn small ghost" data-s4="correctionEdit" data-date="'+A(x.date)+'" data-id="'+A(x.id)+'" title="Retificar registro" aria-label="Retificar registro">⋯</button></div>').join(""):'<p class="note">Nenhum registro para conferir.</p>')+'</div>'+(pages>1?'<div class="row"><button class="btn small" data-s4="correctionPage" data-step="-1" '+(correctionPage===0?"disabled":"")+'>‹</button><small>'+(correctionPage+1)+' / '+pages+'</small><button class="btn small" data-s4="correctionPage" data-step="1" '+(correctionPage===pages-1?"disabled":"")+'>›</button></div>':"");
+}
+function correctionPanel(){return '<details class="evo-extra s4-correction-panel"><summary>Histórico de sessões</summary><div class="row s4-correction-tools"><input type="search" id="s4-correction-query" placeholder="Matéria ou data" aria-label="Pesquisar sessão" value="'+A(correctionQuery)+'"><select id="s4-correction-filter" aria-label="Registros">'+[["attention","Para conferir"],["all","Todos"],["corrected","Retificados"]].map(([k,label])=>'<option value="'+k+'" '+(k===correctionFilter?"selected":"")+'>'+label+'</option>').join("")+'</select></div><div id="s4-correction-results">'+correctionHistory()+'</div></details>';}
+function refreshCorrections(){const el=$("s4-correction-results");if(el)el.innerHTML=correctionHistory();}
+function correctionModal(date,id){
+ const raw=rawStudy(date,id),c=studyCorrection(date,id);if(!raw||date>=today()||state.timing?.active?.sessionId===id||raw.actualMin==null&&!c)throw Error("Registro indisponível.");
+ const v=c?c.minutes:raw.actualMin,reason=c?.reason||"timer";
+ C.openModal("Retificar registro",'<form id="s4-correction-form"><input type="hidden" name="date" value="'+A(date)+'"><input type="hidden" name="id" value="'+A(id)+'"><p><strong>'+E(raw.discipline||"Estudo")+'</strong> · '+E(fmt(date,false))+'</p><p class="note">Duração original: '+E(minutes(raw.actualMin))+'</p><div class="field"><label for="s4-correction-reason">Motivo</label><select name="reason" id="s4-correction-reason">'+Object.entries(correctionReasons).map(([k,label])=>'<option value="'+k+'" '+(k===reason?"selected":"")+'>'+E(label)+'</option>').join("")+'</select></div><div class="form-grid" id="s4-correction-duration" '+(reason==="unknown"?"hidden":"")+'><div class="field"><label>Horas</label><input aria-label="Horas" type="number" name="hours" min="0" max="24" step="1" value="'+Math.floor(Number(v||0)/60)+'" '+(reason==="unknown"?"disabled":"required")+'></div><div class="field"><label>Minutos</label><input aria-label="Minutos" type="number" name="minutes" min="0" max="59" step="1" value="'+Math.floor(Number(v||0)%60)+'" '+(reason==="unknown"?"disabled":"required")+'></div></div><p class="note">O registro original permanece preservado.</p><label class="checkline"><input name="confirmed" type="checkbox" required> Confirmo a retificação.</label><button class="btn primary" type="submit">Salvar correção</button></form>',(c?'<button class="btn ghost" data-s4="correctionUndo" data-date="'+A(date)+'" data-id="'+A(id)+'">Desfazer retificação</button>':"")+'<button class="btn ghost" data-action="closeModal">Cancelar</button>');
+}
+
 function capture(date){
  const linkedStudy=studies.sessions.filter(x=>x.date===date&&!x.archived).sort((a,b)=>Number(a.planOrder??0)-Number(b.planOrder??0)||(a.startTime||"99:99").localeCompare(b.startTime||"99:99")||String(a.createdAt||"").localeCompare(String(b.createdAt||"")));
  const taskRows=rowsToday(date).map(x=>{
@@ -377,7 +425,7 @@ function showFinishedFeedback(dates,index=0){
   C.save();C.go("inicio");
  }
  if(index>=dates.length){C.closeModal();return;}
- const date=dates[index],snap=ev.closed[date];
+ const date=dates[index],snap=correctedSnapshot(ev.closed[date]);
  if(!snap){showFinishedFeedback(dates,index+1);return;}
  C.openModal("Feedback do dia",'<div class="section-stack evo-feedback-modal">'+
  '<p class="note">'+E(fmt(date,true))+(dates.length>1?' · '+(index+1)+' de '+dates.length+' dias finalizados':"")+'</p>'+
@@ -414,7 +462,7 @@ function finalize(date){
  if(older.length)throw Error("Finalize primeiro "+older.length+" dia(s) anterior(es) pendente(s), começando em "+older[0].split("-").reverse().join("/")+".");
  const snap=capture(date);
  snap.confirmed=now();
- const rating=datedRating(snap,true); if(rating.quote)rememberQuote(rating.quote,date,"daily",rating.quote.group);snap.reviewRating=clone({profile:rating.profile,criteriaVersion:"5.79",kind:rating.kind,label:rating.label,description:rating.description,sections:rating.sections||[],rate:rating.rate,quote:rating.quote});
+ const rating=datedRating(correctedSnapshot(snap),true); if(rating.quote)rememberQuote(rating.quote,date,"daily",rating.quote.group);snap.reviewRating=clone({profile:rating.profile,criteriaVersion:"5.79",kind:rating.kind,label:rating.label,description:rating.description,sections:rating.sections||[],rate:rating.rate,quote:rating.quote});
  ev.closed[date]=clone(snap);
  if(!p.closedDays.includes(date))p.closedDays.push(date);
  ev.events||=[];ev.events.push({kind:"day_closed",date,at:snap.confirmed});
@@ -430,11 +478,11 @@ function periodData(kind,date,preview=true,range=null){
  const from=start<first()?first():start;
  const rows=[];let open=0,unobserved=0,pastDays=0;
  for(let d=from;d<=end;d=add(d,1)){
-  const closed=ev.closed[d];
+  const closed=correctedSnapshot(ev.closed[d]);
   if(closed)rows.push(closed);
   else if(d<=today()){
    pastDays++;
-   if(hasCommitment(d)){open++;if(preview)rows.push(capture(d));}
+   if(hasCommitment(d)){open++;if(preview)rows.push(correctedSnapshot(capture(d)));}
    else unobserved++;
   }
  }
@@ -1094,7 +1142,7 @@ function requestBoss(profile){
 }
 function showBossChallenge(){ev.mentor.lastChallenge=today();C.save();C.openModal("Protocolo Implacável",bossIdentity("hard")+'<p>Outra vez? Decida-se. Sete dias sob meu comando. Demonstre constância.</p>','<button class="btn ghost" data-action="closeModal">Agora não</button><button class="btn primary s4-boss-command" data-s4="bossChallenge">Assumir compromisso</button>');}
 function recommendBoss(){
- const rows=Object.values(ev.closed).filter(s=>s.date<today()&&!s.pause&&s.availability?.mode!=="rest").sort((a,b)=>a.date.localeCompare(b.date));
+ const rows=Object.values(ev.closed).map(s=>correctedSnapshot(s)).filter(s=>s.date<today()&&!s.pause&&s.availability?.mode!=="rest").sort((a,b)=>a.date.localeCompare(b.date));
  if(rows.length<5)return {profile:"firm",reason:"Construa uma base de constância antes de elevar a exigência."};
  const recent=rows.filter(s=>s.date>=add(today(),-7)),prior=rows.filter(s=>s.date<add(today(),-7)&&s.date>=add(today(),-35));
  const scores=list=>list.map(s=>withProfile("strict",()=>dailyModel(s,true).rate)).filter(v=>v!==null);
@@ -1112,7 +1160,7 @@ const mentorTone=()=>ratingProfile||(profiles[ev.settings.strictness]?ev.setting
 const cfg=()=>profiles[mentorTone()];
 const clamp01=n=>Math.min(1,Math.max(0,n));
 const elapsedDays=(from,to)=>Math.max(0,Math.round((parse(to)-parse(from))/M_DAY));
-const closedRows=(from,to)=>Object.keys(ev.closed).filter(d=>d>=from&&d<=to).sort().map(d=>ev.closed[d]);
+const closedRows=(from,to)=>Object.keys(ev.closed).filter(d=>d>=from&&d<=to).sort().map(d=>correctedSnapshot(ev.closed[d]));
 const labelMinutes=n=>minutes(Math.round(n));
 function actualStudy(snap){return Math.max(0,Number(snap.result?.actualStudyMin)||0);}
 function studyCapacity(snap){
@@ -1638,9 +1686,9 @@ function mentorRows(from=first(),end=today()){
  for(const d of Object.keys(p.dayPauses||{}))if(validDate(d)&&d>=from&&d<=end)dates.add(d);
  const rows=[],open=new Set();
  for(const d of [...dates].sort()){
-  if(ev.closed[d]){rows.push(ev.closed[d]);continue;}
+  if(ev.closed[d]){rows.push(correctedSnapshot(ev.closed[d]));continue;}
   if(isClosed(d))continue;
-  const snap=capture(d);
+  const snap=correctedSnapshot(capture(d));
   snap.activities=snap.activities.filter(a=>["done","notdone","moved"].includes(a.status)||(a.actualMin!=null&&a.recordedAt));
   snap.studies=snap.studies.filter(a=>a.actualMin!=null||["done","notdone","progress"].includes(a.status));
   // Do not infer historical availability or goal from current settings.
@@ -1820,7 +1868,7 @@ function mentorPanel(){
 function metric(label,value,subtitle){return '<div class="metric-card"><span>'+E(label)+'</span><strong>'+E(value)+'</strong>'+(subtitle?'<small>'+E(subtitle)+'</small>':"")+'</div>';}
 function percent(value,total){return total?Math.round(value/total*100)+"%":"—";}
 function dayReview(date){
- const snap=ev.closed[date]||capture(date),n=dailyCounts(snap),closed=isClosed(date),remaining=pendingDates(date);
+ const snap=correctedSnapshot(ev.closed[date]||capture(date)),n=dailyCounts(snap),closed=isClosed(date),remaining=pendingDates(date);
  const unavailable=date>today();
  let content='<div class="hero-row"><div><div class="overline">FECHAMENTO DO DIA</div><h1>'+E(fmt(date,true))+'</h1><p class="kicker">'+(closed?"Registro finalizado e bloqueado para edição.":unavailable?"Um dia futuro não pode ser encerrado.":"Revise cada registro antes de tornar o dia definitivo.")+'</p></div><button class="btn small ghost" data-s4="backHome">← Voltar</button></div>';
  if(closed){
@@ -2027,7 +2075,7 @@ function reminderEligible(){
 }
 function homeDecor(base){
  if(!C.availabilityReady())return base;
- const date=state.date,closed=ev.closed[date],pending=pendingDates();
+ const date=state.date,closed=correctedSnapshot(ev.closed[date]),pending=pendingDates();
  if(date<=today()&&!ev.visitedDays[date]){ev.visitedDays[date]=true;C.save();}
  let upper="";
  if(pending.length&&date===today())upper+='<div class="evo-alert evo-warning"><strong>Fechamento pendente</strong><span> Há '+pending.length+' dia(s) anteriores com planejamento ou registros. Você pode revisar e finalizar tudo de uma vez.</span><button class="btn small" data-s4="batchReview">Revisar e finalizar em lote</button><button class="btn small ghost" data-s4="reviewDate" data-date="'+A(pending[0])+'">Ver primeiro dia</button></div>';
@@ -2055,7 +2103,7 @@ function calendarDecor(base){
  const marker='<section class="card board">';
  const pos=base.indexOf(marker);
  const firstSection=pos<0?base:base.slice(0,pos);
- const snapshot=ev.closed[state.date];
+ const snapshot=correctedSnapshot(ev.closed[state.date]);
  if(!snapshot)return base;
  return firstSection.replace(/<button[^>]*data-s2="pause"[^>]*>[\s\S]*?<\/button>/g,"")+'<section class="card"><div class="card-head"><h2>Dia finalizado · somente leitura</h2><button class="btn small" data-s4="reviewDate" data-date="'+A(state.date)+'">Ver relatório</button></div><p class="note">Planejamento e resultados preservados no momento do fechamento.</p><div class="review-lines">'+snapshot.activities.map(x=>reviewLine(x.title,x.status,x.estimatedMin,x.actualMin)).join("")+snapshot.studies.map(x=>reviewLine(x.discipline,x.status,x.plannedMin,x.actualMin)).join("")+'</div></section>';
 }
@@ -2091,6 +2139,9 @@ function confirmSubmit(data){
  showFinishedFeedback([date]);window.OrbitaStage7?.inspect?.playEffect?.("day");
 }
 const actions={
+ correctionEdit(b){correctionModal(b.dataset.date,b.dataset.id);},correctionPage(b){correctionPage=Math.max(0,correctionPage+Number(b.dataset.step||0));refreshCorrections();},
+ correctionUndo(b){C.openModal("Desfazer retificação",'<p>A duração original voltará a ser utilizada nas consultas.</p>','<button class="btn ghost" data-action="closeModal">Cancelar</button><button class="btn primary" data-s4="correctionUndoConfirm" data-date="'+A(b.dataset.date)+'" data-id="'+A(b.dataset.id)+'">Confirmar</button>');},
+ correctionUndoConfirm(b){writeStudyCorrection(b.dataset.date,b.dataset.id,null,"undo",true);C.closeModal();C.render();const el=document.querySelector?.(".s4-correction-panel");if(el)el.open=true;C.notify("Duração original restaurada.");},
  seasonalStar(b){seasonalSetLabel(b,seasonalLabelState===0?1:0);},seasonalExpand(b){seasonalSetLabel(b,2);},seasonalClose(b){seasonalSetLabel(b,0);},
  seasonalEdit(){if(state.date>today())return;const rows=seasonalDates(state.date).filter(x=>seasonalOptions(x).enabled&&seasonalOptions(x).labels),item=rows.find(x=>x.theme)||rows[0];if(item)seasonalEdit(seasonalKey(item),item.id==="christmas"?"Natal":item.id==="junina"?"São João":item.label);},
  seasonalSaved(b){const key=b.dataset.key,stored=state.settings?.seasonal?.occasions?.[key];if(stored?.label)seasonalEdit(key,stored.label);},
@@ -2158,7 +2209,9 @@ document.addEventListener("click",event=>{
  const b=event.target.closest("[data-s4]");if(!b)return;
  event.preventDefault();try{actions[b.dataset.s4]?.(b);}catch(err){C.notify(err.message||"Erro ao consultar dados.");}
 });
+document.addEventListener("input",event=>{if(event.target?.id==="s4-correction-query"){correctionQuery=event.target.value;correctionPage=0;refreshCorrections();}});
 document.addEventListener("submit",event=>{
+ if(event.target?.id==="s4-correction-form"){event.preventDefault();try{const d=new FormData(event.target),reason=String(d.get("reason")),h=Number(d.get("hours")),m=Number(d.get("minutes"));if(!d.has("confirmed")||reason!=="unknown"&&(!d.has("hours")||!d.has("minutes")||!Number.isInteger(h)||!Number.isInteger(m)||h<0||h>24||m<0||m>59))throw Error("Confira a duração e a confirmação.");writeStudyCorrection(String(d.get("date")),String(d.get("id")),reason==="unknown"?null:h*60+m,reason);C.closeModal();C.render();const el=document.querySelector?.(".s4-correction-panel");if(el)el.open=true;C.notify("Registro retificado.");}catch(err){C.notify(err.message);}return;}
  const id=event.target?.getAttribute?.("id")||event.target?.id;
  if(id==="s4-consult-form"){event.preventDefault();try{const d=new FormData(event.target),from=String(d.get("from")),to=String(d.get("to"));mentorPeriod(from,to);mentorConsult={from,to,kind:"custom"};renderMentorConsult();}catch(err){C.notify(err.message);}return;}
  if(!["s4-finalize","s4-batch-finalize"].includes(id))return;
@@ -2177,6 +2230,8 @@ function updateMentorTarget(input){
 document.addEventListener("input",event=>{if(event.target?.id==="s4-mentor-target")updateMentorTarget(event.target);});
 document.addEventListener("submit",event=>{if(event.target?.id!=="s4-stats-range")return;event.preventDefault();const from=event.target.elements.from.value,to=event.target.elements.to.value;if(!validDate(from)||!validDate(to)||from<first()||from>to||to>today())return C.notify("Selecione um intervalo válido.");period="custom";statsSave({period,from,to});C.render();});
 document.addEventListener("change",event=>{
+ if(event.target.id==="s4-correction-filter"){correctionFilter=event.target.value;correctionPage=0;refreshCorrections();return;}
+ if(event.target.id==="s4-correction-reason"){const el=$("s4-correction-duration"),hidden=event.target.value==="unknown";if(el){el.hidden=hidden;for(const field of el.querySelectorAll("input")){field.disabled=hidden;field.required=!hidden;}}return;}
  if(event.target.id==="s4-stats-mode"){statsSave({mode:event.target.value==="calendar"?"calendar":"rolling"});C.render();const details=document.querySelector?.(".evo-stats-options");if(details)details.open=true;return;}
  const occasionId=event.target.id?.match(/^s4-occasion-(enabled|labels|theme|effects|decorations|voices|hard|zoom)$/);
  if(occasionId&&seasonalEditingKey){const id=occasionId[1];if(id==="hard"&&!hardActive())return;const key=seasonalEditingKey,label=seasonalEditingLabel;if(!label)return;seasonalWrite("label",label,key);if(seasonalEditingTheme)seasonalWrite("previewTheme",seasonalEditingTheme,key);seasonalWrite(id,id==="zoom"?Number(event.target.value):event.target.checked,key);C.render();const preview=document.querySelector?.("#modal-host .s4-seasonal-preview");if(preview)preview.outerHTML=seasonalPreview(label,seasonalOptions({id:key}),seasonalEditingTheme);return;}
@@ -2211,7 +2266,7 @@ window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(route){
   if(!previous&&node.insertAdjacentHTML)node.insertAdjacentHTML("beforeend",'<span class="evo-mentor-badge" title="Consultar o Orientador" aria-label="Consultar o Orientador">'+unread+'</span>');
   else if(previous){previous.textContent=String(unread);previous.title="Consultar o Orientador";}
  }
-},inspect:{get model(){return ev},seasonal:{dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,home:seasonalHome,label:seasonalLabelMarkup,resetStory,storyEncounter},backstage:{library:backstageLibrary,visits:backstageVisits,rare:backstageRare,seasonal:seasonalScenes,picker:backstagePicker,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,admission:backstageAdmission,intro:bossIntro,choose:chooseBackstage,weekly:weeklyBackstage,visit:backstageVisit,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,statsBounds,statsData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
+},inspect:{get model(){return ev},seasonal:{dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,home:seasonalHome,label:seasonalLabelMarkup,resetStory,storyEncounter},backstage:{library:backstageLibrary,visits:backstageVisits,rare:backstageRare,seasonal:seasonalScenes,picker:backstagePicker,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,admission:backstageAdmission,intro:bossIntro,choose:chooseBackstage,weekly:weeklyBackstage,visit:backstageVisit,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,correctionIndex,studyCorrection,effectiveStudy,correctedSnapshot,writeStudyCorrection,correctionRows,correctionPanel,statsBounds,statsData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
 finishBossOperation();
 C.render();
 })();

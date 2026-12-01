@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const src=readFileSync(new URL("../stage4.js",import.meta.url),"utf8");
+const code=src.slice(src.indexOf("/* Retificação de duração:"),src.indexOf("let correctionFilter="));
+const date="2026-11-25",raw={id:"s1",actualMin:480,plannedMin:90,discipline:"Matemática",status:"done"},snap={date,studies:[raw,{id:"s2",actualMin:60,status:"done"}],result:{actualStudyMin:540,recordedStudies:2,actualOtherMin:20},reviewRating:{rate:99}};
+const ev={closed:{[date]:snap},events:[]},state={},studies={sessions:[]};
+let n=0,saved=0;const api=new Function("ev","state","studies","validDate","first","today","now","C",code+"return {studyCorrection,effectiveStudy,correctedSnapshot,writeStudyCorrection,correctionRows};")(ev,state,studies,d=>/^\d{4}-\d{2}-\d{2}$/.test(d),()=>"2026-11-01",()=>"2026-12-01",()=>new Date(1796000000000+n++*1000).toISOString(),{save(){saved++;return true;}});
+const original=JSON.stringify(snap);
+assert.ok(api.correctionRows()[0].attention);
+api.writeStudyCorrection(date,"s1",120,"timer");
+assert.equal(api.correctedSnapshot(snap).result.actualStudyMin,180);assert.equal(api.effectiveStudy(raw,date).actualMin,120);assert.equal(api.correctedSnapshot(snap).reviewRating.rate,99);assert.equal(JSON.stringify(snap),original);
+api.writeStudyCorrection(date,"s1",null,"unknown");
+assert.equal(api.correctedSnapshot(snap).result.actualStudyMin,60);assert.equal(api.correctedSnapshot(snap).result.recordedStudies,1);
+assert.throws(()=>api.writeStudyCorrection(date,"s1",-1,"timer"));assert.throws(()=>api.writeStudyCorrection(date,"s1",100,"unknown"));assert.throws(()=>api.writeStudyCorrection("2026-12-01","s1",60,"timer"));
+api.writeStudyCorrection(date,"s1",null,"undo",true);assert.equal(api.correctedSnapshot(snap),snap);assert.equal(saved,3);assert.equal(ev.events.length,3);
+assert.equal(JSON.stringify(snap),original);
+const openDate="2026-11-26",open={id:"s3",date:openDate,actualMin:500};studies.sessions.push(open);api.writeStudyCorrection(openDate,"s3",90,"bug");assert.equal(api.effectiveStudy(open).actualMin,90);
+const closed={date:openDate,studies:[{...open}],result:{actualStudyMin:500,recordedStudies:1}};ev.closed[openDate]=closed;assert.equal(api.correctedSnapshot(closed).result.actualStudyMin,90);api.writeStudyCorrection(openDate,"s3",null,"undo",true);assert.equal(api.correctedSnapshot(closed).result.actualStudyMin,500);

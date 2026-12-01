@@ -314,7 +314,7 @@ function profileStudiesResults(){
 }
 function profileStudies(){
  const s=studyFilter;cleanProfileFolder(s);if(!folders().length&&s.group==="folders")s.group="disciplines";const all=S.summarize({to:day()});
- return '<section class="card org-panel study-profile-panel"><div class="org-head"><h2>Estatísticas de estudo</h2></div><div class="org-tabs">'+[...dimensions,...(folders().length?[["folders","Pastas"]]:[])].map(([k,l])=>'<button class="btn small ghost" data-profile-act="group" data-value="'+k+'" aria-pressed="'+(s.group===k)+'">'+e(l)+'</button>').join("")+'</div>'+ptools("study",s)+profileFolderChip("study",s)+'<div class="org-filters" data-profile-panel="study" '+(s.filters?"":"hidden")+'>'+profileFolderField("study",s)+(folders().length?pfield("study","cycle","Ciclo",[["","Todos"],...db().cycles.filter(c=>S.inStudyFolder(c.id,s.folder)).map(c=>[c.id,c.title])],s):"")+pfield("study","area","Área",[["","Todas"],...Object.keys(all.groups.areas).map(x=>[x,x])],s)+pfield("study","sort","Ordenação",[["minutes","Tempo"],["completed","Conclusões"],["alpha","A–Z"]],s)+pdates("study",s)+'</div><div id="profile-study-results">'+profileStudiesResults()+'</div></section>';
+ return '<section class="card org-panel study-profile-panel"><div class="org-head"><h2>Estatísticas de estudo</h2></div><div class="org-tabs">'+[...dimensions,...(folders().length?[["folders","Pastas"]]:[])].map(([k,l])=>'<button class="btn small ghost" data-profile-act="group" data-value="'+k+'" aria-pressed="'+(s.group===k)+'">'+e(l)+'</button>').join("")+'</div>'+ptools("study",s)+profileFolderChip("study",s)+'<div class="org-filters" data-profile-panel="study" '+(s.filters?"":"hidden")+'>'+profileFolderField("study",s)+(folders().length?pfield("study","cycle","Ciclo",[["","Todos"],...db().cycles.filter(c=>S.inStudyFolder(c.id,s.folder)).map(c=>[c.id,c.title])],s):"")+pfield("study","area","Área",[["","Todas"],...Object.keys(all.groups.areas).map(x=>[x,x])],s)+pfield("study","sort","Ordenação",[["minutes","Tempo"],["completed","Conclusões"],["alpha","A–Z"]],s)+pdates("study",s)+'</div><div id="profile-study-results">'+profileStudiesResults()+'</div>'+(window.OrbitaStage4?.inspect?.correctionPanel?.()||"")+'</section>';
 }
 function profileTimer(){
  const s=timerFilter;cleanProfileFolder(s);const T=window.OrbitaStage7.inspect,rows=T.historyRows().filter(({x})=>!s.folder||S.inStudyFolder(x.cycleId,s.folder)),disc=[...new Set(rows.map(x=>x.x.discipline).filter(Boolean))],cycles=[...new Set(rows.map(x=>x.x.cycleId).filter(Boolean))];
@@ -336,6 +336,6 @@ document.addEventListener("click",ev=>{const b=ev.target.closest?.("[data-profil
  else if(b.dataset.profileAct==="group"){studyFilter.group=b.dataset.value;C.render();}
  else if(b.dataset.profileAct==="timerMore"){timerFilter.limit+=40;profileRefresh("timer");}
 });
-window.OrbitaOrganize={release:"20261201-v5-94-graficos",decorate,profileGoals,profileStudies,profileTimer,mobileStudyDrop,dismissOverlay:()=>closeMenu(true),inspect:{queryRows,defaults,studyRows,setPins,goalRows,studyDuration}};
+window.OrbitaOrganize={release:"20261201-v5-95-retificacao",decorate,profileGoals,profileStudies,profileTimer,mobileStudyDrop,dismissOverlay:()=>closeMenu(true),inspect:{queryRows,defaults,studyRows,setPins,goalRows,studyDuration}};
 C.render();
 })();

@@ -941,11 +941,12 @@ function manageModal(id){
  (active?'<p class="note">Para editar registros bloqueados, encerre a sessão como parcial.</p>':"")+'</div>');
 }
 
+function historicalStudyMs(r,index){const x=session(r.sessionId),c=x&&window.OrbitaStage4?.inspect?.studyCorrection?.(x.date,x.id,index);return c?Number(c.minutes||0)*60000:studyMs(r);}
 function metrics(filter){
  const entries=Object.values(timing.records).filter(r=>{
   const x=session(r.sessionId);return x&&(!filter||(!filter.from||x.date>=filter.from)&&(!filter.to||x.date<=filter.to));
  });
- const study=entries.reduce((n,r)=>n+studyMs(r),0),paused=entries.reduce((n,r)=>n+pauseMs(r),0);
+ const index=window.OrbitaStage4?.inspect?.correctionIndex?.(),study=entries.reduce((n,r)=>n+historicalStudyMs(r,index),0),paused=entries.reduce((n,r)=>n+pauseMs(r),0);
  const prep=entries.reduce((n,r)=>n+(r.pauses||[]).filter(p=>p.kind==="preparation").reduce((v,p)=>v+Math.max(0,(p.endedAt||((timing.active?.sessionId===r.sessionId&&timing.active?.phase==="paused")?clock():p.startedAt))-p.startedAt),0),0);
  return {count:entries.length,studyMs:study,pauseMs:paused,preparationMs:prep,ratio:study+paused?Math.round(100*study/(study+paused)):null};
 }
@@ -1029,9 +1030,10 @@ function historyHtml(filter={}){
  if(!rows.length)return '<p class="note">Ainda não há sessões cronometradas.</p>';
  return (result.similar?'<p class="note">Resultados semelhantes:</p>':"")+'<div class="s7-history"><strong>Histórico das sessões · '+result.list.length+'</strong>'+
  rows.map(({r,x})=>{
+  const correction=window.OrbitaStage4?.inspect?.studyCorrection?.(x.date,x.id);
   const prep=(r.pauses||[]).filter(p=>p.kind==="preparation").reduce((n,p)=>n+Math.max(0,(p.endedAt||(timing.active?.sessionId===r.sessionId&&timing.active.phase==="paused"?clock():p.startedAt))-p.startedAt),0);
   return '<div class="s7-history-row"><div><strong>'+E(x.discipline||"Estudo")+'</strong><small>'+E(x.date||"")+' · '+E(x.status==="done"?"Concluída":"Parcial/em andamento")+'</small></div>'+
-   '<div><span>Estudo '+E(duration(studyMs(r)))+'</span><span>Pausado '+E(duration(pauseMs(r)))+'</span>'+(Number(r.unaccountedMs)>0?'<span>Desconsiderado '+E(duration(r.unaccountedMs))+'</span>':"")+'<small>Preparação '+E(duration(prep))+' · '+(r.pauses||[]).length+' pausa(s) registradas</small></div></div>';
+   '<div><span>Estudo '+E(correction?(correction.minutes===null?"Sem duração":duration(correction.minutes*60000)):duration(studyMs(r)))+(correction?" · retificado":"")+'</span><span>Pausado '+E(duration(pauseMs(r)))+'</span>'+(Number(r.unaccountedMs)>0?'<span>Desconsiderado '+E(duration(r.unaccountedMs))+'</span>':"")+'<small>Preparação '+E(duration(prep))+' · '+(r.pauses||[]).length+' pausa(s) registradas</small></div></div>';
  }).join("")+'</div>'+(result.list.length>rows.length?'<button class="btn small ghost" data-profile-act="timerMore">Carregar mais</button>':"");
 }
 

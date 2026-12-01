@@ -385,6 +385,7 @@ function mergeClosures(preferred,other){
    throw Error("O mesmo dia foi finalizado com registros diferentes nos dispositivos: "+date+". Exporte os dois backups para conferir.");
   if(!(date in primary))merged.evolution.closed[date]=snapshot;
  }
+ const events=[...(merged.evolution.events||[]),...(other?.evolution?.events||[]).filter(x=>x.kind==="study_duration_correction")];if(events.length)merged.evolution.events=[...new Map(events.map(x=>[stringify(x),x])).values()].sort((a,b)=>String(a.at||"").localeCompare(String(b.at||"")));
  merged.planner=merged.planner||{version:2,entries:[],blocks:[],records:{},overrides:{},dayPauses:{},closedDays:[]};
  merged.planner.closedDays=Array.from(new Set([...(merged.planner.closedDays||[]),...(other?.planner?.closedDays||[]),...Object.keys(merged.evolution.closed)])).sort();
  if(other?.firstAccess&&(!merged.firstAccess||other.firstAccess<merged.firstAccess))merged.firstAccess=other.firstAccess;
