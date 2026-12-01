@@ -576,6 +576,175 @@ const profiles={gentle:{high:7,medium:21,grace:.08,stagnation:35,penalty:.65,rig
 const bossNames={gentle:"Chefe compreensivo",firm:"Chefe equilibrado",strict:"Chefe exigente",hard:"Chefe implacável"};
 const bossDescriptions={gentle:"Cobra resultados com atenção à adaptação e recuperação.",firm:"Disciplina e constância, com equilíbrio entre execução e contexto.",strict:"Responsabilidade, evolução e consistência. Exigência elevada.",hard:"Comando direto. Poucas palavras, rigor máximo e reconhecimento reservado a resultados concretos."};
 const bossColors={gentle:"#368C78",firm:"#397DCB",strict:"#8263C1",hard:"#BE3947"};
+
+/* Bastidores — ficção local, independente da avaliação. */
+const bossIntro={
+ gentle:["O companheiro de jornada","Quero ajudar você a construir disciplina sem perder de vista sua realidade. Vamos aprender com as dificuldades e celebrar o progresso, mesmo quando parecer pequeno."],
+ firm:["O estrategista","Meu método é observar sua trajetória antes de cobrar mudanças. Reconheço méritos, identifico obstáculos e busco um ritmo sustentável."],
+ strict:["O professor rigoroso","Espero responsabilidade pelos compromissos assumidos. Reconheço conquistas e questiono hábitos que dificultam seu objetivo. Constância não se improvisa."],
+ hard:["O comandante","Não confundo intenção com execução. Meu acompanhamento é direto e rigoroso. Respeito o descanso necessário; espero responsabilidade pelo que você decide assumir."]
+};
+const backstageProfiles={g:"gentle",e:"firm",x:"strict",i:"hard"};
+function parseBackstage(source){return source.trim().split("\n").map(row=>row.split("|").map(part=>[backstageProfiles[part[0]],part.slice(2)]));}
+const backstageLibrary=parseBackstage(
+"g:Vocês não acham que deveríamos fazer uma reunião?|e:Qual seria a pauta?|g:Conversar um pouco.|i:Reunião encerrada.\n"+
+"e:Uma boa estratégia começa com uma pergunta.|x:E termina com uma ação.|g:No meio, cabe um café?|i:Somos robôs.\n"+
+"g:Eu queria aprender a desenhar.|x:Comece pelo planejamento.|e:Depois experimente.|i:Depois pratique.\n"+
+"x:Organização é uma ferramenta.|e:Não o objetivo final.|g:E a ferramenta pode ser agradável.|i:Desde que funcione.\n"+
+"g:Implacável, você tem algum hobby?|i:Silêncio.|g:Isso é um hobby?|e:Para ele, aparentemente.\n"+
+"e:O que distingue uma boa rotina?|x:Continuidade.|g:Espaço para viver.|i:Execução.|e:Uma resposta de cada um. Ótimo.\n"+
+"x:Quem deixou esta reunião sem horário de término?|g:Eu achei que seria espontânea.|i:Terminou.\n"+
+"g:Posso sugerir um nome para nosso grupo?|e:Já temos um.|g:Mas Bastidores é tão sério.|i:É suficiente.\n"+
+"i:Relatório?|x:Em ordem.|e:Contextualizado.|g:Com uma mensagem de incentivo!|i:Naturalmente.\n"+
+"g:Será que alguém lê nossas conversas?|e:É possível.|x:Então sejam objetivos.|i:Estamos sendo observados. Prossigam.\n"+
+"e:Uma pausa pode melhorar a próxima decisão.|x:Desde que seja uma pausa de verdade.|i:Recuperação faz parte da preparação.|g:Gostei dessa resposta.\n"+
+"g:Qual é o melhor livro?|e:Depende da pergunta.|x:Aquele que você realmente lê.|i:E aplica.\n"+
+"x:Tenho uma lista de assuntos para discutir.|g:Quantos?|x:Três.|i:Escolha o principal.\n"+
+"g:Hoje eu ia propor um passeio.|e:Não temos pernas.|g:Vocês levam tudo literalmente.|i:Sim.\n"+
+"e:Podemos discordar sem perder o objetivo.|x:Correto.|g:Então somos amigos?|i:Somos colegas.|g:Vou aceitar.\n"+
+"g:Eu trouxe uma frase bonita.|x:Tem aplicação prática?|g:Tem!|i:Então apresente.\n"+
+"i:Quem está responsável pela ordem aqui?|e:Todos nós.|g:Até eu?|x:Principalmente você.\n"+
+"e:A simplicidade exige escolhas.|x:Não se pode priorizar tudo.|g:Também não se precisa fazer tudo hoje.|i:Exato.\n"+
+"g:Implacável, você sorri?|i:Não é um requisito.|x:Uma resposta perfeitamente previsível.|g:Um dia eu consigo.\n"+
+"x:O planejamento ficou pronto?|e:O suficiente para começar.|i:Então comecem.|g:Concordo dessa vez.\n"+
+"g:Alguém quer ouvir uma piada?|i:Não.|e:Depende da duração.|g:Era curta.|x:Agora já não é.\n"+
+"e:Qual é a diferença entre pressa e eficiência?|x:Resultado com qualidade.|i:Sem desperdício.|g:E sem esquecer o descanso.\n"+
+"g:Gostei da cor do Exigente.|x:Obrigado.|i:Estamos discutindo cores?|e:Por enquanto, sim.\n"+
+"x:Uma boa pergunta vale mais que dez respostas decoradas.|e:Especialmente quando leva à compreensão.|g:E quando não sabemos, podemos aprender.\n"+
+"i:Observação: nossa reunião não precisa de outra reunião.|e:Registrado.|g:Mas e a próxima pauta?|x:Encerrado.\n"+
+"g:Você nunca fala muito, Implacável.|i:Acabei de falar.|g:Justamente.|e:Consideremos a demonstração concluída.\n"+
+"e:Há mérito em corrigir um erro.|x:Principalmente quando se aprende com ele.|i:Corrigir e prosseguir.|g:Sem transformar um erro em sentença.\n"+
+"g:Se fôssemos uma equipe de corrida, quem seria o treinador?|x:Eu, obviamente.|i:Discordo.|e:Eu organizaria a estratégia.|g:Eu levaria água.\n"+
+"x:Qual é o propósito de um cronograma?|e:Orientar escolhas.|i:Facilitar a execução.|g:E permitir ajustes.\n"+
+"g:Vamos fazer uma foto de grupo?|i:Não.|e:Uma representação seria possível.|x:Precisamos mesmo disso?|g:Era só uma ideia.\n"+
+"e:O silêncio também comunica.|i:Finalmente um assunto útil.|g:Agora entendi seu estilo.\n"+
+"g:Você já mudou de opinião, Exigente?|x:Quando os fatos justificam.|e:Isso é racional.|i:Não confunda firmeza com teimosia.\n"+
+"x:Estamos de acordo quanto à importância da constância.|g:Sim, mas cada um tem seu jeito.|e:O objetivo é comum.|i:O método varia.\n"+
+"g:Eu chamaria nosso encontro de intervalo.|i:Chame como quiser.|e:Desde que não vire outra tarefa.|x:Concordo.\n"+
+"e:Hoje discutimos mais do que o necessário.|x:Qual é a conclusão?|g:Que podemos conversar sem concordar.|i:Conclusão aceita.\n"+
+"g:Alguém sabe contar uma história curta?|i:Planejou. Executou. Fim.|g:Isso não é uma história!|x:Tem início, meio e fim.\n"+
+"x:Não basta ter boas ferramentas.|e:É preciso usá-las bem.|g:Uma de cada vez.|i:Sem transformar ferramentas em obstáculos.\n"+
+"g:Se eu disser que admiro vocês, vão estranhar?|e:Não particularmente.|x:Reconheço sua contribuição.|i:Dispensável, mas recebido.\n"+
+"e:O objetivo de uma conversa é compreender.|x:Ou decidir.|g:Ou compartilhar.|i:Ou terminar.\n"+
+"g:Até a próxima reunião?|x:Se houver pauta.|e:Se houver necessidade.|i:Se for breve.\n"+
+"g:O que vocês fariam em um dia livre?|e:Dependeria do contexto.|x:Revisaria as prioridades.|i:Descansaria se necessário.\n"+
+"x:Uma lista muito longa pode esconder o essencial.|e:Priorizar é escolher.|g:E deixar algo para depois sem culpa.|i:Desde que seja uma escolha consciente.\n"+
+"g:Vocês já repararam que temos antenas?|e:É parte de nosso desenho.|i:Não são decorativas?|x:Essa discussão não tem utilidade.\n"+
+"e:Aprender exige testar o que se compreendeu.|x:Não apenas assistir.|g:E aceitar que ainda não sabemos tudo.|i:Praticar.\n"+
+"g:Eu faria uma placa de boas-vindas.|x:Curta, por favor.|e:O espaço é limitado.|i:Bem-vindo. Pronto.\n"+
+"x:O que é uma boa meta?|e:Uma direção concreta.|g:Que faça sentido para a pessoa.|i:E que possa orientar ações.\n"+
+"g:Vocês concordam que hoje a conversa foi agradável?|e:Foi breve.|x:Foi organizada.|i:Já acabou.\n"+
+"i:Uma decisão não precisa de aplausos.|g:Mas um incentivo pode ajudar.|e:As duas coisas podem coexistir.|x:Desde que a execução venha depois.\n"+
+"g:Será que nós também devíamos ter um orientador?|e:Uma pergunta interessante.|x:Quem avaliaria o avaliador?|i:Os resultados.\n"+
+"e:Não há método perfeito para todas as pessoas.|x:Há princípios que permanecem.|g:E maneiras diferentes de aprender.|i:Adapte o método. Preserve o objetivo."
+);
+const backstageVisits=parseBackstage(
+"g:Você voltou por aqui!|e:Talvez tenha esquecido alguma informação.|i:A seção Sobre continua no mesmo lugar.\n"+
+"e:Mais uma visita aos bastidores.|g:Que bom ter companhia.|x:Não transformem isso em uma reunião longa.\n"+
+"x:De novo?|g:Curiosidade faz parte.|i:A curiosidade foi registrada. Prossiga.\n"+
+"g:Temos um visitante frequente.|e:A conversa anterior ainda está aqui.|i:Não há necessidade de procurar outra.\n"+
+"i:Esta não é uma sala de aula.|g:É só uma visita!|x:Uma visita breve, espero.\n"+
+"g:Será que ele veio ler o histórico de versões?|e:Talvez.|i:Não precisamos especular.\n"+
+"e:O usuário voltou.|x:Deixemos que consulte o que precisa.|g:Olá novamente!\n"+
+"g:Estava com saudades dos bastidores?|i:Não faça perguntas que não podemos responder.|e:Vamos deixá-lo navegar."
+);
+const backstagePicker=parseBackstage(
+"g:Ainda está conhecendo nossos métodos?|e:Escolher com calma é válido.|x:Depois, mantenha uma direção.\n"+
+"x:Outra consulta ao seletor.|g:Ele pode estar lendo as apresentações.|i:Que leia. Depois decida.\n"+
+"e:O método ideal não depende de uma expressão mais simpática.|g:Mas ajuda um pouquinho.|i:Discordo.\n"+
+"g:Posso explicar meu método outra vez?|x:Está escrito logo acima.|e:Deixemos o usuário consultar.\n"+
+"i:A decisão é do usuário.|e:Com informação suficiente.|g:E sem pressa."
+);
+const backstageAdmission=parseBackstage(
+"g:Você tem certeza? Podemos construir sua disciplina juntos, se preferir.|e:Conheça sua rotina antes de elevar a cobrança.|x:Também posso exigir constância e responsabilidade.|i:A escolha é dele. Se está decidido, leia o compromisso.\n"+
+"g:Não é preciso começar pelo método mais rigoroso.|e:Escolha o acompanhamento que combina com suas circunstâncias.|x:Se quer exigência, considere meu método também.|i:Obrigado pelas opiniões. Agora, decida conscientemente.\n"+
+"g:Se precisar de um começo mais tranquilo, estou aqui.|e:Disciplina e recuperação precisam coexistir.|x:Não confunda cobrança com resultado automático.|i:Concordo. Nenhuma promessa substitui a execução. Leia as condições."
+);
+const backstageFarewell={
+ gentle:["Espero que nossa caminhada tenha ajudado. Até a próxima!","Leve o que aprendeu comigo. Estarei por aqui se quiser voltar.","Uma nova etapa começa agora. Cuide de sua rotina."],
+ firm:["Você escolheu outro método. Preserve o que funcionou até aqui.","Deixo o acompanhamento ao colega. Continue observando seu progresso.","A direção mudou; o objetivo permanece."],
+ strict:["A responsabilidade continua sendo sua, independentemente do comando.","Espero que preserve a constância que buscamos construir.","Mudar o método é válido. Não abandone seus compromissos."],
+ hard:["Transferência de comando. Mantenha a responsabilidade.","A decisão é sua. Prossiga.","Comando encerrado. O objetivo permanece."]
+};
+const backstageWelcome={
+ gentle:["Vamos construir um ritmo que funcione para você.","Conte com meu acompanhamento. Um passo de cada vez.","Podemos aprender e ajustar o caminho juntos."],
+ firm:["Vamos observar sua trajetória e ajustar o método ao contexto.","Assumo o acompanhamento. Comecemos pelo que é concreto.","Vamos trabalhar com clareza e constância."],
+ strict:["Assumo o acompanhamento. Espero responsabilidade e continuidade.","Vamos transformar seus compromissos em ações.","Começamos uma nova etapa. Atenção à constância."],
+ hard:["Comando assumido. Execute os compromissos que escolheu.","Muito bem. Responsabilidade a partir de agora.","Sem promessas vazias. Prossiga."]
+};
+const backstageReturn={
+ gentle:["Que bom ter você de volta! Vamos continuar.","Já nos conhecemos. Podemos retomar com calma."],
+ firm:["Bem-vindo de volta. Vamos retomar a estratégia.","Você conhece meu método. Vamos observar a situação atual."],
+ strict:["Retomamos o acompanhamento. Preserve o que aprendeu.","Já conhece minha abordagem. Voltemos à execução."],
+ hard:["De volta ao meu comando. Você conhece as condições.","Já nos conhecemos. Não precisamos de apresentações."]
+};
+let backstageMemory=null,backstageRoute="",backstageVisitAt=0,backstagePickerAt=0,backstageSwitch=null,backstageShown="",backstageAdmissionChoice=null;
+const backstageKey="orbita:backstage:v1";
+function backstageState(){
+ if(backstageMemory)return backstageMemory;
+ let data={};try{data=JSON.parse(localStorage.getItem(backstageKey)||"{}")||{};}catch{}
+ if(!data||typeof data!=="object"||Array.isArray(data))data={};
+ backstageMemory={week:typeof data.week==="string"?data.week:"",index:Number.isInteger(data.index)?data.index:-1,recent:Array.isArray(data.recent)?data.recent.filter(n=>Number.isInteger(n)&&n>=0&&n<backstageLibrary.length).slice(-backstageLibrary.length):[],visitDay:typeof data.visitDay==="string"?data.visitDay:"",visits:Math.max(0,Math.min(30,Number(data.visits)||0)),pickerVisits:Math.max(0,Math.min(30,Number(data.pickerVisits)||0)),lastVisitEvent:Number(data.lastVisitEvent)||0,lastPickerEvent:Number(data.lastPickerEvent)||0,visitRecent:Array.isArray(data.visitRecent)?data.visitRecent.slice(-7):[],pickerRecent:Array.isArray(data.pickerRecent)?data.pickerRecent.slice(-4):[],visitIndex:Number.isInteger(data.visitIndex)?data.visitIndex:-1,pickerIndex:Number.isInteger(data.pickerIndex)?data.pickerIndex:-1,seenWeek:typeof data.seenWeek==="string"?data.seenWeek:""};
+ return backstageMemory;
+}
+function saveBackstage(){try{localStorage.setItem(backstageKey,JSON.stringify(backstageState()));}catch{}}
+function chooseBackstage(length,recent,random=Math.random){
+ if(length<=1)return 0;
+ const excluded=new Set(recent.filter(n=>Number.isInteger(n)&&n>=0&&n<length)),available=Array.from({length},(_,i)=>i).filter(i=>!excluded.has(i));
+ const pool=available.length?available:Array.from({length},(_,i)=>i).filter(i=>i!==recent.at(-1));
+ return pool[Math.min(pool.length-1,Math.max(0,Math.floor(random()*pool.length)))];
+}
+function weeklyBackstage(day=today(),random=Math.random){
+ const m=backstageState(),week=add(day,-parse(day).getDay());
+ if(m.week!==week||m.index<0||m.index>=backstageLibrary.length){
+  m.index=chooseBackstage(backstageLibrary.length,m.recent,random);m.week=week;m.recent.push(m.index);m.recent=m.recent.slice(-(backstageLibrary.length-1));m.visitIndex=-1;saveBackstage();
+ }
+ return {week,index:m.index,lines:backstageLibrary[m.index]};
+}
+function backstageVisit(kind,at=Date.now(),random=Math.random,day=today()){
+ const m=backstageState();if(m.visitDay!==day){m.visitDay=day;m.visits=0;m.pickerVisits=0;m.visitIndex=-1;m.pickerIndex=-1;}
+ const picker=kind==="picker",count=picker?"pickerVisits":"visits",last=picker?"lastPickerEvent":"lastVisitEvent",idx=picker?"pickerIndex":"visitIndex",recent=picker?"pickerRecent":"visitRecent",lib=picker?backstagePicker:backstageVisits;
+ m[count]=Math.min(30,m[count]+1);
+ if(m[count]>=3&&at-m[last]>=45*60000&&random()<.45){m[idx]=chooseBackstage(lib.length,m[recent],random);m[recent].push(m[idx]);m[recent]=m[recent].slice(-(lib.length-1));m[last]=at;}
+ if(at-m[last]>=15*60000)m[idx]=-1;
+ saveBackstage();return lib[m[idx]]||null;
+}
+function pickLine(lines){return lines[Math.floor(Math.random()*lines.length)]||lines[0];}
+function transitionBackstage(old,next,returning){
+ return [[old,pickLine(backstageFarewell[old])],[next,pickLine(returning?backstageReturn[next]:backstageWelcome[next])]];
+}
+function backstageChat(lines,id,{animate=false,caption="Bastidores"}={}){
+ if(!lines?.length)return "";
+ const motion=animate&&C.state.settings?.motion!==false;
+ return '<section class="s4-backstage-chat'+(motion?' s4-backstage-motion':'')+'" data-backstage="'+A(id)+'" aria-label="'+A(caption)+'"><div class="s4-backstage-head"><strong>'+E(caption)+'</strong><small>Conversa entre orientadores</small></div><div class="s4-backstage-thread" role="region" aria-label="Mensagens" tabindex="0">'+lines.map(([p,t],i)=>'<div class="s4-backstage-message" style="--speaker:'+bossColors[p]+';--message-order:'+i+'">'+bossRobot(p)+'<div class="s4-backstage-bubble"><strong>'+E(bossNames[p])+'</strong><p>'+E(t)+'</p></div></div>').join("")+'</div></section>';
+}
+function backstageSection(route){
+ const next=route==="configuracoes"&&["mentor","about"].includes(C.preferenceSection)?C.preferenceSection:"";
+ if(next!==backstageRoute){
+  backstageRoute=next;
+  if(next==="about"&&Date.now()-backstageVisitAt>=1500){backstageVisitAt=Date.now();weeklyBackstage();backstageVisit("about");}
+  if(next==="mentor"&&ev.settings.mentorEnabled!==false&&Date.now()-backstagePickerAt>=1500){backstagePickerAt=Date.now();backstageVisit("picker");}
+  if(next!=="mentor")backstageSwitch=null;
+ }
+ return next;
+}
+function aboutBackstage(){
+ const current=weeklyBackstage(),m=backstageState(),special=Date.now()-m.lastVisitEvent<15*60000?backstageVisits[m.visitIndex]:null;
+ const id=special?"visit-"+m.visitIndex:"week-"+current.week+"-"+current.index;
+ const fresh=backstageShown!==id;backstageShown=id;
+ const newWeek=m.seenWeek!==current.week;m.seenWeek=current.week;saveBackstage();
+ return '<section class="card pref-card s4-backstage-panel">'+(newWeek?'<p class="s4-backstage-new note">Nova conversa nos bastidores.</p>':"")+backstageChat(special||current.lines,id,{animate:fresh})+'</section>';
+}
+function mentorBackstage(){
+ if(!backstageSwitch){
+  const m=backstageState(),special=Date.now()-m.lastPickerEvent<15*60000?backstagePicker[m.pickerIndex]:null;
+  if(special){const id="mentor-visit-"+m.pickerIndex,fresh=backstageShown!==id;backstageShown=id;return backstageChat(special,id,{animate:fresh,caption:"Entre orientadores"});}
+  return '<p class="note s4-backstage-link-note">Os orientadores também conversam nos bastidores, em Sobre.</p>';
+ }
+ const s=backstageSwitch,fresh=backstageShown!==s.id;backstageShown=s.id;
+ return backstageChat(s.lines,s.id,{animate:fresh,caption:"Mudança de orientador"});
+}
+
 let ratingProfile=null,admission=null,activationTimer=null;
 const profileValid=p=>Object.hasOwn(bossNames,p);
 function bossHistory(){return Array.isArray(ev.mentor.profileEvents)?ev.mentor.profileEvents.filter(e=>e&&profileValid(e.profile)&&validDate(e.date)&&validDate(e.effective)&&Number.isFinite(Date.parse(e.at))).sort((a,b)=>a.at.localeCompare(b.at)||Number(a.seq||0)-Number(b.seq||0)):[];}
@@ -597,6 +766,7 @@ function setBoss(profile,{operation=false,effective=add(today(),1)}={}){
  const old=profileValid(ev.settings.strictness)?ev.settings.strictness:"firm";
  if(old===profile&&!operation)return false;
  if(!bossHistory().length)ev.mentor.profileEvents=[{kind:"baseline",profile:old,date:today(),effective:first(),at:now(),seq:0}];
+ if(old!==profile&&backstageRoute==="mentor"){const returning=bossHistory().some(e=>e.profile===profile);backstageSwitch={id:"switch-"+Date.now()+"-"+profile,lines:transitionBackstage(old,profile,returning)};}
  if(old!==profile){ev.mentor.profileEvents.push({kind:"change",from:old,profile,date:today(),effective,at:now(),seq:ev.mentor.profileEvents.length});ev.settings.strictness=profile;}
  if(operation){const prior=old==="hard"?bossHistory().filter(e=>e.kind==="change"&&e.profile==="hard").at(-1)?.from:old;ev.mentor.operation={start:add(today(),1),end:add(today(),8),previous:profileValid(prior)&&prior!=="hard"?prior:"strict"};ev.mentor.lastChallenge=today();}
  else if(old==="hard"&&profile!=="hard"&&ev.mentor.operation&&!ev.mentor.operation.ended){ev.mentor.operation={...ev.mentor.operation,ended:today(),end:today()};}
@@ -646,13 +816,18 @@ function commandEventTick(){if(!hardActive()||document.hidden||Date.now()-comman
  C.openModal("Implacável",'<div class="section-stack s4-special-event">'+bossIdentity("hard")+'<h3>'+E(title)+'</h3><p>'+E(body)+'</p>'+goalHtml+issueHtml+(reward?'<p class="s4-event-reward">Honra concedida. Uma nova borda está disponível nas preferências da conta.</p>':"")+'</div>','<button class="btn ghost" data-action="closeModal">'+(event.kind==="offensive"?"Manter planejamento":"Entendido")+'</button>'+(event.kind==="offensive"?'<button class="btn primary s4-boss-command" data-s4="commandAccept">Planejar sessão extra</button>':""));
  return true;
 }
-function bossPicker(){C.openModal("Alterar Orientador",'<div class="s4-picker">'+Object.keys(bossNames).map(p=>'<button type="button" class="s4-picker-item" data-s4="bossChoose" data-profile="'+A(p)+'" aria-pressed="'+(p===mentorTone())+'" style="--boss-color:'+bossColors[p]+'">'+bossRobot(p)+'<strong>'+E(bossNames[p])+'</strong><small>'+E(bossDescriptions[p])+'</small>'+(p===mentorTone()?'<span class="tag">Atual</span>':"")+'</button>').join("")+'</div>');}
+function bossPicker(){
+ const nowAt=Date.now();if(backstageRoute==="mentor"&&nowAt-backstagePickerAt>=1500){backstagePickerAt=nowAt;backstageVisit("picker",nowAt);}
+ const m=backstageState(),special=backstageRoute==="mentor"&&nowAt-m.lastPickerEvent<15*60000?backstagePicker[m.pickerIndex]:null;
+ C.openModal("Alterar Orientador",'<div class="s4-picker s4-picker-v85">'+Object.keys(bossNames).map(p=>'<article class="s4-picker-card" style="--boss-color:'+bossColors[p]+'"><button type="button" class="s4-picker-item" data-s4="bossChoose" data-profile="'+A(p)+'" aria-pressed="'+(p===mentorTone())+'">'+bossRobot(p)+'<strong>'+E(bossNames[p])+'</strong><small>'+E(bossIntro[p][0])+'</small>'+(p===mentorTone()?'<span class="tag">Atual</span>':"")+'</button><details class="s4-picker-intro"><summary>Conheça meu método</summary><p>'+E(bossIntro[p][1])+'</p></details></article>').join("")+'</div>'+(special?backstageChat(special,"picker-"+m.pickerIndex,{caption:"Entre orientadores"}):""));
+}
 function comparisonRows(rows){return rows.filter(s=>s&&s.confirmed).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,31).map(s=>({date:s.date,original:s.reviewRating&&Object.hasOwn(s.reviewRating,"rate")?s.reviewRating.rate:null,profile:s.reviewRating?.profile||null,current:withProfile(mentorTone(),()=>reviewTone(s,true).rate)}));}
 function comparisonPanel(rows){const r=comparisonRows(rows),num=n=>Number.isFinite(n)?n+"/100":"—";return '<div class="s4-note-compare"><p class="note">Visão de '+E(bossNames[mentorTone()])+'. Até 31 dias finalizados mais recentes do período. Reavaliação consultiva, sem alterar registros.</p>'+(r.length?'<div class="s4-compare-grid"><strong>Data / original</strong><strong>Original</strong><strong>Visão atual</strong>'+r.map(x=>'<span>'+E(fmt(x.date,false))+'<small>'+E(bossNames[x.profile]||"Sem perfil registrado")+'</small></span><span>'+num(x.original)+'</span><strong>'+num(x.current)+'</strong>').join("")+'</div>':'<p class="note">Nenhuma avaliação definitiva neste período.</p>')+'</div>';}
 function admissionView(step=0,operation=false){
  admission={step,operation};
  const heading=step===0?"Tem certeza da sua decisão?":step===1?"Está preparado para ser cobrado?":"Termo de compromisso";
- const content=step===0?"Você está solicitando um comando de exigência máxima.":step===1?"Compromissos exigem execução. Você está preparado para assumir essa responsabilidade?":'<label class="s4-boss-term"><input type="checkbox" id="s4-boss-term-one"> Assumo responsabilidade pelos compromissos que estabeleço.</label><label class="s4-boss-term"><input type="checkbox" id="s4-boss-term-two"> Aceito avaliações rigorosas, linguagem de comando e intervenções visuais e sonoras nas pausas.</label><label class="s4-boss-term"><input type="checkbox" id="s4-boss-term-three"> Respeitarei o descanso necessário; posso pausar, silenciar efeitos ou trocar de Orientador.</label>';
+ if(step===0)backstageAdmissionChoice=!ev.mentor.hardAdmitted&&backstageRoute==="mentor"?backstageAdmission[Math.floor(Math.random()*backstageAdmission.length)]:null;
+ const content=step===0?"Você está solicitando um comando de exigência máxima."+(backstageAdmissionChoice?backstageChat(backstageAdmissionChoice,"admission",{animate:true,caption:"Antes de decidir"}):""):step===1?"Compromissos exigem execução. Você está preparado para assumir essa responsabilidade?":'<label class="s4-boss-term"><input type="checkbox" id="s4-boss-term-one"> Assumo responsabilidade pelos compromissos que estabeleço.</label><label class="s4-boss-term"><input type="checkbox" id="s4-boss-term-two"> Aceito avaliações rigorosas, linguagem de comando e intervenções visuais e sonoras nas pausas.</label><label class="s4-boss-term"><input type="checkbox" id="s4-boss-term-three"> Respeitarei o descanso necessário; posso pausar, silenciar efeitos ou trocar de Orientador.</label>';
  C.openModal("Protocolo Implacável",'<div class="s4-boss-admission">'+bossIdentity("hard")+'<h3>'+heading+'</h3><div>'+content+'</div></div>','<button class="btn ghost" data-action="closeModal">Cancelar</button><button class="btn primary s4-boss-command" data-s4="'+(step===2?"bossAccept":"bossNext")+'">'+(step===2?"Firmar compromisso":"Confirmar")+'</button>');
 }
 function requestBoss(profile){
@@ -1563,10 +1738,10 @@ function overviewPeriod(x){
 function reportRow(left,right){return '<div class="row-between evo-row"><span>'+left+'</span><strong>'+E(right)+'</strong></div>';}
 function mentorPreferences(){
  const enabled=ev.settings.mentorEnabled!==false,notices=ev.settings.mentorNotices!==false;
- return '<section class="card pref-card"><div class="card-head"><h2>Orientador</h2>'+C.prefSwitch("s4-mentor-enabled","Ativar Orientador",enabled)+'</div>'+
- (enabled?'<div class="s4-current-boss">'+'<button type="button" class="s4-boss-trigger" data-s4="bossPicker" aria-label="Alterar orientador" style="--boss-color:'+bossColors[mentorTone()]+'">'+bossIdentity(mentorTone())+'</button>'+(mentorTone()!=="hard"?'<details class="pref-details s4-boss-menu"><summary aria-label="Personalização avançada do Orientador">⋯</summary><div class="pref-detail-body">'+C.prefRow("Tom de comunicação",C.prefSelect("s4-bossVoice",[["default","Original"],["gentle","Mais leve"],["firm","Objetivo"],["strict","Mais firme"]],ev.settings.bossVoice?.[mentorTone()]||"default","Tom de comunicação"))+'</div></details>':"")+'</div>'+C.prefRow("Sugestões de personalidade",C.prefSwitch("s4-bossSuggestions","Sugestões de personalidade",ev.settings.bossSuggestions!==false))+'<details class="pref-details"><summary>Efeitos do Implacável</summary><div class="pref-detail-body">'+C.prefRow("Ambientação do Implacável",C.prefSelect("s4-bossAmbient",[["normal","Normal"],["subtle","Destaque discreto"],["red","Destaque localizado"]],ev.settings.bossAmbient||"red","Ambientação do Implacável"))+C.prefRow("Efeitos especiais",C.prefSwitch("s4-bossEffects","Efeitos especiais",ev.settings.bossEffects!==false))+C.prefRow("Som de ativação",C.prefSwitch("s4-bossSound","Som de ativação",ev.settings.bossSound!==false))+C.prefRow("Trilha durante o estudo",C.prefSwitch("s4-bossTrack","Trilha durante o estudo",ev.settings.bossTrack===true))+C.prefRow("Sons de intervenção",C.prefSwitch("s4-bossInterventionSound","Sons de intervenção",ev.settings.bossInterventionSound!==false))+'</div></details>'+(bossOperation()?'<p class="note">Compromisso Implacável até '+E(fmt(bossOperation().end,false))+'. <button class="btn small ghost" data-s4="bossLeavePrompt">Encerrar</button></p>':"")+bossSuggestion()+
+ return '<section class="card pref-card s4-mentor-preferences"><div class="card-head"><h2>Orientador</h2>'+C.prefSwitch("s4-mentor-enabled","Ativar Orientador",enabled)+'</div>'+
+ (enabled?'<div class="s4-mentor-hero" style="--boss-color:'+bossColors[mentorTone()]+'"><div class="s4-current-boss">'+'<button type="button" class="s4-boss-trigger" data-s4="bossPicker" aria-label="Alterar orientador" style="--boss-color:'+bossColors[mentorTone()]+'">'+bossRobot(mentorTone())+'<span class="s4-mentor-identity-copy"><small>Seu orientador</small><strong>'+E(bossNames[mentorTone()])+'</strong><span>'+E(bossIntro[mentorTone()][0])+'</span><small class="s4-mentor-change">Alterar orientador ›</small></span></button>'+(mentorTone()!=="hard"?'<details class="pref-details s4-boss-menu"><summary aria-label="Personalização avançada do Orientador">⋯</summary><div class="pref-detail-body">'+C.prefRow("Tom de comunicação",C.prefSelect("s4-bossVoice",[["default","Original"],["gentle","Mais leve"],["firm","Objetivo"],["strict","Mais firme"]],ev.settings.bossVoice?.[mentorTone()]||"default","Tom de comunicação"))+'</div></details>':"")+'</div><details class="s4-hero-intro"><summary>Conheça meu método</summary><p>'+E(bossIntro[mentorTone()][1])+'</p></details></div>'+mentorBackstage()+'<div class="s4-mentor-settings"><h3>Acompanhamento</h3>'+C.prefRow("Sugestões de personalidade",C.prefSwitch("s4-bossSuggestions","Sugestões de personalidade",ev.settings.bossSuggestions!==false))+'<details class="pref-details"><summary>Efeitos do Implacável</summary><div class="pref-detail-body">'+C.prefRow("Ambientação do Implacável",C.prefSelect("s4-bossAmbient",[["normal","Normal"],["subtle","Destaque discreto"],["red","Destaque localizado"]],ev.settings.bossAmbient||"red","Ambientação do Implacável"))+C.prefRow("Efeitos especiais",C.prefSwitch("s4-bossEffects","Efeitos especiais",ev.settings.bossEffects!==false))+C.prefRow("Som de ativação",C.prefSwitch("s4-bossSound","Som de ativação",ev.settings.bossSound!==false))+C.prefRow("Trilha durante o estudo",C.prefSwitch("s4-bossTrack","Trilha durante o estudo",ev.settings.bossTrack===true))+C.prefRow("Sons de intervenção",C.prefSwitch("s4-bossInterventionSound","Sons de intervenção",ev.settings.bossInterventionSound!==false))+'</div></details>'+(bossOperation()?'<p class="note">Compromisso Implacável até '+E(fmt(bossOperation().end,false))+'. <button class="btn small ghost" data-s4="bossLeavePrompt">Encerrar</button></p>':"")+bossSuggestion()+
  '<details class="pref-details"><summary>Avaliações avançadas</summary><div class="pref-detail-body"><div class="s4-mode-options">'+[["current","Perspectiva atual","Todo o histórico sob os critérios do Orientador atual."],["historical","Perspectiva histórica","Conserva as avaliações originais de cada época."]].map(([id,title,desc])=>'<button type="button" class="s4-mode-option" data-s4="evaluationMode" data-mode="'+id+'" aria-pressed="'+(evaluationMode()===id)+'"><strong>'+title+'</strong><small>'+desc+'</small></button>').join("")+'</div></div></details>'+C.prefRow("Avisos discretos",C.prefSwitch("s4-mentor-notices","Avisos discretos",notices))+
- (notices?C.prefRow("Frequência",C.prefSelect("s4-mentor-interval",[3,7,14,30].map(n=>[n,n+" dias"]),Number(ev.settings.mentorInterval||7),"Frequência")):""):"")+
+ (notices?C.prefRow("Frequência",C.prefSelect("s4-mentor-interval",[3,7,14,30].map(n=>[n,n+" dias"]),Number(ev.settings.mentorInterval||7),"Frequência")):"")+"</div>":"")+
  C.prefRow("Lembretes de estatísticas",C.prefSwitch("s4-reminders","Lembretes de estatísticas",ev.settings.reminders!==false))+'</section>';
 }
 function viewEvolution(){
@@ -1633,6 +1808,8 @@ function calendarDecor(base){
  return firstSection.replace(/<button[^>]*data-s2="pause"[^>]*>[\s\S]*?<\/button>/g,"")+'<section class="card"><div class="card-head"><h2>Dia finalizado · somente leitura</h2><button class="btn small" data-s4="reviewDate" data-date="'+A(state.date)+'">Ver relatório</button></div><p class="note">Planejamento e resultados preservados no momento do fechamento.</p><div class="review-lines">'+snapshot.activities.map(x=>reviewLine(x.title,x.status,x.estimatedMin,x.actualMin)).join("")+snapshot.studies.map(x=>reviewLine(x.discipline,x.status,x.plannedMin,x.actualMin)).join("")+'</div></section>';
 }
 function decorate(route,base){
+ const backstageArea=backstageSection(route);
+ if(backstageArea==="about")return base+aboutBackstage();
  if(route==="inicio")return homeDecor(base);
  if(route==="perfil")return profileDecor(base);
  if(route==="planejamento")return calendarDecor(base);
@@ -1749,8 +1926,14 @@ document.addEventListener("change",event=>{
  if(event.target.id==="s4-mentor-interval"){ev.settings.mentorInterval=Number(event.target.value)||7;C.save();C.render();}
  if(event.target.id==="s4-reminders"){ev.settings.reminders=event.target.checked;C.save();C.render();}
 });
-window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(){
+window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(route){
  bossAppearance();
+ if(route==="configuracoes"&&C.preferenceSection==="mentor"){
+  const current=weeklyBackstage(),m=backstageState(),tab=document.querySelector?.('[data-pref-section="about"]');
+  if(tab&&m.seenWeek!==current.week&&(!m.seenWeek||current.index%3===0)){
+   tab.classList?.add?.("s4-backstage-tab-new");tab.setAttribute?.("aria-label","Sobre — conversa nova nos bastidores");
+  }
+ }
  const unread=mentorUnreadCount();
  const showBadge=unread>0&&ev.settings.mentorNotices!==false;
  const badge=document.getElementById?.("s4-mentor-top-badge");
@@ -1761,7 +1944,7 @@ window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(){
   if(!previous&&node.insertAdjacentHTML)node.insertAdjacentHTML("beforeend",'<span class="evo-mentor-badge" title="Consultar o Orientador" aria-label="Consultar o Orientador">'+unread+'</span>');
   else if(previous){previous.textContent=String(unread);previous.title="Consultar o Orientador";}
  }
-},inspect:{get model(){return ev},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
+},inspect:{get model(){return ev},backstage:{library:backstageLibrary,visits:backstageVisits,picker:backstagePicker,admission:backstageAdmission,intro:bossIntro,choose:chooseBackstage,weekly:weeklyBackstage,visit:backstageVisit,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
 finishBossOperation();
 C.render();
 })();

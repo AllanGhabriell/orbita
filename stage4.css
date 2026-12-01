@@ -446,3 +446,37 @@ body.motion-off .s4-command-flare,body.motion-off.s4-boss-activation:after{displ
 .s4-boss-trigger{display:inline-flex;align-items:center;max-width:100%;border:1px solid transparent;border-radius:12px;background:transparent;color:inherit;font:inherit;text-align:left;padding:6px 10px;cursor:pointer;transition:background .16s,border-color .16s,box-shadow .16s}
 .s4-boss-trigger:hover,.s4-boss-trigger:focus-visible{border-color:var(--boss-color);background:color-mix(in srgb,var(--boss-color) 9%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--boss-color) 13%,transparent)}
 @media(prefers-reduced-motion:reduce){.s4-boss-trigger{transition:none}}
+
+/* 5.85 — only Preferences and its explicit picker; no global overlay. */
+.s4-mentor-preferences{display:grid;gap:14px}
+.s4-mentor-hero{padding:clamp(12px,2.5vw,22px);border:1px solid color-mix(in srgb,var(--boss-color) 37%,var(--border));border-radius:var(--radius);background:linear-gradient(120deg,color-mix(in srgb,var(--boss-color) 10%,var(--surface2)),var(--surface2))}
+.s4-mentor-hero .s4-current-boss{padding:0;align-items:flex-start}
+.s4-mentor-hero .s4-boss-trigger{display:flex;gap:clamp(12px,3vw,24px);padding:8px;flex:1;min-width:0}
+.s4-mentor-hero .s4-boss-trigger .s4-boss-robot{width:clamp(76px,13vw,126px);height:auto}
+.s4-mentor-identity-copy{display:grid;gap:5px;min-width:0}
+.s4-mentor-identity-copy>strong{font-size:clamp(18px,2.4vw,26px);line-height:1.15;overflow-wrap:anywhere}
+.s4-mentor-identity-copy>span,.s4-mentor-identity-copy>small{color:var(--muted)}
+.s4-mentor-identity-copy .s4-mentor-change{font-weight:600;color:var(--text);margin-top:4px}
+.s4-hero-intro,.s4-picker-intro{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
+.s4-hero-intro summary,.s4-picker-intro summary{cursor:pointer;font-size:12px;color:var(--muted);font-weight:600}
+.s4-hero-intro p,.s4-picker-intro p{font-size:13px;line-height:1.5;margin:9px 0 0}
+.s4-mentor-settings{display:grid;gap:5px}.s4-mentor-settings h3{margin:5px 0;font-size:14px}.s4-backstage-link-note{margin:0}
+.s4-picker-v85{align-items:start}.s4-picker-card{min-width:0;border:1px solid var(--border);border-radius:var(--radius);padding:6px;background:var(--surface2)}
+.s4-picker-card .s4-picker-item{width:100%;background:transparent;border-color:transparent}.s4-picker-card .s4-picker-item[aria-pressed=true]{border-color:var(--boss-color)}
+.s4-picker-intro{padding:8px 6px;margin:0;text-align:left}
+.s4-backstage-panel{max-width:100%}.s4-backstage-new{margin:0 0 8px}
+.s4-backstage-chat{min-width:0;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2);padding:10px;margin:4px 0}
+.s4-backstage-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding:2px 3px 8px;border-bottom:1px solid var(--border)}
+.s4-backstage-head strong{font-size:13px}.s4-backstage-head small{font-size:11px;color:var(--muted)}
+.s4-backstage-thread{display:grid;align-content:start;gap:9px;max-height:230px;overflow:auto;overscroll-behavior:contain;padding:9px 3px 3px;scrollbar-width:thin}
+.s4-backstage-message{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.s4-backstage-message .s4-boss-robot{width:30px;height:30px}
+.s4-backstage-bubble{min-width:0;max-width:88%;background:var(--surface);border:1px solid var(--border);border-radius:3px 11px 11px 11px;padding:7px 10px}
+.s4-backstage-bubble strong{font-size:11px;color:var(--speaker);font-weight:700}
+.s4-backstage-bubble p{font-size:13px;line-height:1.45;margin:3px 0 0;overflow-wrap:anywhere}
+.s4-backstage-motion .s4-backstage-message{animation:s4-backstage-appear .22s ease both;animation-delay:calc(var(--message-order)*.32s)}
+@keyframes s4-backstage-appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(max-width:540px){.s4-mentor-hero{padding:10px}.s4-mentor-hero .s4-boss-trigger{gap:10px;padding:4px}.s4-mentor-hero .s4-boss-trigger .s4-boss-robot{width:70px}.s4-mentor-identity-copy>strong{font-size:18px}.s4-picker-card .s4-picker-item .s4-boss-robot{width:58px;height:58px}.s4-picker-intro summary{font-size:11px}.s4-backstage-thread{max-height:190px}}
+@media(prefers-reduced-motion:reduce){.s4-backstage-motion .s4-backstage-message,.s4-backstage-chat .s4-boss-eyes{animation:none!important}}
+
+.s4-backstage-tab-new::after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-left:5px;vertical-align:middle}.s4-backstage-chat:not(.s4-backstage-motion) .s4-boss-eyes{animation:none}
