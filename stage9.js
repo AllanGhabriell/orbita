@@ -163,6 +163,7 @@ function make(){
  line("Fontes: planner.entries, planner.records, planner.overrides, planner.events, planner.dayPauses, studies.sessions, studies.cycles, studies.events, timing.records, evolution.closed, availability.");
  line("Limitação: o aplicativo não preserva obrigatoriamente todas as versões anteriores de cada campo, portanto não se deve presumir reconstituição completa de planos originais.");
  line("Limitação: atividades sem registro de duração não são convertidas em zero minutos confirmados.");
+ const evaluator=window.OrbitaStage4?.inspect;if(evaluator?.displayRating){line("");sep();line("AVALIAÇÕES DO ORIENTADOR — "+(evaluator.evaluationMode()==="historical"?"perspectiva histórica":"perspectiva atual"));for(const d of dates){const snap=closed[d];if(!snap)continue;const r=evaluator.displayRating(snap,true);line(d+" · "+(r.rate==null?"sem nota":r.rate+"/100")+" · "+({gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"}[r.profile]||"perfil não identificado"));}line("As notas exibidas seguem a preferência vigente; os registros e avaliações originais permanecem preservados.");}
  line("Fim do relatório.");
  return lines.join("\n");
 }
