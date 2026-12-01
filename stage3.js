@@ -128,6 +128,11 @@ function structureTransaction(fn){
  try{const result=fn();if(save()===false)throw Error("Não foi possível salvar. Nenhuma alteração foi mantida.");return result;}
  catch(err){for(const k of keys)db[k]=old[k];throw err;}
 }
+function undoableStructure(fn,message){
+ const keys=["folders","cycles","subjects","topics","events"],snapshot=()=>Object.fromEntries(keys.map(k=>[k,clone(db[k])]));
+ const before=snapshot(),result=structureTransaction(fn),after=JSON.stringify(snapshot());
+ return {result,offer(){C.notify(message,()=>{if(JSON.stringify(snapshot())!==after)throw Error("A estrutura mudou. Não foi possível desfazer com segurança.");structureTransaction(()=>{for(const k of keys)db[k]=clone(before[k]);});render();});}};
+}
 function moveCycle(id,destination="",before){
  const c=cycle(id);if(!c)throw Error("Ciclo não encontrado.");
  if(destination&&!folder(destination))throw Error("Pasta não encontrada.");
@@ -828,8 +833,8 @@ function plannerView(){
  }).join("");
  const hasSelection=plannerSelection.size;
  return '<div class="hero-row"><div><h1>Estudos</h1></div><div class="row"><button class="btn primary" data-s3="planAdd" data-date="'+A(plannerSelectedDate)+'">+ Estudo</button><button class="btn ghost" data-s3="openLibrary">Biblioteca</button><button class="btn ghost" data-s3="backStudies">Ciclos</button></div></div>'+
- '<section class="card study-plan-toolbar"><div><h2>Semana de '+E(spanDate(start))+' → '+E(spanDate(dates[6]))+'</h2><p class="note">'+count+' sessão(ões) · '+E(minuteLabel(minutes))+' de estudos previstos</p></div>'+plannerNavigation()+plannerFolderControl()+
- '<div class="study-plan-tools"><button class="btn small primary" data-s3="planCopyWeek">Copiar semana</button><button class="btn small ghost" data-s3="planBatch">Distribuir sessões</button><details class="study-plan-toolbar-more"><summary>Modelos de semana</summary><div class="study-plan-toolbar-more-content"><button class="btn small ghost" data-s3="planSaveTemplate">Salvar modelo</button><button class="btn small ghost" data-s3="planUseTemplate">Aplicar modelo</button></div></details>'+
+ '<section class="card study-plan-toolbar"><div class="study-plan-period"><h2>'+E(spanDate(start))+' — '+E(spanDate(dates[6]))+'</h2><p class="note">'+count+(count===1?' sessão':' sessões')+' · '+E(minuteLabel(minutes))+' previstas</p></div>'+plannerNavigation()+plannerFolderControl()+
+ '<div class="study-plan-tools"><button class="btn small ghost" data-s3="planCopyWeek">Copiar semana</button><button class="btn small ghost" data-s3="planBatch">Distribuir sessões</button><details class="study-plan-toolbar-more"><summary aria-label="Modelos de semana">Modelos</summary><div class="study-plan-toolbar-more-content"><button class="btn small ghost" data-s3="planSaveTemplate">Salvar modelo</button><button class="btn small ghost" data-s3="planUseTemplate">Aplicar modelo</button></div></details>'+
  (hasSelection?'<button class="btn small primary" data-s3="planBulk">Editar '+hasSelection+' selecionada(s)</button><button class="btn small danger" data-s3="planRemoveSelected">Excluir selecionadas</button><button class="btn small ghost" data-s3="planUnselect">Cancelar seleção</button>':"")+
  (plannerUndo?'<button class="btn small ghost" data-s3="planUndo">↶ Desfazer última edição</button>':"")+'</div>'+(plannerFolder?'<p class="note">Copiar dia, semana ou modelo considera todas as sessões.</p>':"")+'</section>'+
  '<div class="study-plan-week">'+weekdayCards+'</div>'+
@@ -1236,7 +1241,7 @@ const actions={
  },
  confirmDeleteCycle(el){
   const x=cycle(el.dataset.id);if(!x)return;
-  structureTransaction(()=>removeCycleStructure(x.id));close();screen="cycles";detailCycle="";render();notify("Ciclo atualizado.");},
+  const undo=undoableStructure(()=>removeCycleStructure(x.id),"Ciclo removido.");close();screen="cycles";detailCycle="";render();undo.offer();},
  newSession(el){if(!C.availabilityReady())return notify("Configure sua disponibilidade antes de criar sessões.");screen="planner";plannerWeek=s.date;plannerSelectedDate=s.date;C.go("estudos");planQuickModal("",s.date);},
  editSession(el){planQuickModal(el.dataset.id)},recordSession(el){
  if(location.hash!=="#inicio")return notify("Registre estudos somente na tela Início.");
@@ -1522,6 +1527,6 @@ document.addEventListener("pointerup",ev=>{
 document.addEventListener("pointercancel",ev=>{if(homeDrag?.pointer===ev.pointerId)homeDragClear();});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&homeDrag)homeDragClear();});
 window.addEventListener?.("blur",homeDragClear);
-window.OrbitaStage3={release:"20261130-v5-72-render",decorate,area,dismissOverlay:()=>closeStudyPlanMenu(true),section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,hasUnfiled,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,openFolderPlanner,visiblePlanEntries,cycleFolderOptions,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
+window.OrbitaStage3={release:"20261130-v5-72-render",decorate,area,dismissOverlay:()=>closeStudyPlanMenu(true),section:()=>screen,inspect:{get model(){return db},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,undoableStructure,hasUnfiled,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,openFolderPlanner,visiblePlanEntries,cycleFolderOptions,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
 render();
 })();

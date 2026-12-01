@@ -591,3 +591,17 @@
 
 /* 5.70: filtro de consulta no Planejamento. */
 .study-plan-folder{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);min-width:0}.study-plan-folder select{max-width:min(260px,70vw);min-width:0;color:var(--text);border:1px solid var(--border);border-radius:9px;background:var(--surface2);padding:7px 10px;font:inherit}.study-plan-folder select:focus-visible{outline:2px solid var(--accent)}
+
+/* A expansão dos modelos não desloca os cartões. */
+.study-plan-toolbar{flex-direction:row;align-items:center;flex-wrap:wrap;gap:10px 16px;padding:14px 16px;overflow:visible}
+.study-plan-period{flex:1 1 220px;min-width:0}
+.study-plan-nav{flex:0 1 auto}
+.study-plan-folder{flex:0 1 auto}
+.study-plan-tools{border:0;padding:0;flex:0 1 auto;gap:6px}
+.study-plan-toolbar-more,.study-plan-toolbar-more[open]{position:relative;flex:0 0 auto;width:auto}
+.study-plan-toolbar-more-content{position:absolute;top:calc(100% + 5px);right:0;z-index:30;display:flex;flex-direction:column;align-items:stretch;min-width:150px;padding:6px;border:1px solid var(--borderStrong);border-radius:12px;background:var(--bg2);box-shadow:var(--shadow)}
+.study-plan-toolbar-more:not([open]) .study-plan-toolbar-more-content{display:none}
+.study-plan-day.is-today{border-color:var(--borderStrong);box-shadow:none}
+.study-plan-day.is-today .study-plan-day-title strong{color:var(--text)}
+.study-plan-day.is-today .study-plan-day-total{border-color:var(--borderStrong)}
+@media(max-width:650px){.study-plan-toolbar{gap:10px;padding:12px}.study-plan-period{flex-basis:100%}.study-plan-nav{flex:1 1 100%}.study-plan-tools{flex-wrap:wrap}.study-plan-toolbar-more-content{left:0;right:auto}}

@@ -49,6 +49,12 @@ try{
  await page.$eval("#org-query",n=>{n.value="";n.dispatchEvent(new Event("input",{bubbles:true}));});
  await click('.org-folder-card [data-org="menu"]');await click('#org-context [data-org="deleteFolder"]');await click("#org-study-form [type=submit]");
  assert.equal(await page.$(".org-folder-card"),null);assert.equal(await page.$$eval(".org-cycle-card",nodes=>nodes.length),2);
+ await click('#toast [data-action="undoToast"]');
+ assert.equal(await page.evaluate(id=>!!window.OrbitaStage3.inspect.folder(id),folder),true);
+ assert.equal(await page.evaluate(id=>window.OrbitaStage3.inspect.cycle(id).folderId,cycle),folder);
+ await click('.org-folder-card [data-org="menu"]');await click('#org-context [data-org="deleteFolder"]');await click("#org-study-form [type=submit]");
+ await page.keyboard.down("Control");await page.keyboard.press("z");await page.keyboard.up("Control");
+ assert.equal(await page.evaluate(id=>!!window.OrbitaStage3.inspect.folder(id),folder),true);
  await page.setViewport({width:390,height:844});assert.ok(await page.$eval(".org-panel",n=>n.scrollWidth<=n.clientWidth+2));
  await click('.mobile-link[data-nav="inicio"]');assert.equal(await page.$(".org-folder-card"),null);assert.equal(await page.$("[data-org=newFolder]"),null);
  console.log("5.72 Chromium: criação, arraste, cópia, busca, exclusão não destrutiva e largura mobile.");

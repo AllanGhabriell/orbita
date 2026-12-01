@@ -66,6 +66,10 @@ submit("availability-form",{day:"1",exception:"no",mode:"slots",slotStart:["08:0
 let saved=JSON.parse(store.get("orbita:stage1:v1"));
 assert.equal(saved.availability.weekly[1].slots.length,2);
 assert.equal(saved.availability.weekly[1].mode,"slots");
+submit("availability-form",{day:"-1",exception:"no",mode:"hours",hours:"8",copyDay:["2","3","4","5"]});
+saved=JSON.parse(store.get("orbita:stage1:v1"));
+assert.deepEqual(saved.availability.weekly.slice(2,6),Array.from({length:4},()=>({mode:"hours",hours:8})));
+assert.equal(saved.availability.weekly[1].mode,"slots");
 navigate("inicio");
 assert.ok(!html().includes("Primeiro, sua disponibilidade"),"disponibilidade libera estrutura do início");
 
