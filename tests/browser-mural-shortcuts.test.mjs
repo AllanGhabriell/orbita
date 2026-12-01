@@ -28,7 +28,7 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  const page=await browser.newPage();await page.setViewport({width:1180,height:850});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>!!window.OrbitaStage8,{timeout:20000});
+ await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage8,{timeout:20000});
  await page.evaluate(()=>{const R=window.OrbitaStage8.inspect;R.closePanel();Object.assign(R.layout,{x:20,y:100,width:340,height:430,locked:false});window.OrbitaCore.render();});
  await page.keyboard.press("l");await page.waitForSelector("#s8-panel");
  assert.equal(await page.$eval(".s8-panel-head",e=>e.dataset.controlsSide),"left");

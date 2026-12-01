@@ -83,6 +83,8 @@ if(production&&(window.OrbitaBootState!=="ready"||window.OrbitaAgenda?.release!=
  return;
 }
 delete view.dataset.appLoad;delete view.dataset.planningLoad;view.removeAttribute?.("aria-busy");
+const sectionKey=[route,route==="estudos"?window.OrbitaStage3?.section?.():route==="evolucao"?window.OrbitaStage4?.section?.():route==="configuracoes"?preferenceSection:""].join(":");
+const scrollTop=route!=="inicio"&&view.dataset.renderSection===sectionKey?view.scrollTop:0;
 let content="";
 if(["planejamento","diario"].includes(route)&&(production||window.OrbitaAgenda)){
  content=window.OrbitaAgenda.decorate(route,"");
@@ -104,7 +106,7 @@ if(window.OrbitaCouncilExport?.decorate)content=window.OrbitaCouncilExport.decor
  if(window.OrbitaAgenda?.decorate)content=window.OrbitaAgenda.decorate(route,content);
  if(window.OrbitaOrganize?.decorate)content=window.OrbitaOrganize.decorate(route,content);
 }
-$("view").dataset.route=route;$("view").dataset.area=area;$("view").innerHTML=page((route==="inicio"?"":sectionNavigation(area))+content);if(route==="inicio")for(const control of document.querySelectorAll('#view [data-action="goToday"]')){control.title="Hoje (H)";control.setAttribute("aria-keyshortcuts","H");}window.OrbitaStage8?.afterRender?.(route);window.OrbitaStage4?.afterRender?.(route);window.OrbitaStage5?.afterRender?.(route);window.OrbitaAgenda?.afterRender?.(route);}
+view.dataset.route=route;view.dataset.area=area;view.dataset.renderSection=sectionKey;view.innerHTML=page((route==="inicio"?"":sectionNavigation(area))+content);if(scrollTop)view.scrollTop=scrollTop;if(route==="inicio")for(const control of document.querySelectorAll('#view [data-action="goToday"]')){control.title="Hoje (H)";control.setAttribute("aria-keyshortcuts","H");}window.OrbitaStage8?.afterRender?.(route);window.OrbitaStage4?.afterRender?.(route);window.OrbitaStage5?.afterRender?.(route);window.OrbitaAgenda?.afterRender?.(route);}
 function dateNavigator(){const current=state.date===today();return '<div class="date-nav"><button type="button" class="btn square" data-action="prevDay" '+(addDays(state.date,-1)<state.firstAccess?"disabled":"")+' aria-label="Dia anterior" title="Dia anterior (←)" aria-keyshortcuts="ArrowLeft">‹</button><button type="button" class="btn date-button" data-action="jumpDate" title="Escolher data · H: hoje"'+(current?' aria-current="date"':'')+'><span class="'+(current?'date-label is-today':'date-label')+'">'+esc(shortDate(state.date))+'</span> ▾</button><button type="button" class="btn square" data-action="nextDay" aria-label="Próximo dia" title="Próximo dia (→)" aria-keyshortcuts="ArrowRight">›</button></div>';}
 /* Keep capture on the stable view, never on a button removed by render(). */
 function stopDatePress(pointerId){

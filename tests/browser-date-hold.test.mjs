@@ -32,7 +32,7 @@ try{
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   if(mobile)await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
-  await page.waitForFunction(()=>!!window.OrbitaStage8,{timeout:20000});
+  await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage8,{timeout:20000});
   const today=await page.evaluate(()=>{const c=window.OrbitaCore;c.state.firstAccess=c.addDays(c.today(),-20);c.state.date=c.today();c.render();return c.today();});
   const date=()=>page.evaluate(()=>window.OrbitaCore.state.date);
   const delta=n=>page.evaluate(({today,n})=>window.OrbitaCore.addDays(today,n),{today,n});

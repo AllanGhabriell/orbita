@@ -28,7 +28,7 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
  await page.goto("http://127.0.0.1:"+address.port+"/index.html#inicio",{waitUntil:"load"});
- await page.waitForFunction(()=>window.ORBITA_VERSION==="5.71"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
+ await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&window.ORBITA_VERSION==="5.72"&&!!window.OrbitaAgenda&&!!window.OrbitaCouncilExport&&!!window.OrbitaStage7,{timeout:20000});
  await page.evaluate(()=>{const C=window.OrbitaCore;C.state.availability.weekly=Array.from({length:7},()=>({mode:"hours",hours:8}));C.save();C.render();});
  const click=async selector=>{await page.waitForSelector(selector,{visible:true});await page.click(selector);};
  const area=()=>page.$eval("#view",e=>e.dataset.area);
@@ -55,5 +55,5 @@ try{
  await click('.nav-button[data-nav="organizar"]');await click('.org-folder-card[data-id="'+f+'"] [data-org="menu"]');await click('#org-context [data-org="deleteFolder"]');assert.equal(await page.$eval('input[name="deleteMode"][value="keep"]',n=>n.checked),true);await click('input[name="deleteMode"][value="all"]');await click("#org-study-form [type=submit]");
  assert.equal(await page.evaluate(({c,f,r,q})=>{const S=window.OrbitaStage3.inspect;return !S.folder(f)&&S.cycle(c).archived&&S.session(r)&&S.session(q)&&S.model.sessions.length===2;},{c:ids.c,f,r,q}),true);
  await click('.nav-button[data-nav="inicio"]');assert.equal(await page.$("#s3-plan-folder"),null);assert.equal(await page.$("[data-profile-filter=folder]"),null);
- console.log("5.71 Chromium: filtros opcionais, formulários, pesquisa, atalhos, estatísticas, cronômetro e exclusão protegida.");
+ console.log("5.72 Chromium: filtros opcionais, formulários, pesquisa, atalhos, estatísticas, cronômetro e exclusão protegida.");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
