@@ -107,3 +107,6 @@ Na 5.52, compactar textos e ícones, manter ações essenciais visíveis, detalh
 
 ## 5.78 — tema claro azulado
 O tema claro tem identidade própria: fundo cinza-azulado, navegação diferenciada, superfícies opacas escalonadas, azul profundo para texto e azul para seleção/ações. Roxo complementar pontual. Cores semânticas devem ser legíveis sobre as superfícies claras; não usar texto pastel do tema escuro. `theme-light.css` é carregado por último e todas as regras são restritas a `body[data-theme="light"]`. Não modificar geometria, visibilidade, componentes, ações, atalhos ou regras de negócio; Início mantém estrutura e modo escuro permanece intacto. Preservar papel do diário, cores personalizadas de lembretes e dourado do dia atual exclusivamente em Planejamento → Estudos.
+
+## 5.80 — Ambientação e feedback sonoro
+Implacável pode conservar fundo avermelhado enquanto ativo ou usar aparência habitual. Efeito de admissão transitório, mais expressivo sem piscadas; opções independentes, respeitando redução de movimento. Robôs e identidade continuam localizados. Diário tem textura sonora orgânica de papel, lápis e borracha; cronômetro, sons eletrônicos curtos. Não tocar a cada tecla sem limite, não reproduzir edição programática ou formatação como escrita. Sons e volumes configuráveis, sem novos controles no Início.

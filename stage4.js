@@ -376,7 +376,7 @@ function finalizeBatch(){
  for(const d of dates)if(window.OrbitaStage7?.inspect?.hasActiveForDate(d))throw Error("Encerre o cronômetro de "+fmt(d,false)+" antes de finalizar.");
  // Cada dia é confirmado na ordem cronológica; o snapshot preserva o estado revisado.
  for(const d of dates)finalize(d);
- showFinishedFeedback(dates);
+ showFinishedFeedback(dates);window.OrbitaStage7?.inspect?.playEffect?.("day");
  return dates;
 }
 function awardMilestones(){
@@ -597,7 +597,8 @@ function setBoss(profile,{operation=false,effective=add(today(),1)}={}){
  C.save();C.render();window.OrbitaStage7?.inspect?.syncBossTrack?.();return true;
 }
 function finishBossOperation(){const op=ev.mentor.operation;if(!op||op.ended||!validDate(op.end)||today()<op.end||ev.settings.strictness!=="hard")return false;ev.mentor.operation={...op,ended:today()};setBoss(profileValid(op.previous)&&op.previous!=="hard"?op.previous:"strict",{effective:op.end});C.notify("Operação concluída. Mantenha o padrão conquistado.");return true;}
-function bossActivation(){if(ev.settings.bossEffects!==false&&document.body?.classList?.add){document.body.classList.remove?.("s4-boss-activation");document.body.classList.add("s4-boss-activation");clearTimeout(activationTimer);activationTimer=setTimeout(()=>document.body.classList.remove?.("s4-boss-activation"),2400);}if(ev.settings.bossSound!==false)window.OrbitaStage7?.inspect?.bossCue?.();C.notify("Protocolo Implacável ativado.");}
+function bossAppearance(){const active=ev.settings.mentorEnabled!==false&&ev.settings.strictness==="hard";const ambient=active?(["normal","subtle","red"].includes(ev.settings.bossAmbient)?ev.settings.bossAmbient:"red"):"normal";if(document.body?.dataset)document.body.dataset.bossAmbient=ambient;if(!active||ev.settings.bossEffects===false){document.body?.classList?.remove?.("s4-boss-activation");clearTimeout(activationTimer);}}
+function bossActivation(){bossAppearance();if(ev.settings.bossEffects!==false&&C.state.settings?.motion!==false&&!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches&&document.body?.classList?.add){document.body.classList.remove?.("s4-boss-activation");document.body.classList.add("s4-boss-activation");clearTimeout(activationTimer);activationTimer=setTimeout(()=>document.body.classList.remove?.("s4-boss-activation"),2400);}if(ev.settings.bossSound!==false)window.OrbitaStage7?.inspect?.bossCue?.();C.notify("Protocolo Implacável ativado.");}
 function admissionView(step=0,operation=false){
  admission={step,operation};
  const heading=step===0?"Tem certeza da sua decisão?":step===1?"Está preparado para ser cobrado?":"Termo de compromisso";
@@ -608,7 +609,7 @@ function requestBoss(profile){
  if(!profileValid(profile)||profile===ev.settings.strictness)return;
  if(profile==="hard"){
   if(!ev.mentor.hardAdmitted||ev.mentor.lastHardExit&&ev.mentor.lastHardExit<add(today(),-30)){admissionView();return;}
-  setBoss("hard");if(bossRecurring())showBossChallenge();return;
+  setBoss("hard");bossActivation();if(bossRecurring())showBossChallenge();return;
  }
  if(bossOperation()){C.openModal("Encerrar compromisso",'<p>Você decidiu interromper a operação. Confirme se deseja mudar de comando.</p>','<button class="btn ghost" data-action="closeModal">Continuar</button><button class="btn" data-s4="bossLeave" data-profile="'+A(profile)+'">Encerrar e trocar</button>');return;}
  if(ev.settings.strictness==="hard")ev.mentor.lastHardExit=today();
@@ -1499,7 +1500,7 @@ function mentorPreferences(){
  const enabled=ev.settings.mentorEnabled!==false,notices=ev.settings.mentorNotices!==false;
  return '<section class="card pref-card"><div class="card-head"><h2>Orientador</h2>'+C.prefSwitch("s4-mentor-enabled","Ativar Orientador",enabled)+'</div>'+
  (enabled?C.prefRow("Personalidade",bossRobot(mentorTone())+C.prefSelect("s4-tone",Object.entries(bossNames),ev.settings.strictness,"Personalidade"))+
- '<details class="pref-details"><summary>Conhecer personalidades</summary><div class="pref-detail-body">'+Object.keys(bossNames).map(p=>'<div class="s4-boss-info">'+bossIdentity(p)+'<p>'+E(bossDescriptions[p])+'</p></div>').join("")+'</div></details>'+C.prefRow("Sugestões de personalidade",C.prefSwitch("s4-bossSuggestions","Sugestões de personalidade",ev.settings.bossSuggestions!==false))+C.prefRow("Efeitos especiais",C.prefSwitch("s4-bossEffects","Efeitos especiais",ev.settings.bossEffects!==false))+C.prefRow("Som de ativação",C.prefSwitch("s4-bossSound","Som de ativação",ev.settings.bossSound!==false))+C.prefRow("Trilha durante o estudo",C.prefSwitch("s4-bossTrack","Trilha durante o estudo",ev.settings.bossTrack===true))+(bossOperation()?'<p class="note">Compromisso Implacável até '+E(fmt(bossOperation().end,false))+'. <button class="btn small ghost" data-s4="bossLeavePrompt">Encerrar</button></p>':"")+bossSuggestion()+
+ '<details class="pref-details"><summary>Conhecer personalidades</summary><div class="pref-detail-body">'+Object.keys(bossNames).map(p=>'<div class="s4-boss-info">'+bossIdentity(p)+'<p>'+E(bossDescriptions[p])+'</p></div>').join("")+'</div></details>'+C.prefRow("Sugestões de personalidade",C.prefSwitch("s4-bossSuggestions","Sugestões de personalidade",ev.settings.bossSuggestions!==false))+C.prefRow("Ambientação do Implacável",C.prefSelect("s4-bossAmbient",[["normal","Normal"],["subtle","Vermelho discreto"],["red","Implacável"]],ev.settings.bossAmbient||"red","Ambientação do Implacável"))+C.prefRow("Efeitos especiais",C.prefSwitch("s4-bossEffects","Efeitos especiais",ev.settings.bossEffects!==false))+C.prefRow("Som de ativação",C.prefSwitch("s4-bossSound","Som de ativação",ev.settings.bossSound!==false))+C.prefRow("Trilha durante o estudo",C.prefSwitch("s4-bossTrack","Trilha durante o estudo",ev.settings.bossTrack===true))+(bossOperation()?'<p class="note">Compromisso Implacável até '+E(fmt(bossOperation().end,false))+'. <button class="btn small ghost" data-s4="bossLeavePrompt">Encerrar</button></p>':"")+bossSuggestion()+
  C.prefRow("Avisos discretos",C.prefSwitch("s4-mentor-notices","Avisos discretos",notices))+
  (notices?C.prefRow("Frequência",C.prefSelect("s4-mentor-interval",[3,7,14,30].map(n=>[n,n+" dias"]),Number(ev.settings.mentorInterval||7),"Frequência")):""):"")+
  C.prefRow("Lembretes de estatísticas",C.prefSwitch("s4-reminders","Lembretes de estatísticas",ev.settings.reminders!==false))+'</section>';
@@ -1673,11 +1674,13 @@ document.addEventListener("change",event=>{
  if(event.target.id==="s4-mentor-notices"){ev.settings.mentorNotices=event.target.checked;C.save();C.render();}
  if(event.target.id==="s4-mentor-target")updateMentorTarget(event.target);
  if(event.target.id==="s4-tone"&&profileValid(event.target.value)){const next=event.target.value;event.target.value=mentorTone();requestBoss(next);}
+ if(event.target.id==="s4-bossAmbient"&&["normal","subtle","red"].includes(event.target.value)){ev.settings.bossAmbient=event.target.value;C.save();C.render();bossAppearance();}
  if(["s4-bossSuggestions","s4-bossEffects","s4-bossSound","s4-bossTrack"].includes(event.target.id)){ev.settings[event.target.id.slice(3)]=event.target.checked;C.save();C.render();window.OrbitaStage7?.inspect?.syncBossTrack?.();}
  if(event.target.id==="s4-mentor-interval"){ev.settings.mentorInterval=Number(event.target.value)||7;C.save();C.render();}
  if(event.target.id==="s4-reminders"){ev.settings.reminders=event.target.checked;C.save();C.render();}
 });
 window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(){
+ bossAppearance();
  const unread=mentorUnreadCount();
  const showBadge=unread>0&&ev.settings.mentorNotices!==false;
  const badge=document.getElementById?.("s4-mentor-top-badge");
@@ -1688,7 +1691,7 @@ window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(){
   if(!previous&&node.insertAdjacentHTML)node.insertAdjacentHTML("beforeend",'<span class="evo-mentor-badge" title="Consultar o Orientador" aria-label="Consultar o Orientador">'+unread+'</span>');
   else if(previous){previous.textContent=String(unread);previous.title="Consultar o Orientador";}
  }
-},inspect:{get model(){return ev},setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
+},inspect:{get model(){return ev},bossAppearance,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
 finishBossOperation();
 C.render();
 })();

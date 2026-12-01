@@ -7,7 +7,7 @@ const root=C.state;
 const timing=root.timing&&typeof root.timing==="object"?root.timing:(root.timing={});
 if(!timing.records||typeof timing.records!=="object"||Array.isArray(timing.records))timing.records={};
 if(!timing.settings||typeof timing.settings!=="object")timing.settings={};
-const defaults={mode:"continuous",goalMin:90,blockMin:25,restMin:5,pauseMinutes:10,repeatPause:true,finishSound:"orbita",pauseSound:"digital",volume:65,bossVolume:35,pauseIntervalSeconds:20,visual:true,desktopNotifications:false,loopFinish:true,loopPause:true,alarmIdleMinutes:15,inactivityWarningMinutes:60,autoPauseMinutes:10,pauseReminderMode:"off"};
+const defaults={mode:"continuous",goalMin:90,blockMin:25,restMin:5,pauseMinutes:10,repeatPause:true,finishSound:"orbita",pauseSound:"digital",volume:65,bossVolume:35,interactionSounds:false,interactionVolume:35,interactionPreset:"space",interactionTimer:true,interactionTasks:true,interactionHabits:true,interactionNavigation:false,diarySounds:true,diaryVolume:25,diaryWrite:true,diaryErase:true,diaryPages:true,pauseIntervalSeconds:20,visual:true,desktopNotifications:false,loopFinish:true,loopPause:true,alarmIdleMinutes:15,inactivityWarningMinutes:60,autoPauseMinutes:10,pauseReminderMode:"off"};
 for(const [k,v] of Object.entries(defaults))if(timing.settings[k]===undefined)timing.settings[k]=v;
 if(!timing.active||typeof timing.active!=="object")timing.active=null;
 const E=C.esc,A=C.attr, $=id=>document.getElementById(id);
@@ -35,13 +35,31 @@ function persist(){C.save();}
 function audioUnlock(){try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(AudioCtx){audioContext=!audioContext||audioContext.state==="closed"?new AudioCtx():audioContext;audioContext.resume?.().catch(()=>{});}}catch{}}
 
 let bossSource=null,bossGain=null,bossCueSource=null,previewAudio=null,previewToneNodes=[];
+
+/* Feedback curto, sem dependências ou gravações externas. Uma única voz de efeito. */
+let effectSource=null,effectGain=null,effectLast=0,effectKind="",effectToken=0;
+function stopEffect(){effectToken++;const s=effectSource,g=effectGain;effectSource=null;effectGain=null;try{s?.stop();s?.disconnect();g?.disconnect();}catch{}}
+function effectAllowed(kind,preview=false){const q=settings();if(activeAlarm()&&!activeAlarm().silenced||pauseReminderAudio||pauseReminderSource||pauseReminderInterval!==null||bossCueSource||previewAudio||previewToneNodes.length)return false;
+ const paper=["write","erase","page","bookOpen","bookClose","newNote"].includes(kind);
+ if(paper)return Number(q.diaryVolume)>0&&(preview||q.diarySounds!==false&&(kind==="write"?q.diaryWrite!==false:kind==="erase"?q.diaryErase!==false:q.diaryPages!==false));
+ return Number(q.interactionVolume)>0&&(preview||q.interactionSounds===true&&(kind==="navigation"?q.interactionNavigation===true:kind==="focus"?q.interactionTasks!==false:kind==="habit"?q.interactionHabits!==false:kind==="day"?q.interactionTasks!==false:q.interactionTimer!==false));}
+function effectBuffer(ctx,kind,preset){const paper=["write","erase","page","bookOpen","bookClose","newNote"].includes(kind);const duration=kind==="write"?.16:kind==="erase"?.23:paper?.43:kind==="day"?.36:.16;const rate=ctx.sampleRate||22050,b=ctx.createBuffer(1,Math.ceil(rate*duration),rate),d=b.getChannelData(0);let smooth=0,slow=0;const freqs={start:[392,587],pause:[494,330],resume:[440,660],finish:[523,784],focus:[660,880],habit:[523,660],day:[392,523,659],navigation:[440]}[kind]||[440];
+ for(let i=0;i<d.length;i++){const t=i/rate,p=t/duration,env=Math.sin(Math.PI*p)**1.6;
+ if(paper){const w=Math.random()*2-1;smooth=.76*smooth+.24*w;slow=.96*slow+.04*w;const scratch=kind==="write"?(w-smooth)*.42+smooth*.25:kind==="erase"?smooth*.8+slow*.7:(w*.32+smooth*.65);const texture=kind==="erase"?.45+.55*Math.abs(Math.sin(t*94)):kind==="write"?.55+.45*Math.sin(t*180+slow*2)**2:.72+.28*Math.sin(t*37);d[i]=scratch*env*texture;}
+ else{const j=Math.min(freqs.length-1,Math.floor(p*freqs.length)),f=freqs[j]*(preset==="soft"?.8:preset==="digital"?1.25:1),osc=Math.sin(2*Math.PI*f*t);d[i]=(preset==="digital"?osc*.65+Math.sin(2*Math.PI*f*2*t)*.18:preset==="space"?osc*.65+Math.sin(2*Math.PI*f*1.5*t)*.12:osc*.7)*env;}}
+ return b;}
+function playEffect(kind,preview=false){if(!effectAllowed(kind,preview))return false;const paper=["write","erase","page","bookOpen","bookClose","newNote"].includes(kind),at=clock();if(!preview&&effectKind===kind&&at-effectLast<(kind==="write"?115:kind==="erase"?145:90))return false;
+ stopEffect();effectKind=kind;effectLast=at;const token=effectToken;audioUnlock();if(!audioContext)return false;const ctx=audioContext;const run=()=>{if(token!==effectToken||!effectAllowed(kind,preview)||clock()-at>300)return;try{const q=settings(),s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=effectBuffer(ctx,kind,q.interactionPreset);g.gain.value=(paper?.5:.32)*Number(paper?q.diaryVolume:q.interactionVolume)/100;s.connect(g);g.connect(ctx.destination);effectSource=s;effectGain=g;s.onended=()=>{try{s.disconnect();g.disconnect();}catch{}if(effectSource===s){effectSource=null;effectGain=null;}};s.start();}catch{}};
+ if(ctx.state==="suspended")ctx.resume?.().then(run).catch(()=>{});else run();return true;}
+function stopDiaryEffect(){if(["write","erase","page","bookOpen","bookClose","newNote"].includes(effectKind))stopEffect();}
+
 function stopBossTrack(){try{bossSource?.stop();bossSource?.disconnect();bossGain?.disconnect();}catch{}bossSource=null;bossGain=null;}
 function bossBuffer(loop){const rate=audioContext.sampleRate||22050,seconds=loop?8:2.4,b=audioContext.createBuffer(1,Math.round(rate*seconds),rate),d=b.getChannelData(0),notes=[130.81,130.81,196,155.56,130.81,196,174.61,130.81];for(let i=0;i<d.length;i++){const t=i/rate,beat=Math.floor(t/.5),p=t%.5,f=notes[beat%notes.length];d[i]=(.38*Math.sin(2*Math.PI*f*t)+.13*Math.sin(2*Math.PI*f*2*t))*Math.min(1,p*25)*Math.max(0,1-p/.43)+.12*Math.sin(2*Math.PI*65*t)*Math.max(0,1-p/.09);}return b;}
 function stopBossCue(){const s=bossCueSource;bossCueSource=null;if(s)try{s.stop();s.disconnect();}catch{}}
-function bossCue(){if(activeAlarm()||timing.active?.phase==="paused")return;audioUnlock();try{if(!audioContext)return;stopBossCue();stopBossTrack();const s=audioContext.createBufferSource(),g=audioContext.createGain();s.buffer=bossBuffer(false);g.gain.value=.6*Number(settings().bossVolume)/100;s.connect(g);g.connect(audioContext.destination);bossCueSource=s;s.onended=()=>{try{s.disconnect();g.disconnect();}catch{}if(bossCueSource===s)bossCueSource=null;};s.start();}catch{}}
+function bossCue(){if(activeAlarm()||timing.active?.phase==="paused")return;stopEffect();stopPreview();audioUnlock();try{if(!audioContext)return;stopBossCue();stopBossTrack();const s=audioContext.createBufferSource(),g=audioContext.createGain();s.buffer=bossBuffer(false);g.gain.value=.6*Number(settings().bossVolume)/100;s.connect(g);g.connect(audioContext.destination);bossCueSource=s;s.onended=()=>{try{s.disconnect();g.disconnect();}catch{}if(bossCueSource===s)bossCueSource=null;};s.start();}catch{}}
 function syncBossTrack(){const e=root.evolution?.settings,enabled=e?.mentorEnabled!==false&&e?.strictness==="hard"&&e?.bossTrack===true&&timing.active?.phase==="running"&&!activeAlarm()&&!bossCueSource&&!previewAudio&&!previewToneNodes.length&&Number(settings().bossVolume)>0;if(!enabled){stopBossTrack();return;}if(bossSource){if(bossGain)bossGain.gain.value=.45*Number(settings().bossVolume)/100;return;}if(!audioContext||audioContext.state!=="running")return;try{bossSource=audioContext.createBufferSource();bossGain=audioContext.createGain();bossSource.buffer=bossBuffer(true);bossSource.loop=true;bossGain.gain.value=.45*Number(settings().bossVolume)/100;bossSource.connect(bossGain);bossGain.connect(audioContext.destination);bossSource.start();}catch{stopBossTrack();}}
 function stopPreview(){if(previewAudio){try{previewAudio.pause();previewAudio.currentTime=0;}catch{}previewAudio=null;}for(const n of previewToneNodes){try{n.stop();n.disconnect();}catch{}}previewToneNodes=[];}
-function previewSelected(which){if(activeAlarm())return C.notify("Dispense o alarme ativo antes de testar.");if(timing.active?.phase==="paused")return C.notify("Retome o estudo ou encerre a pausa antes de testar.");audioUnlock();stopPreview();stopBossTrack();stopBossCue();const q=settings(),selected=q[which+"Sound"];if(selected==="none")return C.notify("Som desativado.");const data=selected==="orbita"?presetSound:selected==="custom"?q[which+"Upload"]:null;if(data){const a=new Audio(data);previewAudio=a;a.volume=Math.max(0,Math.min(1,Number(q.volume)/100));a.addEventListener("ended",()=>{if(previewAudio===a)previewAudio=null;},{once:true});a.play()?.catch(()=>{if(previewAudio===a){stopPreview();C.notify("Áudio indisponível. Selecione outro arquivo ou toque novamente.");}});}else if(selected==="custom")C.notify("Importe um áudio para testar.");else tone(selected,true);}
+function previewSelected(which){if(activeAlarm())return C.notify("Dispense o alarme ativo antes de testar.");if(timing.active?.phase==="paused")return C.notify("Retome o estudo ou encerre a pausa antes de testar.");audioUnlock();stopEffect();stopPreview();stopBossTrack();stopBossCue();const q=settings(),selected=q[which+"Sound"];if(selected==="none")return C.notify("Som desativado.");const data=selected==="orbita"?presetSound:selected==="custom"?q[which+"Upload"]:null;if(data){const a=new Audio(data);previewAudio=a;a.volume=Math.max(0,Math.min(1,Number(q.volume)/100));a.addEventListener("ended",()=>{if(previewAudio===a)previewAudio=null;},{once:true});a.play()?.catch(()=>{if(previewAudio===a){stopPreview();C.notify("Áudio indisponível. Selecione outro arquivo ou toque novamente.");}});}else if(selected==="custom")C.notify("Importe um áudio para testar.");else tone(selected,true);}
 function resetSound(which){const q=settings();for(const suffix of ["Upload","UploadName","UploadSeconds","UploadBytes"])delete q[which+suffix];q[which+"Sound"]=which==="finish"?"orbita":"digital";stopPreview();persist();C.render();}
 
 function tone(kind,preview=false){
@@ -94,6 +112,7 @@ function startPauseReminder(){
  if(timing.active?.phase!=="paused"||pauseReminderSilenced||timing.active.pauseSoundSilenced)return;
  const mode=settings().pauseReminderMode;
  if(mode==="off"||Number(settings().volume)===0)return;
+ stopEffect();stopBossTrack();stopBossCue();
  if(mode==="manual"){
   // Single short beep, then silence until the next five-second cycle.
   if(!pauseSynthLoop(true))C.notify("O navegador não disponibilizou o áudio do apito.");
@@ -211,7 +230,7 @@ function alarmSound(which){
  const key=which==="pause"?"pauseSound":"finishSound";
  const selected=settings()[key];
  const loop=which==="pause"?settings().loopPause:settings().loopFinish;
- stopAlarmAudio();stopPreview();stopBossTrack();stopBossCue();stopPauseReminder();
+ stopAlarmAudio();stopPreview();stopBossTrack();stopBossCue();stopEffect();stopPauseReminder();
  if(selected==="none"||Number(settings().volume)===0)return;
  if(selected==="custom"||selected==="orbita"){
   const data=selected==="orbita"?presetSound:settings()[which==="pause"?"pauseUpload":"finishUpload"];
@@ -357,7 +376,7 @@ function showDemoAlarm(which="test"){
 }
 function alertUser(message,which){
  if(which==="block"){
-  stopBossTrack();stopBossCue();stopPreview();C.notify(message);tone(settings().finishSound==="custom"?"bell":settings().finishSound);
+  stopBossTrack();stopBossCue();stopPreview();stopEffect();C.notify(message);tone(settings().finishSound==="custom"?"bell":settings().finishSound);
   void systemNotification(which,message);return;
  }
  if(!timing.active)return;
@@ -385,7 +404,7 @@ function start(id){
  if(r.originalStatus===undefined)r.originalStatus=beforeStatus;
  r.finishedAt=null;r.overtimeConfirmed=false;
  timing.active={sessionId:id,phase:"running",since:clock(),lastInteractionAt:clock(),alertIndex:0};
- persist();C.render();tick();
+ persist();C.render();tick();playEffect("start");
 }
 function timedPauseModal(){
  if(timing.active?.phase!=="running")return C.notify("Inicie ou retome o estudo para programar uma pausa.");
@@ -408,7 +427,7 @@ function pause(kind="rest"){
  r.pauses.push({startedAt:at,endedAt:null,kind,corrected:false});
  timing.active={sessionId:a.sessionId,phase:"paused",since:at,alertIndex:0};
  pauseReminderSilenced=false;audioUnlock();startPauseReminder();
- persist();C.render();tick();
+ persist();C.render();tick();playEffect("pause");
 }
 function resume(){
  const a=timing.active,r=activeRecord();
@@ -419,7 +438,7 @@ function resume(){
  if(r.pauses.length&&r.pauses.at(-1).endedAt===null)r.pauses.at(-1).endedAt=at;
  timing.active={sessionId:a.sessionId,phase:"running",since:at,lastInteractionAt:at,alertIndex:0};
  if(timing.alarm?.which==="pause")dismissAlarm();
- persist();C.render();tick();
+ persist();C.render();tick();playEffect("resume");
 }
 // P adds five minutes without restarting the actual pause or recording study time.
 function extendKeyboardPause(){
@@ -494,7 +513,7 @@ function finish(done){
  r.finishedAt=new Date(at).toISOString();r.status=done?"done":"partial";r.recordedActualMin=x.actualMin;
  timing.active=null;
  if(timing.alarm)dismissAlarm();
- persist();C.render();tick();C.notify(done?"Sessão concluída e tempo registrado.":"Tempo parcial salvo; a etapa do ciclo não avançou.");
+ persist();C.render();tick();playEffect("finish");C.notify(done?"Sessão concluída e tempo registrado.":"Tempo parcial salvo; a etapa do ciclo não avançou.");
 }
 function correctRestMinutes(minutes,seconds=0){
  const a=timing.active,r=activeRecord();
@@ -1052,6 +1071,7 @@ function s7AudioPicker(which,name){
  '<label class="btn small ghost s7-file-action" for="'+id+'"><span aria-hidden="true">＋</span> Escolher áudio</label>'+
  '<span class="s7-file-status" role="status" id="s7-upload-status-'+which+'">'+E(saveName||"Nenhum arquivo enviado")+'</span></div>';
 }
+function effectSettings(q){const switchRow=(key,label)=>s7SettingRow(label,s7Switch("s7-setting-"+key,q[key],label));const volumeRow=(key,label)=>s7SettingRow(label,'<input type="range" id="s7-setting-'+key+'" aria-label="'+label+'" min="0" max="100" value="'+Number(q[key])+'">');return '<section class="s7-setting-group s7-setting-group-wide"><header class="s7-group-head"><div><h3>Sons de interação e Diário</h3><p>Personalize o feedback sonoro</p></div></header><details class="pref-details"><summary>Interações</summary><div class="pref-detail-body">'+switchRow("interactionSounds","Sons de interação")+s7SettingRow("Estilo",'<select class="pref-select" id="s7-setting-interactionPreset" aria-label="Estilo sonoro">'+[["space","Espacial"],["minimal","Minimalista"],["digital","Digital"],["soft","Suave"]].map(([v,t])=>option(v,t,q.interactionPreset)).join("")+'</select>')+volumeRow("interactionVolume","Volume de interação")+switchRow("interactionTimer","Cronômetro")+switchRow("interactionTasks","Focos, tarefas e fechamento")+switchRow("interactionHabits","Rotinas")+switchRow("interactionNavigation","Navegação")+'<button class="btn small ghost" data-s7="effectPreview" data-kind="start">Ouvir prévia</button></div></details><details class="pref-details"><summary>Diário</summary><div class="pref-detail-body">'+switchRow("diarySounds","Sons do Diário")+volumeRow("diaryVolume","Volume do Diário")+switchRow("diaryWrite","Escrita sobre papel")+switchRow("diaryErase","Borracha")+switchRow("diaryPages","Movimentação de páginas")+'<div class="s7-test-actions"><button class="btn small ghost" data-s7="effectPreview" data-kind="write">Escrita</button><button class="btn small ghost" data-s7="effectPreview" data-kind="erase">Borracha</button><button class="btn small ghost" data-s7="effectPreview" data-kind="page">Papel</button></div></div></details></section>';}
 function settingsPanel(){
  const q=settings(),number=(id,value,min,max,suffix)=>'<div class="s7-numeric"><input id="s7-setting-'+id+'" type="number" inputmode="numeric" min="'+min+'" max="'+max+'" value="'+Number(value)+'" aria-label="'+A(id)+'">'+(suffix?'<span>'+E(suffix)+'</span>':"")+'</div>';
  return '<section class="card s7-settings" aria-label="Preferências do cronômetro">'+
@@ -1091,7 +1111,7 @@ function settingsPanel(){
  '<div class="s7-notification-grid">'+
  s7SettingRow("Notificações do dispositivo",'<button type="button" class="btn small '+(q.desktopNotifications?"ghost":"primary")+'" data-s7="notification">'+(q.desktopNotifications?"Desativar":"Ativar notificações")+'</button>',"Requer permissão do navegador")+
  s7SettingRow("Testar alarmes",'<div class="s7-test-actions"><button type="button" class="btn small ghost" data-s7="testNotification">Testar conclusão</button><button type="button" class="btn small ghost" data-s7="testPauseNotification">Testar pausa</button></div>')+
- '</div></section>'+
+ '</div></section>'+effectSettings(q)+
  '</div></section>';
 }
 function tick(){
@@ -1191,8 +1211,8 @@ async function upload(which,file){
   if(current&&current.textContent==="Preparando áudio...")current.textContent="Selecione outro arquivo para tentar novamente.";
  }
 }
-const numeric={goalMin:[1,720],blockMin:[1,180],restMin:[1,90],pauseMinutes:[0,240],volume:[0,100],bossVolume:[0,100],pauseIntervalSeconds:[5,30],alarmIdleMinutes:[0,30],inactivityWarningMinutes:[0,120],autoPauseMinutes:[0,30]};
-const strings={mode:["continuous","pomodoro","custom"],finishSound:["orbita","bell","digital","soft","custom","none"],pauseSound:["orbita","bell","digital","soft","custom","none"],pauseReminderMode:["off","continuous","interval","manual"]};
+const numeric={goalMin:[1,720],blockMin:[1,180],restMin:[1,90],pauseMinutes:[0,240],volume:[0,100],bossVolume:[0,100],interactionVolume:[0,100],diaryVolume:[0,100],pauseIntervalSeconds:[5,30],alarmIdleMinutes:[0,30],inactivityWarningMinutes:[0,120],autoPauseMinutes:[0,30]};
+const strings={interactionPreset:["space","minimal","digital","soft"],mode:["continuous","pomodoro","custom"],finishSound:["orbita","bell","digital","soft","custom","none"],pauseSound:["orbita","bell","digital","soft","custom","none"],pauseReminderMode:["off","continuous","interval","manual"]};
 // Evita dupla contabilização se a pessoa tentar concluir/registrar a sessão com o timer ainda aberto.
 document.addEventListener("click",e=>{
  const b=e.target.closest?.('[data-s3="quickDone"],[data-s3="recordSession"]');
@@ -1249,6 +1269,7 @@ document.addEventListener("click",e=>{
     C.notify(p==="granted"?"Notificações do dispositivo ativadas.":"Permissão não concedida. Verifique as configurações do navegador.");
    }).catch(()=>C.notify("Não foi possível solicitar permissão de notificações."));
   }
+  else if(act==="effectPreview")playEffect(b.dataset.kind,true);
   else if(act==="previewFinish")previewSelected("finish");
   else if(act==="previewPause")previewSelected("pause");
   else if(act==="stopPreview")stopPreview();
@@ -1317,13 +1338,14 @@ document.addEventListener("change",e=>{
   if(!strings[key].includes(el.value))return;
   settings()[key]=el.value;
   if((key==="pauseReminderMode"||key==="pauseSound")&&timing.active?.phase==="paused"){pauseReminderSilenced=false;timing.active.pauseSoundSilenced=false;startPauseReminder();}
- }else if(["visual","repeatPause","loopFinish","loopPause"].includes(key))settings()[key]=el.checked;
+ }else if(["visual","repeatPause","loopFinish","loopPause","interactionSounds","interactionTimer","interactionTasks","interactionHabits","interactionNavigation","diarySounds","diaryWrite","diaryErase","diaryPages"].includes(key))settings()[key]=el.checked;
  else return;
+ if(key.startsWith("interaction")||key.startsWith("diary"))stopEffect();
  persist();C.render();
 });
-document.addEventListener("visibilitychange",()=>{tick();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopEffect();tick();});
 window.addEventListener("focus",tick);
 setInterval(tick,1000);
-window.OrbitaStage7={keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},bossCue,syncBossTrack,previewSelected,resetSound,tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
+window.OrbitaStage7={keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},playEffect,stopDiaryEffect,effectAllowed,effectBuffer,bossCue,syncBossTrack,previewSelected,resetSound,tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
 C.render();renderAlarm();if(timing.active?.phase==="paused")startPauseReminder();if(timing.alarm&&!timing.alarm.silenced&&!autoSilenceAlarm()){alarmSound(timing.alarm.which);scheduleAlarmTimeout();}tick();
 })();

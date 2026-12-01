@@ -439,7 +439,7 @@ function quickRecord(id,date,status){
  if(status==="pending"){delete p.records[uidKey(id,date)];}
  else p.records[uidKey(id,date)]={...rec,status,markedAt:new Date().toISOString()};
  p.events.push({kind:"status_change",id,date,from:rec.status||"pending",to:status,at:new Date().toISOString()});
- save();render();notify(status==="done"?"Concluída. Você pode informar a duração real nos detalhes.":"Situação atualizada.");
+ save();render();if(status==="done"&&rec.status!=="done")window.OrbitaStage7?.inspect?.playEffect?.(x.type==="habit"?"habit":"focus");notify(status==="done"?"Concluída. Você pode informar a duração real nos detalhes.":"Situação atualizada.");
 }
 let holdTimer=null,heldUntil=0,holdPointer=null,statusReturnFocus=null;
 function closeStatusMenu(){

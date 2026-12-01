@@ -79,3 +79,5 @@
 5.71: reorganização de menus não modifica comportamento das ações, restrições de registro, permissões, confirmações ou histórico. Ações duplicadas do ciclo/matéria saem do menu, permanecem disponíveis na biblioteca. Pastas/ciclos permanecem opcionais e íntegros.
 
 5.72: Sem pasta não deve aparecer nos formulários se não houver ciclo independente utilizável. Nas consultas, sessões sem ciclo ou ciclos independentes arquivados com registros continuam consultáveis. Filtro memorizado deixa de atuar quando deixa de ser oferecido; agrupamento e predicado de consulta não reescrevem registros. Sem pastas, campo ausente. Nenhum dado ou critério de avaliação alterado.
+
+5.80: sons de confirmação não representam nova ação de registro; são produzidos após operações válidas. Sons do Diário não interferem no salvamento, histórico, leitura ou formatação. O usuário controla ambiente e sons independentemente.

@@ -39,10 +39,21 @@ try{
   for(const key of ["one","two","three"])await page.click("#s4-boss-term-"+key);
   await page.click('[data-s4="bossAccept"]');
   await page.waitForFunction(()=>window.OrbitaCore.state.evolution.settings.strictness==="hard");
+  await page.waitForFunction(()=>document.body.dataset.bossAmbient==="red");
+  const before=await page.evaluate(()=>getComputedStyle(document.body).getPropertyValue("--bg"));
+  await page.select("#s4-bossAmbient","normal");
+  await page.waitForFunction(()=>document.body.dataset.bossAmbient==="normal");
+  assert.notEqual(await page.evaluate(()=>getComputedStyle(document.body).getPropertyValue("--bg")),before);
+  await page.select("#s4-bossAmbient","subtle");await page.waitForFunction(()=>document.body.dataset.bossAmbient==="subtle");
   await page.select("#s4-tone","strict");
   await page.waitForFunction(()=>window.OrbitaCore.state.evolution.settings.strictness==="strict");
   assert.equal(await page.evaluate(()=>window.OrbitaStage4.inspect.bossRecurring()),false);
+  assert.equal(await page.evaluate(()=>document.body.dataset.bossAmbient),"normal");
+  await page.evaluate(()=>window.OrbitaCore.openPreferences("timer"));
+  await page.waitForSelector("#s7-setting-diarySounds");
+  assert.equal(await page.$eval("#s7-setting-diaryWrite",e=>e.checked),true);
+  assert.equal(await page.$eval("#s7-setting-interactionSounds",e=>e.checked),false);
   await page.close();
  }
- console.log("5.79: admissão e retorno reais no Chromium desktop/mobile.");
+ console.log("5.80: admissão, retorno, ambientação e preferências no Chromium desktop/mobile.");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
