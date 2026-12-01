@@ -325,6 +325,6 @@ document.addEventListener("click",ev=>{const b=ev.target.closest?.("[data-profil
  else if(b.dataset.profileAct==="group"){studyFilter.group=b.dataset.value;C.render();}
  else if(b.dataset.profileAct==="timerMore"){timerFilter.limit+=40;profileRefresh("timer");}
 });
-window.OrbitaOrganize={release:"20261130-v5-72-render",decorate,profileGoals,profileStudies,profileTimer,dismissOverlay:()=>closeMenu(true),inspect:{queryRows,defaults,studyRows,setPins,goalRows,studyDuration}};
+window.OrbitaOrganize={release:"20261130-v5-73-availability",decorate,profileGoals,profileStudies,profileTimer,dismissOverlay:()=>closeMenu(true),inspect:{queryRows,defaults,studyRows,setPins,goalRows,studyDuration}};
 C.render();
 })();
