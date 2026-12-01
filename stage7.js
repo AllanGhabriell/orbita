@@ -1033,7 +1033,7 @@ function historyHtml(filter={}){
   const correction=window.OrbitaStage4?.inspect?.studyCorrection?.(x.date,x.id);
   const prep=(r.pauses||[]).filter(p=>p.kind==="preparation").reduce((n,p)=>n+Math.max(0,(p.endedAt||(timing.active?.sessionId===r.sessionId&&timing.active.phase==="paused"?clock():p.startedAt))-p.startedAt),0);
   return '<div class="s7-history-row"><div><strong>'+E(x.discipline||"Estudo")+'</strong><small>'+E(x.date||"")+' · '+E(x.status==="done"?"Concluída":"Parcial/em andamento")+'</small></div>'+
-   '<div><span>Estudo '+E(correction?(correction.minutes===null?"Sem duração":duration(correction.minutes*60000)):duration(studyMs(r)))+(correction?" · retificado":"")+'</span><span>Pausado '+E(duration(pauseMs(r)))+'</span>'+(Number(r.unaccountedMs)>0?'<span>Desconsiderado '+E(duration(r.unaccountedMs))+'</span>':"")+'<small>Preparação '+E(duration(prep))+' · '+(r.pauses||[]).length+' pausa(s) registradas</small></div></div>';
+   '<div><span>Estudo '+E(correction?(correction.minutes===null?"Sem duração":duration(correction.minutes*60000)):duration(studyMs(r)))+(correction?" · retificado":"")+'</span><span>Pausado '+E(duration(pauseMs(r)))+'</span>'+(Number(r.unaccountedMs)>0?'<span>Desconsiderado '+E(duration(r.unaccountedMs))+'</span>':"")+'<small>Preparação '+E(duration(prep))+' · '+(r.pauses||[]).length+' pausa(s) registradas</small></div><button type="button" class="btn small ghost s7-history-detail" data-s4="historyDetail" data-date="'+A(x.date)+'" data-id="'+A(x.id)+'" aria-label="Detalhes da sessão" title="Detalhes">›</button></div>';
  }).join("")+'</div>'+(result.list.length>rows.length?'<button class="btn small ghost" data-profile-act="timerMore">Carregar mais</button>':"");
 }
 

@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const src=readFileSync(new URL("../stage4.js",import.meta.url),"utf8");
+const code=src.slice(src.indexOf("const historyDefaults="),src.indexOf("function historyDetail("));
+const api=new Function(code+"return {historyDefaults,historyQuery,historyTimes};")();
+const rows=[{id:"a",date:"2026-11-17",discipline:"Eletricidade Básica",actualMin:529,status:"done",attention:true,timer:{}},{id:"b",date:"2026-11-28",discipline:"Matemática",actualMin:90,status:"progress"},{id:"c",date:"2026-11-30",discipline:"Geometria",actualMin:null,status:"notdone"}];
+const ids=(f={},q="",mode="all")=>api.historyQuery(rows,{...api.historyDefaults(),...f},q,mode).map(x=>x.id);
+assert.deepEqual(ids(),["c","b","a"]);assert.deepEqual(ids({sort:"longest"}),["a","b","c"]);assert.deepEqual(ids({sort:"shortest"}),["b","a","c"]);assert.deepEqual(ids({sort:"oldest"}),["a","b","c"]);assert.deepEqual(ids({min:"100"}),["a"]);assert.deepEqual(ids({from:"2026-11-28",max:"120"}),["b"]);assert.deepEqual(ids({},"basica"),["a"]);assert.deepEqual(ids({},"","attention"),["a"]);assert.deepEqual(ids({source:"timer"}),["a"]);assert.deepEqual(ids({status:"notdone"}),["c"]);
+assert.deepEqual(api.historyTimes({startTime:"08:00"}),{start:"",end:"",planned:"08:00"});
+assert.equal(api.historyTimes({actualTime:"09:30"}).start,"09:30");assert.equal(api.historyTimes({timer:{startedAt:"invalid"}}).start,"");assert.equal(api.historyTimes({timer:{startedAt:"2026-11-01T10:00:00Z",finishedAt:"2026-11-01T11:00:00Z",corrections:[{type:"split_from"}]}}).end,"");
+assert.match(api.historyTimes({timer:{startedAt:"2026-11-01T10:00:00Z"}}).start,/^\d{2}:\d{2}$/);
