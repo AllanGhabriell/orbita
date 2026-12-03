@@ -545,3 +545,8 @@ test("volume exclusivo do Implacável respeita perfil ativo e mantém valor",()=
  for(const cb of h.callbacks.change||[])cb.fn({target:{id:"s7-setting-bossVolume",value:"70"}});
  assert.equal(h.stage.model.settings.bossVolume,70);
 });
+
+test("encerramento parcial e retomada preservam eventos sem lançar lacuna como pausa",()=>{
+ const h=harness();h.stage.start("math-1");h.setTime(30*60000);h.stage.finish(false);h.setTime(90*60000);h.stage.start("math-1");h.setTime(150*60000);h.stage.finish(true);
+ const r=h.state.timing.records["math-1"];assert.equal(r.studyMs,90*60000);assert.equal(r.pauseMs,0);assert.equal(r.mentorSegments.length,2);assert.equal(r.mentorSegments[0].kind,"partial");assert.equal(r.mentorSegments[1].kind,"resume");assert.equal(r.mentorSegments[1].at-r.mentorSegments[1].previousEnd,60*60000);
+});

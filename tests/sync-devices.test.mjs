@@ -103,3 +103,11 @@ phone.nav.onLine=true;await phone.t.checkRemoteUpdates(true);assert.equal(phone.
  let m=api.mergeDocuments(left,right,original);assert.equal(m.conflicts.length,0);assert.equal(m.blocked.length,0);assert.equal(m.document.studies.cycles.length,1);assert.equal(m.document.studies.cycles[0].folderId,"b");assert.equal(m.document.studies.cycles[0].orgOrder,2);assert.equal(m.document.studies.cycles[0].stepNo,2);assert.equal(m.document.studies.cycles[0].history.length,1);
  right.studies.cycles[0].folderId="";m=api.mergeDocuments(left,right,original);assert.equal(m.conflicts.length,1);assert.ok(m.conflicts[0].id.includes("$organization"));assert.equal(m.document.studies.cycles[0].stepNo,2);m=api.mergeDocuments(left,right,original,{[m.conflicts[0].id]:"local"});assert.equal(m.document.studies.cycles[0].folderId,"b");assert.equal(m.document.studies.cycles[0].stepNo,2);
  }
+
+{
+ const l=clone(base),r=clone(base);
+ l.evolution.mentor={coachingLedger:{"2026-11-21:daily":{topic:"pauses",text:"Organize os intervalos."}},coachingReasons:{"2026-11-21":{reason:"difficulty",at:"2026-11-21T10:00:00Z"}}};
+ r.evolution.mentor={coachingLedger:{"2026-11-22:overall":{topic:"focus",text:"Organize os focos."}},coachingReasons:{"2026-11-21":{reason:"rest",at:"2026-11-21T11:00:00Z"}}};
+ const result=desktop.inspect.mergeDocuments(l,r,base);
+ assert.equal(result.conflicts.length,0);assert.equal(Object.keys(result.document.evolution.mentor.coachingLedger).length,2);assert.equal(result.document.evolution.mentor.coachingReasons["2026-11-21"].reason,"rest");
+}

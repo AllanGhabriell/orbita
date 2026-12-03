@@ -1,3 +1,10 @@
+# 6.05 — memória comportamental do Orientador
+
+- Acompanhamento de pausas, duração da sessão, encerramentos parciais e retomadas; observações por matéria e contexto opcional no fechamento.
+- Memória de orientações efetivamente apresentadas, alternância de assuntos, recorrência, recuperação e intensificação contextual. 108 falas autorais adicionais para quatro perfis, sem atribuições falsas.
+- Ajuste longitudinal conservador para recorrência corroborada; descanso, contexto, dados ausentes e avaliações definitivas preservados. Registro de eventos e memória sincronizável, sem alterações estruturais na tela Início.
+- Testes de comportamento, comunicação, cache e regressões simuladas.
+
 # 6.04 — linguagem do Orientador
 
 - Revisão das 148 falas autorais e avisos de fechamento, cronômetro, preferências, títulos e diagnósticos; linguagem natural e personalidades preservadas, sem vincular condutas à pontuação.

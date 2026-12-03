@@ -403,6 +403,7 @@ function start(id){
  T.setSessionStatus(id,"progress",x.actualMin,x.actualTime||"");
  const r=makeRecord(x);
  if(r.originalStatus===undefined)r.originalStatus=beforeStatus;
+ if(r.status==="partial"&&r.finishedAt){const previousEnd=Date.parse(r.finishedAt),at=clock();if(Number.isFinite(previousEnd)&&at>=previousEnd){r.mentorSegments||=[];if(!r.mentorSegments.some(e=>e.kind==="partial"&&e.at===previousEnd))r.mentorSegments.push({kind:"partial",at:previousEnd});r.mentorSegments.push({kind:"resume",at,previousEnd});}}
  r.finishedAt=null;r.overtimeConfirmed=false;
  timing.active={sessionId:id,phase:"running",since:clock(),lastInteractionAt:clock(),alertIndex:0};
  persist();C.render();tick();playEffect("start");
@@ -518,6 +519,7 @@ function finish(done){
  if(current.phase==="idle")r.unaccountedMs=(Number(r.unaccountedMs)||0)+Math.max(0,at-current.since);
  if(a.phase==="paused"&&r.pauses.at(-1)?.endedAt===null)r.pauses.at(-1).endedAt=at;
  r.finishedAt=new Date(at).toISOString();r.status=done?"done":"partial";r.recordedActualMin=x.actualMin;
+ if(!done){r.mentorSegments||=[];if(!r.mentorSegments.some(e=>e.kind==="partial"&&e.at===at))r.mentorSegments.push({kind:"partial",at});}
  timing.active=null;
  if(timing.alarm)dismissAlarm();
  persist();C.render();tick();playEffect("finish");C.notify(done?"Sessão concluída e tempo registrado.":"Tempo parcial salvo; a etapa do ciclo não avançou.");

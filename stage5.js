@@ -152,7 +152,8 @@ function mergeDocuments(local,remote,base=null,choices={}){
    for(const x of vals)unique.set(stringify(x),x);
    return [...unique.values()].sort((a,b)=>String(a.at||"").localeCompare(String(b.at||"")));
   }
-  if(name==="evolution.mentor.quoteLedger"||name==="evolution.mentor.commandEvents"||name==="evolution.mentor.commandRewards"){const out={};for(const k of new Set([...Object.keys(object(l)?l:{}),...Object.keys(object(r)?r:{})])){if(["__proto__","constructor","prototype"].includes(k))continue;const a=own(l,k),b=own(r,k);out[k]=cloneValue(a===MISSING?b:b===MISSING?a:stringify(a)<=stringify(b)?a:b);}return out;}
+  if(name==="evolution.mentor.coachingReasons"){const out={};for(const k of new Set([...Object.keys(object(l)?l:{}),...Object.keys(object(r)?r:{})])){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const a=own(l,k),b=own(r,k);out[k]=cloneValue(a===MISSING?b:b===MISSING?a:String(a.at||"")>=String(b.at||"")?a:b);}return out;}
+  if(name==="evolution.mentor.quoteLedger"||name==="evolution.mentor.commandEvents"||name==="evolution.mentor.commandRewards"||name==="evolution.mentor.coachingLedger"){const out={};for(const k of new Set([...Object.keys(object(l)?l:{}),...Object.keys(object(r)?r:{})])){if(["__proto__","constructor","prototype"].includes(k))continue;const a=own(l,k),b=own(r,k);out[k]=cloneValue(a===MISSING?b:b===MISSING?a:stringify(a)<=stringify(b)?a:b);}return out;}
   if(name==="evolution.visitedDays"&&object(l)&&object(r))return {...l,...r};
   if(name==="evolution.lastStatsView"||name==="evolution.lastReminderDismissed")return cloneValue(laterStamp(l,r));
   if(name==="evolution.mentor"&&object(l)&&object(r)){

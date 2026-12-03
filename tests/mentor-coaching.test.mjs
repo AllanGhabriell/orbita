@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const source=readFileSync(new URL("../stage4.js",import.meta.url),"utf8");
+const start=source.indexOf("const coachingLines="),end=source.indexOf("function reviewTone(",start);
+let clockDay="2026-12-01";const ev={settings:{},mentor:{}},today=()=>clockDay,now=()=>today()+"T12:00:00Z",add=(d,n)=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+let saved=0;
+const api=new Function("ev","today","now","add","validDate","C","confirmedMiss","stableHash","studyEvidence","actualStudy","studyCapacity","narrativePace","studyDay","narrativeFor",source.slice(start,end)+";return {sessionRhythm,rhythmRows,coachingObservation,chooseCoaching,rememberCoaching,rhythmGrade,coachingLines,coachingChallengeLines};")(ev,today,now,add,d=>/^\d{4}-\d{2}-\d{2}$/.test(d),{save(){saved++}},a=>["notdone","moved"].includes(a.status),()=>1,()=>({known:false}),()=>0,()=>400,()=>null,()=>({}),()=> "base");
+const make=(day,{pause=60,partial=false,scheduled=false,miss=false,clean=false,corrected=false,reason=false}={})=>{
+ const start=Date.parse(day+"T10:00:00Z"),m=60000,finish=start+(90+pause+(partial?120:0))*m;
+ return {date:day,activities:miss?[{type:"focus",status:"notdone"}]:[],studies:[{id:day,status:"done",actualMin:90,durationCorrected:corrected,discipline:"Matemática",timing:{status:"done",startedAt:new Date(start).toISOString(),finishedAt:new Date(finish).toISOString(),studyMs:90*m,pauseMs:pause*m,pauses:pause?[{kind:scheduled?"scheduled":"rest",plannedMinutes:scheduled?pause:undefined,reason:reason?"descanso":undefined,startedAt:start+30*m,endedAt:start+(30+pause)*m}]:[],mentorSegments:partial?[{kind:"partial",at:start+60*m},{kind:"resume",at:start+180*m,previousEnd:start+60*m}]:[]}}]};
+};
+const d="2026-12-01",row=make(d,{partial:true});
+let q=api.sessionRhythm(row,row.studies[0]);assert.equal(q.study,90);assert.equal(q.pause,60);assert.equal(q.elapsed,270);assert.equal(q.partial,1);assert.equal(q.resumes,1);assert.equal(q.stretched,true);
+for(const opts of [{scheduled:true},{reason:true},{pause:15}]){const r=make(d,opts);assert.equal(api.sessionRhythm(r,r.studies[0]).stretched,false);}
+const corrected=make(d,{corrected:true});assert.equal(api.sessionRhythm(corrected,corrected.studies[0]),null);
+const missing={...row.studies[0],timing:null};assert.equal(api.sessionRhythm(row,missing),null);
+assert.equal(api.sessionRhythm({...row,pause:{kind:"planejado"}},row.studies[0]),null);
+const a=api.chooseCoaching([row],d,"fulfilled","daily","strict");assert.equal(a.topic,"pauses");assert.equal(a.stage,0);assert.equal(saved,0);
+api.rememberCoaching(a);api.rememberCoaching(a);assert.equal(saved,1);assert.equal(Object.keys(ev.mentor.coachingLedger).length,1);
+assert.notEqual(api.chooseCoaching([row],d,"fulfilled","overall","strict")?.topic,"pauses");
+const next=make("2026-12-02");assert.equal(api.coachingObservation([row,next],next.date,"fulfilled","daily"),null);
+clockDay="2026-12-05";const repeat=make("2026-12-05"),b=api.chooseCoaching([row,next,repeat],repeat.date,"fulfilled","daily","strict");assert.equal(b.stage,1);assert.match(b.text,/01\/12\/2026/);api.rememberCoaching(b);
+clockDay="2026-12-09";const again=make("2026-12-09"),c=api.chooseCoaching([row,next,repeat,again],again.date,"fulfilled","daily","strict");assert.equal(c.stage,2);api.rememberCoaching(c);
+clockDay="2026-12-12";const clean=["2026-12-10","2026-12-11","2026-12-12"].map(day=>make(day,{pause:10}));
+const recovery=api.coachingObservation([row,next,repeat,again,...clean],"2026-12-12","fulfilled","daily");assert.equal(recovery.topic,"pauses");assert.equal(recovery.stage,3);
+const memory=ev.mentor.coachingLedger;ev.mentor.coachingLedger={late:{...a,shown:"2026-12-20"}};const historical=api.coachingObservation([row,repeat],repeat.date,"fulfilled","daily");assert.equal(historical.stage,0,"não cobrar orientação ainda não apresentada");ev.mentor.coachingLedger=memory;
+const gradeRows=["2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05"].map((day,i)=>make(day,{miss:i<3,pause:i<3?60:10}));
+assert.ok(api.rhythmGrade(80,gradeRows,"2026-12-05",{rigor:1})<80);
+assert.equal(api.rhythmGrade(80,gradeRows.slice(0,1),"2026-12-05",{rigor:1}),80);
+assert.equal(api.rhythmGrade(80,gradeRows.map(r=>({...r,activities:[]})),"2026-12-05",{rigor:1}),80);
+ev.mentor.coachingReasons={"2026-12-01":{reason:"difficulty"}};
+assert.equal(api.rhythmGrade(80,gradeRows,"2026-12-05",{rigor:1}),80);
+assert.equal(api.rhythmGrade(null,gradeRows,"2026-12-05",{rigor:1}),null);
+for(const lines of Object.values(api.coachingLines).flat(2))assert.doesNotMatch(lines,/nota|pontuaç|penaliza|bonifica|critérios|pondera/i);
+for(const lines of Object.values(api.coachingChallengeLines).flat())assert.doesNotMatch(lines,/nota|pontuaç|penaliza|bonifica|critérios|pondera/i);
+console.log("Acompanhamento: pausas reais, parcial, contexto, memória, recorrência, recuperação e confidencialidade.");
