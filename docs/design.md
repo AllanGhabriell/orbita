@@ -6,7 +6,7 @@ Estudos de hoje é área central; matéria e estado legíveis. Cronometrar/Concl
 
 Mural independente e ajustável; texto não sobrepõe observações nem imagens. Ícones consistentes, botões claros, teclado e foco visível quando aplicável. Não prejudicar toque, leitura ou navegação.
 
-Tom de acordo com personalidade. Diagnósticos específicos, objetivos e proporcionais; não atacar a pessoa. Não revelar fórmulas, pesos, limiares, tolerâncias, lógica de penalização ou seleção de frases, nem em explicações motivacionais. Citações autênticas com fonte, distintas da análise de dados. Configurações apresentam escolhas e ações, não explicações do motor.
+Tom de acordo com personalidade. Diagnósticos específicos, objetivos e proporcionais; não atacar a pessoa. Não revelar fórmulas, pesos, limiares, tolerâncias, lógica de penalização ou seleção de frases, nem em explicações motivacionais. Não associar verbalmente condutas a alterações na nota; apresentar nota, fatos e orientação em separado. Avisos operacionais descrevem ações e consequências sobre os registros, não sobre a pontuação. Citações autênticas com fonte, distintas da análise de dados. Configurações apresentam escolhas e ações, não explicações do motor.
 
 A fala diária fica visível fora dos detalhes recolhíveis; indicadores de desempenho geral ficam em linha própria, separados do discurso e da citação. Não criar novos controles ou alterar o Início.
 

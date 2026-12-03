@@ -1,3 +1,9 @@
+# 6.04 — linguagem do Orientador
+
+- Revisão das 148 falas autorais e avisos de fechamento, cronômetro, preferências, títulos e diagnósticos; linguagem natural e personalidades preservadas, sem vincular condutas à pontuação.
+- Redação antiga do feedback exibida por uma camada de apresentação, preservando snapshots e notas originais. Motor de avaliação e critérios inalterados.
+- Teste automatizado de comunicação e regressão do cache. Sem mudança de layout ou fluxo de execução.
+
 # 6.03 — Orientador narrativo e trajetória
 
 - Feedback do fechamento relaciona a execução aos dias anteriores; fala visível, fatos e citações separados. Catálogo inicial de 25 eventos e 148 falas autorais; seleção estável e persistência nos novos fechamentos.
