@@ -235,17 +235,39 @@ function dayHasMovement(date){
 function reviewStatus(s){return ({done:"Concluída",pending:"Pendente",progress:"Parcial / em andamento",notdone:"Não realizada",moved:"Remanejada"})[s]||"Pendente";}
 // Study execution is independent of how many sessions were scheduled.
 function studyEvidence(sessions){
- const rows=(sessions||[]).filter(x=>x.status!=="notdone"&&x.actualMin!=null&&Number.isFinite(Number(x.actualMin)));
+ const rows=(sessions||[]).filter(x=>!["notdone","moved"].includes(x.status)&&x.actualMin!=null&&Number.isFinite(Number(x.actualMin)));
  const missing=(sessions||[]).some(x=>["done","progress"].includes(x.status)&&x.actualMin==null);
  return {rows,actual:rows.reduce((n,x)=>n+Math.max(0,Number(x.actualMin)),0),missing,known:rows.length>0&&!missing};
 }
+// Review confirmation is not the end of the calendar day.
+function assessmentEnded(snap,final=false){return final||snap.date<today();}
+function assumedMiss(snap,a,final=false){
+ return assessmentEnded(snap,final)&&!snap.pause&&snap.availability?.mode!=="rest"&&["pending","progress"].includes(a.status);
+}
+function focusAssessment(rows,final=false){
+ const scored=rows.flatMap(snap=>{const ss=snap.studies||[];return (snap.activities||[]).filter(a=>a.type==="focus"&&(a.status==="done"||confirmedMiss(a)||assumedMiss(snap,a,final))&&(a.status!=="done"||!ss.some(q=>q.focusId===a.id&&q.status===a.status&&q.actualMin!=null)));});
+ return scored.length?scored.filter(a=>a.status==="done").length/scored.length:null;
+}
 function studyCredit(snap,trend={},final=false){
- const e=studyEvidence(snap.studies);
- if(!e.rows.length)return null;
- const capacity=studyCapacity(snap),baseline=trend.baseline?.average;
- if(!final||e.missing||capacity==null||capacity<=0||!(baseline>0))return e.actual>0?1:null;
- const target=Math.min(capacity,baseline)*.85;
- return target>0?clamp01(e.actual/target):null;
+ const sessions=snap.studies||[],e=studyEvidence(sessions),rest=!!snap.pause||snap.availability?.mode==="rest";
+ const misses=sessions.filter(a=>["notdone","moved"].includes(a.status)||final&&!rest&&["pending","progress"].includes(a.status));
+ // Compare actual effort and unfulfilled commitments, not the number of planned slots alone.
+ // Completed sessions are not penalized for changes in their planned duration.
+ const deficits=misses.map(a=>{const planned=Number(a.plannedMin),actual=["notdone","moved"].includes(a.status)?0:Math.max(0,Number(a.actualMin)||0);return Number.isFinite(planned)&&planned>0?Math.max(0,planned-actual):null;});
+ const missingCount=deficits.filter(v=>v===null||v>0).length,actualKnown=e.rows.length>0;
+ if(!actualKnown&&!missingCount)return null;
+ let commitmentCredit=null;
+ if(missingCount){
+  const done=sessions.filter(a=>a.status==="done").length;
+  if(e.missing||deficits.some(v=>v===null))commitmentCredit=done/(done+missingCount);
+  else{const unmet=deficits.reduce((sum,v)=>sum+(v||0),0);commitmentCredit=e.actual/(e.actual+unmet);}
+ }
+ if(!actualKnown)return commitmentCredit;
+ if(e.actual<=0)return e.missing&&!missingCount?null:0;
+ const cap=studyCapacity(snap),baseline=trend.baseline?.average;
+ const target=final&&!rest&&!e.missing&&cap>0&&baseline>0?Math.min(cap,baseline)*.85:0;
+ const pace=target>0?clamp01(e.actual/target):1;
+ return commitmentCredit===null?pace:Math.min(pace,commitmentCredit);
 }
 function actualGoalLinked(snap){return !!snap.goal?.id&&studyEvidence(snap.studies).rows.some(x=>x.goalId===snap.goal.id&&Number(x.actualMin)>0);}
 function weightedScore(components,profile=cfg()){
@@ -278,15 +300,17 @@ function habitPattern(habit,date,history=closedRows(add(date,-89),add(date,-1)))
  }
  return {id:key,title:habit.title||"Rotina",status:habit.status,recent,fortnight,month,long,streak,recovery,never,severity,priorKnown,priorRate};
 }
-function habitContext(rows,history=null){
+function habitContext(rows,history=null,final=false){
  const patterns=[],latest=new Map();let loss=0,count=0,peak=0;
  for(const snap of rows){
   const prior=history||closedRows(add(snap.date,-90),add(snap.date,-1));
   for(const a of snap.activities||[])if(a.type==="habit"){
    const pattern=habitPattern(a,snap.date,prior);
    patterns.push(pattern);latest.set(pattern.id,pattern);
+   const provisional=assumedMiss(snap,a,final);
+   if(a.status!=="done"&&!confirmedMiss(a)&&!provisional)continue;
    count++;
-   const cost=confirmedMiss(a)?pattern.severity:a.status==="done"?0:.65;
+   const cost=confirmedMiss(a)?pattern.severity:a.status==="done"?0:1;
    loss+=cost;peak=Math.max(peak,confirmedMiss(a)?pattern.severity:0);
   }
  }
@@ -322,22 +346,21 @@ function patternText(p){
  return "";
 }
 function dailyModel(snap,final=false){
- const n=dailyCounts(snap),history=closedRows(add(snap.date,-90),add(snap.date,-1)),habits=habitContext([snap],history),trend=studyTrend(snap,history,final);
+ const ended=assessmentEnded(snap,final),history=closedRows(add(snap.date,-90),add(snap.date,-1)),habits=habitContext([snap],history,ended),trend=studyTrend(snap,history,ended);
  const focus=(snap.activities||[]).filter(x=>x.type==="focus"),study=snap.studies||[];
- const related=new Set(study.filter(x=>x.focusId).map(x=>x.focusId));
- const distinct=focus.filter(x=>x.status!=="done"||!related.has(x.id)||!study.some(q=>q.focusId===x.id&&q.status===x.status&&q.actualMin!=null));
- const focusRate=distinct.length?distinct.filter(x=>x.status==="done").length/distinct.length:null;
+ const focusRate=focusAssessment([snap],ended);
  const linkedGoal=actualGoalLinked(snap);
  const tasks=assessTasks(taskHistory(snap.date,false,snap),snap.date,snap.date,final||snap.date<today());
- const studyRate=studyCredit(snap,trend,final);
+ const studyRate=studyCredit(snap,trend,ended);
  const noCommitments=!focus.length&&!study.length&&!habits.patterns.length;
  const resting=!!snap.pause||snap.availability?.mode==="rest";
  const components=[[linkedGoal?55:48,studyRate],[30,focusRate],[habits.weight,habits.rate],[tasks.weight,tasks.rate]];
- const score=resting&&noCommitments?{rate:null,weight:0}:weightedScore(components);
+ const score=resting&&noCommitments&&tasks.rate===null?{rate:null,weight:0}:weightedScore(components);
  return {...score,habits,trend,tasks,studyRate,focusRate,linkedGoal};
 }
 function reviewTone(snap,final=false){
- const n=dailyCounts(snap),rest=!!snap.pause||snap.availability?.mode==="rest",activities=snap.activities||[],sessions=snap.studies||[];
+ const n=dailyCounts(snap),ended=assessmentEnded(snap,final),rest=!!snap.pause||snap.availability?.mode==="rest",activities=snap.activities||[],sessions=snap.studies||[];
+ const provisionalFocus=activities.filter(a=>a.type==="focus"&&assumedMiss(snap,a,final)).length,provisionalHabits=activities.filter(a=>a.type==="habit"&&assumedMiss(snap,a,final)).length,unresolvedStudies=sessions.filter(a=>assumedMiss(snap,a,final)).length;
  const due=activities.filter(a=>a.type==="task"&&a.dueDate&&a.dueDate<=snap.date);
  const habits=activities.filter(a=>a.type==="habit"),habitMiss=habits.filter(a=>["notdone","moved"].includes(a.status)).length;
  const dueDone=due.filter(a=>a.status==="done").length;
@@ -349,9 +372,13 @@ function reviewTone(snap,final=false){
  const focusItems=[],studyItems=[],habitItems=[],taskItems=[];
  const allFocus=n.foci>0&&n.doneFocus===n.foci;
  if(allFocus)focusItems.push("Você entregou todos os focos do dia.");
- if(focusGap)focusItems.push(n.missedFocus?"Há "+n.missedFocus+" foco(s) não realizado(s) ou remanejado(s). Priorize os compromissos que assumiu.":"Ainda falta confirmar a conclusão de "+focusGap+" foco(s).");
+ if(n.missedFocus)focusItems.push("Há "+n.missedFocus+" foco(s) não realizado(s) ou remanejado(s). Priorize os compromissos que assumiu.");
+ if(provisionalFocus)focusItems.push(provisionalFocus+" foco(s) ficaram sem conclusão registrada ao término do dia. Confira os registros.");
+ else if(focusGap>n.missedFocus)focusItems.push("Ainda falta confirmar a conclusão de "+(focusGap-n.missedFocus)+" foco(s).");
  const evidence=studyEvidence(sessions),trend=model.trend;
  if(n.studiesDone)studyItems.push("Você concluiu "+n.studiesDone+" sessão(ões) de estudo.");
+ if(n.studiesNotDone)studyItems.push(n.studiesNotDone+" sessão(ões) registrada(s) como não realizada(s).");
+ if(unresolvedStudies)studyItems.push(unresolvedStudies+" sessão(ões) ficaram sem conclusão registrada ao término do dia. Confira os registros.");
  if(evidence.rows.length)studyItems.push("Tempo registrado: "+minutes(evidence.actual)+".");
  if(trend.kind==="growth"&&trend.baseline)studyItems.push("Nos dias comparáveis recentes, sua média foi de "+labelMinutes(trend.baseline.average)+".");
  else if(trend.kind==="sustain"){
@@ -376,7 +403,8 @@ function reviewTone(snap,final=false){
   habitItems.push(...advice);
  }else if(habits.length&&n.habitDone===n.habitCount)habitItems.push("Você manteve suas rotinas.");
  for(const p of model.habits.latest.filter(p=>p.status==="done"&&p.recovery>=2&&p.month.miss>=2).slice(0,2))habitItems.push(patternText(p));
- if(habitGap>habitMiss)habitItems.push("Ainda falta confirmar "+(habitGap-habitMiss)+" rotina(s).");
+ if(provisionalHabits)habitItems.push(provisionalHabits+" rotina(s) ficaram sem conclusão registrada ao término do dia. Confira os registros.");
+ else if(habitGap>habitMiss)habitItems.push("Ainda falta confirmar "+(habitGap-habitMiss)+" rotina(s).");
  if(model.tasks.issues.length){
   const advice="Reserve tempo para resolvê-la.";
   const rows=model.tasks.issues.slice(0,2).map(taskIssueText);
@@ -384,13 +412,13 @@ function reviewTone(snap,final=false){
   if(rows.some(line=>line.endsWith(advice)))taskItems.push("Reserve tempo para resolver as tarefas pendentes.");
  }else if(due.length>dueDone)taskItems.push("Há "+(due.length-dueDone)+" tarefa(s) com prazo a conferir.");
  addSection("Compromissos",focusGap?"warning":"good",focusItems);
- addSection("Estudos",trend.kind==="drop"?"warning":evidence.missing?"neutral":"good",studyItems);
+ addSection("Estudos",trend.kind==="drop"||n.studiesNotDone||unresolvedStudies?"warning":evidence.missing?"neutral":"good",studyItems);
  addSection("Rotinas",habitGap?"warning":"good",habitItems);
  addSection("Tarefas",model.tasks.issues.length||due.length>dueDone?"warning":"neutral",taskItems);
  if(!sections.length&&dueDone)addSection("Tarefas","good",[dueDone+" tarefa(s) com prazo concluída(s)."]);
  if(!sections.length)addSection("Registros","neutral",["Confira os compromissos registrados nesta data."]);
- const confirmedFailure=n.missedFocus||habitMiss||due.some(a=>["notdone","moved"].includes(a.status));
- const ranked=rate<80&&(final||confirmedFailure)?{key:focusGap?"focus":trend.kind==="drop"?"study":habitGap?"habits":"tasks",action:"Retome os compromissos pendentes."}:null;
+ const confirmedFailure=n.missedFocus||habitMiss||n.studiesNotDone||model.tasks.issues.length;
+ const ranked=rate<80&&(ended||confirmedFailure)?{key:focusGap?"focus":trend.kind==="drop"||n.studiesNotDone||unresolvedStudies?"study":habitGap?"habits":"tasks",action:"Retome os compromissos pendentes."}:null;
  const communication=mentorCommunication(rate,model.trend.kind,null,mentorTone(),ranked,snap.date),quote=communication.quote;
  return {kind,label:mentorTone()==="hard"?communication.heading:label,description:sections.flatMap(section=>section.items).join(" "),sections,rate,quote,model};
 }
@@ -450,7 +478,7 @@ function dayDetailInBatch(date){
  '<p class="note">O dia já terminou. Você pode corrigir registros antes de confirmar a revisão definitiva.</p>'+
  '<section><h3>Focos, tarefas e rotinas · '+snap.activities.length+'</h3><div class="evo-review-items">'+(snap.activities.map(makeActivity).join("")||'<p class="note">Nenhuma atividade cadastrada.</p>')+'</div></section>'+
  '<section><h3>Sessões de estudo · '+snap.studies.length+'</h3><div class="evo-review-items">'+(snap.studies.map(makeStudy).join("")||'<p class="note">Nenhuma sessão cadastrada.</p>')+'</div></section>'+
- '<p class="note">'+n.unmarked+' registro(s) pendente(s). A ausência de registro não comprova falta de execução.</p>'+
+ '<p class="note">'+n.unmarked+' registro(s) pendente(s). Compromissos sem conclusão ao fim do dia são considerados na avaliação; confira os registros.</p>'+
  '<div class="modal-footer"><button class="btn ghost" data-s4="batchReview">← Voltar ao lote</button>'+
  '<button class="btn primary" data-s4="openEditableDay" data-date="'+A(date)+'">Abrir dia completo</button></div></div>');
 }
@@ -462,7 +490,7 @@ function batchReview(){
  C.openModal("Revisar dias pendentes",'<form id="s4-batch-finalize" class="section-stack evo-batch-panel">'+
  '<p class="note">Selecione cada data para conferir e corrigir seus registros. Os dias já terminaram. Os registros só se tornam definitivos após a confirmação.</p>'+
  '<div class="evo-batch-dates">'+dates.map(row).join("")+'</div>'+
- '<label class="evo-review-confirm"><input type="checkbox" name="reviewed" required><span><strong>Conferi os dias e autorizo o fechamento definitivo</strong><small>As pendências continuarão sem conclusão, e os registros serão preservados.</small></span></label>'+
+ '<label class="evo-review-confirm"><input type="checkbox" name="reviewed" required><span><strong>Conferi os dias e autorizo o fechamento definitivo</strong><small>As pendências serão consideradas na avaliação; os estados originais serão preservados.</small></span></label>'+
  '<div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button>'+
  '<button class="btn primary" type="submit">Confirmar '+dates.length+' revisão(ões)</button></div></form>');
 }
@@ -511,14 +539,14 @@ function finalize(date){
  if(older.length)throw Error("Finalize primeiro "+older.length+" dia(s) anterior(es) pendente(s), começando em "+older[0].split("-").reverse().join("/")+".");
  const snap=capture(date);
  snap.confirmed=now();
- const rating=datedRating(correctedSnapshot(snap),true); if(rating.quote)rememberQuote(rating.quote,date,"daily",rating.quote.group);snap.reviewRating=clone({profile:rating.profile,criteriaVersion:"5.79",kind:rating.kind,label:rating.label,description:rating.description,sections:rating.sections||[],rate:rating.rate,quote:rating.quote});
+ const rating=datedRating(correctedSnapshot(snap),true); if(rating.quote)rememberQuote(rating.quote,date,"daily",rating.quote.group);snap.reviewRating=clone({profile:rating.profile,criteriaVersion:"6.02",kind:rating.kind,label:rating.label,description:rating.description,sections:rating.sections||[],rate:rating.rate,quote:rating.quote});
  ev.closed[date]=clone(snap);
  if(!p.closedDays.includes(date))p.closedDays.push(date);
  ev.events||=[];ev.events.push({kind:"day_closed",date,at:snap.confirmed});
  awardMilestones();if(hardActive())awardCommandReward();
  const weekStart=periodStart("week",date),weekEnd=periodEnd("week",date);
  if(weekEnd<today()&&!pendingDates(add(weekEnd,1)).length&&!ev.weekRatings?.[weekStart]){
-  const profile=profileForDate(weekEnd)||mentorTone();const w=withProfile(profile,()=>mentorWeek(date,null,false,false));if(w.score!=null){ev.weekRatings||={};ev.weekRatings[weekStart]={score:w.score,profile,provisional:w.provisional,through:w.through,criteriaVersion:"5.79",confirmed:now()};}
+  const profile=profileForDate(weekEnd)||mentorTone();const w=withProfile(profile,()=>mentorWeek(date,null,false,false));if(w.score!=null){ev.weekRatings||={};ev.weekRatings[weekStart]={score:w.score,profile,provisional:w.provisional,through:w.through,criteriaVersion:"6.02",confirmed:now()};}
  }
  C.save();return snap;
 }
@@ -1270,13 +1298,15 @@ function taskHistory(end,live=false,snapshot=null){
    map.set(key,{...a,date:recurring(a)?snap.date:a.sourceDate||a.date||snap.date,occurrence:snap.date,key});
    const activity=(snap.activities||[]).find(q=>q.type==="task"&&q.id===a.id);
    const status=activity?.status||a.status;
+   if(recurring(a)&&assumedMiss(snap,{status}))map.get(key).occurrencePending=true;
    if(status==="done"&&!done.has(key))done.set(key,snap.date);
    if(confirmedMiss({status})&&(activity||recurring(a)||a.sourceDate===snap.date||a.dueDate===snap.date))missed.set(key,snap.date);
   }
   // A complete backlog snapshot is authoritative for outstanding nonrecurring tasks.
   if(Array.isArray(snap.taskContext))for(const [key,row] of map)if(!recurring(row)&&!done.has(key)&&!observed.has(key))map.delete(key);
  }
- for(const snap of closedRows(first(),end))if(!snapshot||snap.date!==snapshot.date)ingest(snap);
+ const history=!snapshot&&evaluationMode()==="current"?mentorRows(first(),end).rows.filter(s=>s.date<today()):closedRows(first(),end);
+ for(const snap of history)if(!snapshot||snap.date!==snapshot.date)ingest(snap);
  if(snapshot)ingest(snapshot);
  if(live&&end===today()&&!snapshot){
   for(const x of p.entries||[]){
@@ -1311,11 +1341,12 @@ function assessTasks(rows,from,end,final=true){
   const near=due&&due>effectiveEnd&&elapsedDays(effectiveEnd,due)<=2&&priority==="high"&&!x.completed;
   const factor=priority==="high"?1:priority==="medium"?.78:.55;
   const explicitMiss=!!x.missDate&&x.missDate>=from&&x.missDate<=effectiveEnd&&(!x.completed||x.completed>x.missDate);
-  const breach=late||dueNow&&(final||confirmedMiss(x)||explicitMiss)||ageBreach||explicitMiss;
+  const occurrencePending=!!x.occurrencePending&&!x.completed&&x.occurrence>=from&&x.occurrence<=effectiveEnd;
+  const breach=late||dueNow&&(final||confirmedMiss(x)||explicitMiss)||ageBreach||explicitMiss||occurrencePending;
   if(breach){
-   const severity=clamp01((late?Math.min(1,.68+overdueAge*.065):dueNow?.55:explicitMiss?.5:Math.min(.95,.32+(age-tolerance)*.09))*factor);
+   const severity=clamp01((late?Math.min(1,.68+overdueAge*.065):dueNow?.55:explicitMiss||occurrencePending?.5:Math.min(.95,.32+(age-tolerance)*.09))*factor);
    eligible.push({loss:severity,weight:priority==="high"?3:priority==="medium"?2:1});
-   issues.push({x,age,late,dueNow,ageBreach,explicitMiss,severity,overdueAge});
+   issues.push({x,age,late,dueNow,ageBreach,explicitMiss,occurrencePending,severity,overdueAge});
   }else if(x.completed&&(deadline||priority==="high"||priority==="medium"))eligible.push({loss:0,weight:priority==="high"?3:priority==="medium"?2:1});
   else if(dueNow)alerts.push({x,age});
   if(near||!due&&!x.completed&&Number.isFinite(cfg()[priority])&&age>=cfg()[priority]&&!ageBreach)alerts.push({x,age});
@@ -1330,7 +1361,8 @@ function taskAssessment(from,end,live=false){return assessTasks(taskHistory(end,
 function taskIssueText(i){
  const x=i.x,title="«"+(x.title||"Tarefa")+"»";
  if(i.late)return x.completed?title+" foi concluída "+i.overdueAge+" dia(s) após o prazo.":title+" está com o prazo vencido há "+i.overdueAge+" dia(s).";
- if(i.dueNow)return title+" vence hoje e ainda não foi concluída.";
+ if(i.dueNow)return title+" chegou ao prazo sem conclusão registrada.";
+ if(i.occurrencePending&&!i.explicitMiss)return title+" ficou sem conclusão registrada na ocorrência. Confira o registro.";
  if(i.explicitMiss)return title+" foi registrada como não realizada. Reserve tempo para resolvê-la.";
  return title+" está pendente há "+i.age+" dias"+(x.priority==="high"?", com prioridade alta":"")+". Reserve tempo para resolvê-la.";
 }
@@ -1357,12 +1389,11 @@ function executionAssessment(rows,previewDate=null){
    else if(["done","progress"].includes(a.status))st.missing++;
   }
  }
- const scoredFocus=rows.flatMap(snap=>{const ss=snap.studies||[];return (snap.activities||[]).filter(x=>x.type==="focus"&&(x.status!=="done"||!ss.some(q=>q.focusId===x.id&&q.status===x.status&&q.actualMin!=null)));});
- const focusRate=scoredFocus.length?scoredFocus.filter(x=>x.status==="done").length/scoredFocus.length:null;
+ const focusRate=focusAssessment(rows);
  const contextualHabits=habitContext(rows);
  let weighted=0,studyWeight=0,goalLinked=false;
  for(const snap of rows){
-  const final=previewDate instanceof Set?!previewDate.has(snap.date):snap.date!==previewDate,linked=actualGoalLinked(snap),trend=studyTrend(snap,undefined,final),credit=studyCredit(snap,trend,final);
+  const final=assessmentEnded(snap,!!snap.confirmed),linked=actualGoalLinked(snap),trend=studyTrend(snap,undefined,final),credit=studyCredit(snap,trend,final);
   if(linked)goalLinked=true;
   const w=linked?1.35:1;
   if(credit!==null){weighted+=w*credit;studyWeight+=w;}
@@ -1373,17 +1404,20 @@ function executionAssessment(rows,previewDate=null){
 function mentorWeek(date,cutoff=null,preview=false,reinterpret=evaluationMode()==="current"){
  const from=periodStart("week",date),to=periodEnd("week",date),natural=to<today()?to:today(),end=cutoff&&cutoff<natural?cutoff:natural,rows=closedRows(from,end),closedDays=rows.length;
  let live=false;
+ const unreviewed=reinterpret?mentorRows(from,end).rows.filter(s=>s.date<today()&&!ev.closed[s.date]):[];
+ if(unreviewed.length)rows.push(...unreviewed);
+ rows.sort((a,b)=>a.date.localeCompare(b.date));
  if(preview&&!cutoff&&end===today()&&from<=end&&!isClosed(end)&&hasCommitment(end)){
   const snap=capture(end);
   snap.activities=snap.activities.filter(a=>["done","notdone","moved"].includes(a.status));
-  snap.studies=snap.studies.filter(a=>["done","progress"].includes(a.status)&&(a.actualMin!=null||a.status==="done"));
+  snap.studies=snap.studies.filter(a=>["notdone","moved"].includes(a.status)||["done","progress"].includes(a.status)&&(a.actualMin!=null||a.status==="done"));
   snap.result.actualStudyMin=studyEvidence(snap.studies).actual;
   if(snap.activities.length||snap.studies.length){rows.push(snap);live=true;}
  }
  const last=rows.at(-1)?.date||end;
  const x=executionAssessment(rows,live?end:null),load=loadAssessment(last),tasks=taskAssessment(from,last,live);
  const {weight,rate}=weightedScore([[x.goalLinked?50:43,x.studyRate],[28,x.focusRate],[x.contextualHabits.weight,x.contextualHabits.rate],[8,load.rate],[tasks.weight,tasks.rate]]);
- const provisional=live||rows.length<5||x.h.unknown>0||x.f.unknown>0||x.st.missing>0||weight<70||load.rate===null||end<to;
+ const provisional=live||unreviewed.length>0||rows.length<5||x.h.unknown>0||x.f.unknown>0||x.st.missing>0||weight<70||load.rate===null||end<to;
  let score=rows.length&&weight?rate:null;
  if(score!==null&&provisional&&score>=96)score=95;
  if(score!==null&&score===100&&(x.h.miss||x.f.miss||tasks.issues.length))score=99;
@@ -1745,7 +1779,8 @@ function mentorIssues(current){
 // 5.67: longitudinal evaluation, separate from periodic grades.
 function mentorRows(from=first(),end=today()){
  const dates=new Set(Object.keys(ev.closed).filter(d=>d>=from&&d<=end));
- for(const x of studies.sessions||[])if(!x.archived&&x.date>=from&&x.date<=end&&(x.status!=="pending"||x.actualMin!=null))dates.add(x.date);
+ for(const x of studies.sessions||[])if(!x.archived&&x.date>=from&&x.date<=end&&(x.date<today()||x.status!=="pending"||x.actualMin!=null))dates.add(x.date);
+ for(let d=from;d<=end&&d<today();d=add(d,1))if(!isClosed(d)&&hasCommitment(d))dates.add(d);
  for(const key of Object.keys(p.records||{})){const d=key.slice(-10);if(validDate(d)&&d>=from&&d<=end)dates.add(d);}
  for(const d of Object.keys(p.dayPauses||{}))if(validDate(d)&&d>=from&&d<=end)dates.add(d);
  const rows=[],open=new Set();
@@ -1753,8 +1788,10 @@ function mentorRows(from=first(),end=today()){
   if(ev.closed[d]){rows.push(correctedSnapshot(ev.closed[d]));continue;}
   if(isClosed(d))continue;
   const snap=correctedSnapshot(capture(d));
-  snap.activities=snap.activities.filter(a=>["done","notdone","moved"].includes(a.status)||(a.actualMin!=null&&a.recordedAt));
-  snap.studies=snap.studies.filter(a=>a.actualMin!=null||["done","notdone","progress"].includes(a.status));
+  if(d>=today()){
+   snap.activities=snap.activities.filter(a=>["done","notdone","moved"].includes(a.status)||(a.actualMin!=null&&a.recordedAt));
+   snap.studies=snap.studies.filter(a=>a.actualMin!=null||["done","notdone","moved","progress"].includes(a.status));
+  }
   // Do not infer historical availability or goal from current settings.
   if(d<today()){snap.availability=null;snap.availableMin=null;snap.goal=null;snap.pause=p.dayPauses[d]?clone(p.dayPauses[d]):null;}
   snap.result.actualStudyMin=studyEvidence(snap.studies).actual;
@@ -1763,7 +1800,7 @@ function mentorRows(from=first(),end=today()){
  return {rows,open};
 }
 function mentorExecution(rows,open){
- const known=rows.map(s=>({...s,activities:(s.activities||[]).filter(a=>["done","notdone","moved"].includes(a.status))}));
+ const known=rows.map(s=>({...s,activities:(s.activities||[]).filter(a=>["done","notdone","moved"].includes(a.status)||assumedMiss(s,a))}));
  return executionAssessment(known,open);
 }
 function restContext(rows,open,end){
@@ -1793,7 +1830,7 @@ function mentorOverall(end=today(),from=first()){
  const mix=(a,b)=>a==null?b:b==null?a:a*.4+b*.6;
  const studyRate=mix(x.studyRate,recent.studyRate),focusRate=mix(x.focusRate,recent.focusRate),habitRate=mix(x.contextualHabits.rate,recent.contextualHabits.rate);
  const {rate,weight}=weightedScore([[x.goalLinked?50:43,studyRate],[28,focusRate],[recent.contextualHabits.weight,habitRate],[8,load.rate],[recentTasks.weight,mix(tasks.rate,recentTasks.rate)],[12,rest.rate]]);
- const evidence=rows.some(s=>(s.activities||[]).some(a=>["done","notdone","moved"].includes(a.status))||studyEvidence(s.studies).rows.length)||tasks.rate!==null;
+ const evidence=x.focusRate!==null||x.studyRate!==null||x.contextualHabits.rate!==null||tasks.rate!==null;
  const historicalGrades=evaluationMode()==="historical"?rows.filter(s=>!open.has(s.date)).map(s=>originalRating(s,true).rate).filter(Number.isFinite):[];
  const score=evaluationMode()==="historical"&&rows.some(s=>!open.has(s.date))?(historicalGrades.length?Math.round(historicalGrades.reduce((a,b)=>a+b,0)/historicalGrades.length):null):evidence&&weight?rate:null;
  return {from,to:end,through:last,rows,open,days:rows.length-open.size,live:open.size>0,score,provisional:open.size>0||rows.length<5||x.st.missing>0,execution:x,recent,load,rest,tasksAssessment:recentTasks,allTasksAssessment:tasks,focus:x.f.total,doneFocus:x.f.done,study:x.st.total,studiesDone:x.st.done,studyMin:rows.reduce((n,s)=>n+actualStudy(s),0),habits:x.h.total,habitsDone:x.h.done};
@@ -1869,7 +1906,7 @@ function storedDailyGrade(s){return displayRating(s,true).rate;}
 function periodGrade(from,to,rows,open,kind=""){
  if(kind==="week"||periodStart("week",from)===from&&periodEnd("week",from)===to)return mentorWeek(from,to<periodEnd("week",from)&&to!==today()?to:null,to===today()).score;
  if(from===to&&open.has(from)){const day=rows.find(s=>s.date===from);return day?displayRating(day,false).rate:null;}
- const rated=rows.filter(s=>!open.has(s.date)).map(s=>storedDailyGrade(s)).filter(Number.isFinite);
+ const rated=rows.filter(s=>!open.has(s.date)||s.date<today()&&evaluationMode()==="current").map(s=>open.has(s.date)?displayRating(s,false).rate:storedDailyGrade(s)).filter(Number.isFinite);
  return rated.length?Math.round(rated.reduce((a,b)=>a+b,0)/rated.length):null;
 }
 function mentorPeriod(from,to,kind=""){

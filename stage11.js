@@ -336,6 +336,6 @@ document.addEventListener("click",ev=>{const b=ev.target.closest?.("[data-profil
  else if(b.dataset.profileAct==="group"){studyFilter.group=b.dataset.value;C.render();}
  else if(b.dataset.profileAct==="timerMore"){timerFilter.limit+=40;profileRefresh("timer");}
 });
-window.OrbitaOrganize={release:"20261201-v6-01-historico-acoes",decorate,profileGoals,profileStudies,profileTimer,mobileStudyDrop,dismissOverlay:()=>closeMenu(true),inspect:{queryRows,defaults,studyRows,setPins,goalRows,studyDuration}};
+window.OrbitaOrganize={release:"20261203-v6-02-avaliacao-coerente",decorate,profileGoals,profileStudies,profileTimer,mobileStudyDrop,dismissOverlay:()=>closeMenu(true),inspect:{queryRows,defaults,studyRows,setPins,goalRows,studyDuration}};
 C.render();
 })();

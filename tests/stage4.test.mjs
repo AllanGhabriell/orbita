@@ -296,8 +296,9 @@ const focusMiss=structuredClone(noMiss);focusMiss.activities[0].status="notdone"
 assert.ok(V.reviewTone(focusMiss).rate<fairRate.rate,"foco perdido pesa mais");
 const studyMiss=structuredClone(noMiss);studyMiss.studies[0].status="notdone";studyMiss.studies[0].actualMin=0;
 const sameActual=structuredClone(noMiss);sameActual.studies.push({id:"unused",status:"pending",plannedMin:90,actualMin:null});
-assert.equal(V.dailyModel(sameActual,true).studyRate,V.dailyModel(noMiss,true).studyRate,"adicionar previsão não altera avaliação");
-assert.equal(V.dailyModel(sameActual,true).rate,V.dailyModel(noMiss,true).rate);
+assert.equal(V.dailyModel(sameActual,false).studyRate,V.dailyModel(noMiss,false).studyRate,"previsão ainda aberta não reduz nota");
+assert.ok(V.dailyModel(sameActual,true).studyRate<V.dailyModel(noMiss,true).studyRate,"compromisso não cumprido após término reduz nota");
+assert.ok(V.dailyModel(sameActual,true).rate<V.dailyModel(noMiss,true).rate);
 const partial=structuredClone(studyMiss);partial.studies[0].status="progress";partial.studies[0].actualMin=45;
 assert.ok(V.studyCredit(partial,{baseline:{average:240}},true)>=V.studyCredit(studyMiss,{baseline:{average:240}},true));
 const taskMiss=structuredClone(noMiss);taskMiss.activities.push({id:"due",type:"task",title:"Entregar atividade",dueDate:date,status:"notdone"});

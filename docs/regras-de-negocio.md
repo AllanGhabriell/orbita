@@ -9,7 +9,7 @@
 
 - Revisão provisória não equivale a conclusão definitiva. Novas confirmações preservam a avaliação original junto ao snapshot; registros antigos sem avaliação armazenada exibem análise retrospectiva identificada, sem reescrever o histórico. A confirmação individual e em lote mantém os registros ausentes como ausentes. Relatórios usam dados reais e distinguem registros faltantes. Relatório para o Conselho factual, sem alterar registros.
 
-- Histórico não inventa datas de criação nem converte ausência de registro em falha. A carga usa o cálculo existente, evitando duplicação de focos vinculados a estudos.
+- Histórico não inventa datas de criação nem converte ausência de registro em fato confirmado. O Orientador pode avaliar provisoriamente compromissos sem conclusão depois do término do dia, sem reescrever o registro. A carga usa o cálculo existente, evitando duplicação de focos vinculados a estudos.
 
 consulta diária usa data de criação efetivamente conhecida e data registrada de conclusão (quando não disponível, data da ocorrência). Não deduzir data de criação a partir da data planejada. Atividades de datas finalizadas continuam somente leitura. As opções de exibição não alteram conteúdo ou avaliação.
 
@@ -21,9 +21,9 @@ remoção de conteúdo editável não recorrente sem vínculo protegido preserva
 - Exclusão de conteúdo deve preservar evidência mínima quando aplicável e não expor novamente conteúdo removido. Snapshots protegidos não podem ser redigidos sem projeto autorizado de migração. Consulte [dados](dados-e-sincronizacao.md).
 
 ## Avaliação
-previsões das sessões permanecem consultáveis, sem determinar avaliação. Considerar tempo efetivo, histórico comparável e disponibilidade; estudo parcial registrado é trabalho real. Ausência de duração não comprova falha. Focos, rotinas e secundárias conservam seus critérios; foco vinculado não cumprido continua avaliado. Notas definitivas armazenadas permanecem imutáveis; novos fechamentos usam nova versão. Não recuperar sessões excluídas retroativamente.
+previsões das sessões permanecem consultáveis; não determinar avaliação apenas pelo volume previsto. Considerar tempo efetivo, histórico comparável, disponibilidade e compromissos não cumpridos; estudo parcial registrado é trabalho real. Ausência de duração de sessão concluída não comprova falha. Consultar [Orientador](orientador.md) para avaliação de pendências após o término. Focos, rotinas e secundárias conservam seus critérios; foco vinculado não cumprido continua avaliado. Notas definitivas armazenadas permanecem imutáveis; novos fechamentos usam nova versão. Não recuperar sessões excluídas retroativamente.
 
-avaliação geral longitudinal e avaliação periódica independentes. O motor usa evidências de todo o histórico, diferencia recuperação de recorrência e não penaliza automaticamente descanso, pausa, ausência de registro ou vagas de estudo planejadas. Consulta não escreve notas nem snapshots. Não inferir disponibilidade, objetivo vigente ou justificativa a partir de dados posteriores. Não exigir jornada excessiva.
+avaliação geral longitudinal e avaliação periódica independentes. O motor usa evidências de todo o histórico, diferencia recuperação de recorrência e não penaliza automaticamente descanso, pausa, ausência de registro sem compromisso ou vagas futuras de estudo planejadas. Consulta não escreve notas nem snapshots. Não inferir disponibilidade, objetivo vigente ou justificativa a partir de dados posteriores. Não exigir jornada excessiva.
 Veja [Orientador](orientador.md) para os contratos de avaliação, comunicação e personalidades.
 
 ## Responsabilidade das áreas

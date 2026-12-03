@@ -1,3 +1,9 @@
+# 6.02 — coerência da avaliação do Orientador
+
+- Avaliação de compromissos não concluídos após o término da data, sem aguardar revisão; falha explícita pesa imediatamente, esforço parcial preservado. Estudo comparado com histórico e compromissos efetivamente não cumpridos; previsão futura e descanso legítimo não são penalizados.
+- Perspectiva atual inclui dias anteriores ainda em revisão; notas definitivas e estados originais permanecem intactos. Regras dos perfis mantêm rigor distinto. Sem mudança de esquema ou interface do Início.
+- Testes isolados de regressão e consistência do motor; CI completo e Pages exigem verificação independente.
+
 # 6.01 — histórico de ações (candidato)
 
 - Motor transversal de desfazer/refazer no computador e oferta móvel de 10 segundos exclusivamente após exclusão efetiva e reversível; criação, edição e arquivamento sem oferta móvel.
