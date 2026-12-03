@@ -8,6 +8,8 @@ Mural independente e ajustável; texto não sobrepõe observações nem imagens.
 
 Tom de acordo com personalidade. Diagnósticos específicos, objetivos e proporcionais; não atacar a pessoa. Não revelar fórmulas, pesos, limiares, tolerâncias, lógica de penalização ou seleção de frases, nem em explicações motivacionais. Citações autênticas com fonte, distintas da análise de dados. Configurações apresentam escolhas e ações, não explicações do motor.
 
+A fala diária fica visível fora dos detalhes recolhíveis; indicadores de desempenho geral ficam em linha própria, separados do discurso e da citação. Não criar novos controles ou alterar o Início.
+
 Na avaliação diária, o cabeçalho inteiro (título, estado, classificação, nota e barra) expande ou recolhe a análise, por clique ou teclado. Usar chevron discreto, citação sempre visível e diagnósticos agrupados por assunto; recomendações iguais devem aparecer uma única vez.
 - Tipografia e proporção consistentes com Início. Compactar com hierarquia e agrupamento, não miniaturizar. Preferir ação essencial visível, detalhe sob demanda, menus contextuais e componentes existentes; não criar ícones decorativos.
 - Menus de ações com aproximadamente quatro ações principais quando aplicáveis, um submenu por afinidade, perigo diferenciado, foco e toque; sem ações inventadas para preencher quantidade. Abrir submenu lateral quando couber, expansível em telas menores. Ver [preferências do proprietário](preferencias-do-proprietario.md).

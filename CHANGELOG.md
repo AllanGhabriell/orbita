@@ -1,3 +1,9 @@
+# 6.03 — Orientador narrativo e trajetória
+
+- Feedback do fechamento relaciona a execução aos dias anteriores; fala visível, fatos e citações separados. Catálogo inicial de 25 eventos e 148 falas autorais; seleção estável e persistência nos novos fechamentos.
+- Avaliação geral distingue evolução, regressão, recuperação, constância, inatividade e contexto; alterações de nota longitudinal dependem de evidência comparável, sem transformar recorde em obrigação ou reescrever avaliações definitivas.
+- Indicadores históricos separados do discurso. Sem alterações de esquema ou layout do Início.
+
 # 6.02 — coerência da avaliação do Orientador
 
 - Avaliação de compromissos não concluídos após o término da data, sem aguardar revisão; falha explícita pesa imediatamente, esforço parcial preservado. Estudo comparado com histórico e compromissos efetivamente não cumpridos; previsão futura e descanso legítimo não são penalizados.
