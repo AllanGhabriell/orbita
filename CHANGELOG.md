@@ -1,5 +1,10 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.06 — 03/12/2026
+- Parecer geral desenvolvido com fatos históricos, evolução, compromissos e orientação por perfil; recomendação de orientador deslocada para o fim da seção.
+- Histórico de metas confirmadas, comparação de mudanças na mesma semana e sincronização de eventos; sem recalcular notas ou alterar snapshots.
+- Falas autorais mais diferenciadas e referências científicas no Sobre, com limites da evidência.
+
 - Acompanhamento de pausas, duração da sessão, encerramentos parciais e retomadas; observações por matéria e contexto opcional no fechamento.
 - Memória de orientações efetivamente apresentadas, alternância de assuntos, recorrência, recuperação e intensificação contextual. 108 falas autorais adicionais para quatro perfis, sem atribuições falsas.
 - Ajuste longitudinal conservador para recorrência corroborada; descanso, contexto, dados ausentes e avaliações definitivas preservados. Registro de eventos e memória sincronizável, sem alterações estruturais na tela Início.

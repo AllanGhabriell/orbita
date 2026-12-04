@@ -16,3 +16,10 @@ As pesquisas fundamentam princípios, não validam pesos, limiares, notas ou pro
 A interface mostra evidências e orientações. Consulte orientador.md. Os parâmetros exatos estão no código e nos testes; não os reproduza em documentação pública.
 
 
+
+## Motivação, confronto e autonomia
+- Howard et al. (2021), Student Motivation and Associated Outcomes: https://doi.org/10.1177/1745691620966789
+- Leach & Cidam (2015), When is shame linked to constructive approach orientation?: https://doi.org/10.1037/pspa0000037
+- Putwain & Remedios (2014), The scare tactic: https://doi.org/10.1037/spq0000048
+- Bureau et al. (2022), Pathways to Student Motivation: https://doi.org/10.3102/00346543211042426
+Vergonha diante de falha reparável pode se associar a respostas construtivas, mas isso não equivale a comprovar eficácia da humilhação deliberada. Ameaças frequentes podem prejudicar motivação e desempenho. A linguagem confrontadora permanece dirigida a comportamentos comprovados e próximos passos viáveis.

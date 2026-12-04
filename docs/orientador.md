@@ -70,3 +70,6 @@ Citações separadas do diagnóstico: trechos reais de obras identificadas, auto
 Registros anteriores à captura de goalId e taskContext têm informação histórica mais limitada. Não reescrever snapshots antigos nem inferir ligações atuais retroativamente.
 - evaluationMode, originalRating/currentRating/displayRating, mentorOverall/mentorRows e quoteLedger em stage4; stage5 merge; stage7 intervenções; stage9 relatório.
 - Testes: stage4, mentor-live, mentor-longitudinal, boss-personality, backstage, browser-boss-personality, correction-integration.
+
+### Parecer geral e compromissos
+O parecer geral apresenta fatos dos dias finalizados, contexto dos registros em andamento, evolução, dificuldades confirmadas e próximos passos em linguagem específica do perfil. Não substitui a fala diária nem altera a avaliação. Mudanças de compromisso semanal confirmadas são preservadas em histórico mesclável entre dispositivos; repetir a mesma meta ou mover o seletor não cria evento. Comparar alterações da mesma semana, sem presumir motivo nem reconstruir dados inexistentes. O perfil Implacável utiliza ordens e confrontação incisiva dirigida à execução; não degrada o estudante. A recomendação de perfil fica no fim da seção Orientador. Sobre reúne fontes científicas e seus limites.

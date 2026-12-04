@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const src=readFileSync(new URL("../stage4.js",import.meta.url),"utf8");
+const ev={mentor:{},settings:{}},day="2026-12-03",today=()=>day,add=(d,n)=>{const x=new Date(d+"T00:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
+const api=new Function("ev","today","add","fmt","labelMinutes","actualStudy","confirmedMiss","E","A",src.slice(src.indexOf("function mentorVoiceIndex("),src.indexOf("function mentorPanel(){"))+";return {recordCommitment,commitmentHistory,commitmentFeedback,overallFeedback,scientificFoundations};")(ev,today,add,x=>x,x=>x+" min",r=>r.minutes||0,a=>a.status==="notdone",String,String);
+const g=(target,at,weekStart="2026-12-06")=>({target,weekStart,createdAt:day+"T"+at+":00Z"});
+assert.ok(api.recordCommitment(g(85,"10:00")));assert.ok(!api.recordCommitment(g(85,"10:10")));assert.equal(api.commitmentHistory().length,1);
+assert.ok(api.recordCommitment(g(80,"11:00")));assert.match(api.commitmentFeedback(day,"hard"),/85% para 80%/);
+assert.ok(api.recordCommitment(g(75,"12:00")));assert.match(api.commitmentFeedback(day,"hard"),/renegociando/);
+assert.equal(new Set(["gentle","firm","strict","hard"].map(p=>api.commitmentFeedback(day,p))).size,4);
+assert.equal(api.commitmentHistory("2026-12-02").length,0);
+assert.ok(api.recordCommitment(g(80,"13:00","2026-12-13")));assert.equal(api.commitmentFeedback(day,"hard"),"");assert.equal(Object.keys(ev.mentor.goalHistory).length,4);
+const d={current:{rows:[{date:"2026-12-01",minutes:90,studies:[{status:"done"}],activities:[{type:"focus",status:"done"},{type:"focus",status:"notdone"}]},{date:day,minutes:600}],open:new Set([day]),live:true},positives:[],problems:[],attention:[]};
+const before=JSON.stringify(d.current.rows);const result=api.overallFeedback(d,"hard").join(" ");assert.match(result,/90 min/);assert.doesNotMatch(result,/600 min/);assert.match(result,/1 foram cumpridos e 1 ficaram/);assert.match(result,/andamento/);assert.equal(JSON.stringify(d.current.rows),before);
+assert.match(api.scientificFoundations(),/10.1037\/pspa0000037/);assert.match(api.scientificFoundations(),/não validam/);
+assert.ok(src.indexOf('mentorConsultPanel()+mentorWeeklyPanel(d.weekly)')<src.indexOf("+'</div>'+bossSuggestion()")||src.includes("+'</div>'+bossSuggestion()")||src.includes("</button></div>'+bossSuggestion()"));
+console.log("Parecer longitudinal, alterações de compromisso, fontes e preservação dos fatos.");

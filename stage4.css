@@ -582,3 +582,6 @@ body.motion-off .s4-seasonal-preview-motion{animation:none}
 .evo-finish-hero .evo-daily-narrative{font-size:13px;color:var(--text);line-height:1.6;font-weight:500;margin:12px 0 3px;overflow-wrap:anywhere}
 .evo-mentor-facts{color:var(--muted);font-size:12px;line-height:1.5;margin:0;padding:4px 0;overflow-wrap:anywhere}
 .evo-boss-verdict p{font-weight:500;line-height:1.6}
+
+/* 6.06 — longitudinal review and references */
+.evo-mentor-long-feedback{border-top:1px solid var(--line,rgba(128,128,128,.22));padding:14px 0 6px;min-width:0;overflow-wrap:anywhere}.evo-mentor-long-feedback h3{margin:0 0 8px;font-size:1rem}.evo-mentor-long-feedback p{line-height:1.6;margin:0 0 10px}.evo-mentor-section>.s4-boss-suggestion{margin-top:12px;min-width:0}.s4-scientific-foundations article{padding:10px 0;border-bottom:1px solid var(--line,rgba(128,128,128,.22));overflow-wrap:anywhere}.s4-scientific-foundations article:last-child{border-bottom:0}.s4-scientific-foundations article p{margin:5px 0}
