@@ -57,6 +57,27 @@ try{
   await click('.orb-area-tabs [data-s3="openMethods"]');assert.ok(await page.$(".org-panel"));
   await click('.orb-area-tabs [data-section-route="organizar"]');assert.ok(await page.$(".org-panel"));
   await click(nav+'[data-nav="perfil"]');assert.ok(await page.$(".profile-goals"));
+  // Real rendering of the feedback centre and explicit read acknowledgement.
+  await page.evaluate(()=>{
+   const C=window.OrbitaCore,m=C.state.evolution.mentor,week=C.addDays(C.firstDayOfWeek(C.today()),7);
+   const goal=(target,t)=>({target,weekStart:week,weekEnd:C.addDays(week,6),profile:"firm",scoringVersion:5,createdAt:C.today()+"T"+t+":00Z"});
+   const a=goal(85,"08:00"),b=goal(80,"09:00");m.goal=b;m.goalHistory={first:a,second:b};C.state.evolution.settings.mentorEnabled=true;C.state.evolution.settings.strictness="firm";C.save();C.go("evolucao");
+  });
+  await page.waitForSelector(".s4-feedback-center[open] .s4-feedback-speech",{visible:true});
+  assert.ok(await page.$(".s4-feedback-heading .s4-boss-robot"));
+  assert.equal(await page.$(".evo-mentor-long-feedback"),null);
+  const readBefore=await page.evaluate(()=>Object.keys(window.OrbitaCore.state.evolution.mentor.feedbackRead||{}).length);
+  await click('.s4-feedback-tab[data-key="commitment"]');
+  assert.match(await page.$eval(".s4-feedback-speech",n=>n.textContent),/compromisso/i);
+  assert.doesNotMatch(await page.$eval(".s4-feedback-speech",n=>n.textContent),/85%|80%/);
+  await click('[data-s4="mentorFeedbackRead"]');
+  assert.equal(await page.evaluate(()=>Object.keys(window.OrbitaCore.state.evolution.mentor.feedbackRead||{}).length),readBefore+1);
+  assert.match(await page.$eval(".s4-feedback-read",n=>n.textContent),/Consultada/);
+  await page.evaluate(()=>window.OrbitaCore.render());
+  assert.match(await page.$eval(".s4-feedback-read",n=>n.textContent),/Consultada/);
+  await click(".s4-feedback-center>summary");assert.equal(await page.$eval(".s4-feedback-center",n=>n.open),false);
+  await click(".s4-feedback-center>summary");assert.equal(await page.$eval(".s4-feedback-center",n=>n.open),true);
+
   await click('.orb-area-tabs [data-s4="viewStats"]');assert.ok(await page.$("#evo-boss-statistics"));
   await click('.orb-area-tabs [data-s3="studyStats"]');assert.ok(await page.$(".study-profile-panel"));
   assert.equal(await page.$eval("#view",n=>n.dataset.appLoad||""),"");

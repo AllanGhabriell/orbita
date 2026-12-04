@@ -1,5 +1,10 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.08 — 03/12/2026
+- Central de orientações recolhível com navegação manual, leitura individual e feedbacks separados por assunto; linguagem objetiva e próxima do perfil ativo.
+- Observações de compromissos e reorganização repetida de sessões, sem mudança de notas, critérios ou snapshots. Consultas estatísticas preservadas; removida redundância do parecer geral.
+- Registro de leitura mesclável e nova validação de release e regressão da central.
+
 ## 6.07 — 03/12/2026
 - Correção de abertura: alinhamento de todos os módulos, incluindo mobile.js, sem limpar dados locais.
 - Instalação do cache verifica inicializador e módulos protegidos antes de ativar; falha preserva cache anterior. Diagnóstico de abertura e tentativa segura.

@@ -2201,49 +2201,115 @@ function recordCommitment(goal){
 function commitmentFeedback(day,profile){
  const history=commitmentHistory(day),i=mentorVoiceIndex(profile);
  if(history.length<2)return "";
- const prev=history.at(-2),last=history.at(-1),changes=history.length-1;
- const downs=history.slice(1).filter((g,j)=>g.target<history[j].target).length;
- const facts="Nesta meta semanal, você alterou o compromisso "+changes+" vez(es). A última mudança foi de "+prev.target+"% para "+last.target+"%. ";
- if(last.target<prev.target){
-  const recurrent=downs>=2;
-  return facts+(recurrent?[
-   "Houve reduções sucessivas. Encontre uma meta que respeite sua rotina e permita avançar sem perder a confiança.",
-   "As reduções se repetiram. Distinga uma mudança real de circunstâncias de uma meta que precisa de melhor execução.",
-   "Você vem reduzindo o compromisso que assumiu. Explique a mudança pelo contexto e estabeleça uma estratégia concreta para cumpri-lo.",
-   "Você está renegociando uma obrigação que você mesmo estabeleceu. Se as condições não mudaram, baixar a meta não corrige a execução. Chega de mudanças sem direção: defina um compromisso viável e cumpra-o."
-  ][i]:[
-   "Ajustes podem ajudar a encontrar um ritmo realista. Preserve o compromisso com sua evolução.",
-   "Confira se a redução corresponde às suas condições atuais e mantenha a meta sob acompanhamento.",
-   "Você diminuiu sua própria exigência. Certifique-se de que há uma razão concreta para isso.",
-   "Atenção ao compromisso: você reduziu a meta que assumiu. Não confunda ajustar as condições com cumprir a missão. Execute o que é viável."
-  ][i]);
- }
- return facts+[
-  "Você elevou sua meta. Dê um passo de cada vez e preserve a recuperação.",
-  "A exigência aumentou. Confira se o novo compromisso é compatível com sua rotina.",
-  "A meta aumentou. Agora transforme a ambição em execução consistente.",
-  "Compromisso elevado. O número é apenas uma declaração. Sustente-o com entregas viáveis e descanso necessário."
+ const last=history.at(-1),prev=history.at(-2),repeated=history.length>=3,down=last.target<prev.target;
+ if(repeated)return [
+  "Você tem revisto seu compromisso com frequência. Escolha uma meta que caiba na sua rotina e procure sustentá-la.",
+  "Seu compromisso mudou repetidamente. Diferencie uma necessidade real de ajuste de um plano que precisa de melhor execução.",
+  "Você vem renegociando o que decidiu. Estabeleça um compromisso viável e mantenha a direção, salvo mudanças reais de circunstâncias.",
+  "Você altera repetidamente o compromisso que assumiu. Se as condições permanecem, renegociar não substitui executar. Defina uma meta viável e cumpra-a."
+ ][i];
+ return down?[
+  "Você reduziu seu compromisso. Confira se ele corresponde à sua realidade e mantenha a continuidade.",
+  "Você ajustou sua meta para baixo. Verifique o contexto e prepare um plano que consiga cumprir.",
+  "Você reduziu o compromisso que assumiu. Confirme que o ajuste é necessário e organize a execução.",
+  "Compromisso reduzido. Se houve mudança de condições, ajuste o plano; caso contrário, corrija a execução."
+ ][i]:[
+  "Você elevou seu compromisso. Avance aos poucos, respeitando seu ritmo.",
+  "Você elevou sua meta. Confira se consegue sustentá-la na rotina.",
+  "Você aumentou sua exigência. Transforme essa ambição em execução consistente.",
+  "Compromisso elevado. Sustente-o com entregas viáveis, sem sacrificar a recuperação."
  ][i];
 }
-function overallFeedback(d,profile,day=today()){
- const x=d.current,i=mentorVoiceIndex(profile),parts=[];
- const closed=x.rows.filter(r=>!x.open.has(r.date));
- const recent=closed.filter(r=>r.date>=add(day,-13));
- if(!closed.length){
-  parts.push(["Vamos construir sua trajetória aos poucos. Ainda não há dias finalizados suficientes para conhecer seu ritmo.","Ainda não há dias finalizados para avaliar a trajetória. Registre a execução e as circunstâncias.","Quero conhecer sua rotina por registros concretos. Finalize os dias para que o acompanhamento tenha fundamento.","Relatório inicial: faltam dias finalizados. Sem fatos, não há diagnóstico. Registre a execução."][i]);
- }else{
-  const sessions=closed.flatMap(r=>r.studies||[]),done=sessions.filter(s=>s.status==="done").length;
-  const focuses=closed.flatMap(r=>r.activities||[]).filter(a=>a.type==="focus"),completed=focuses.filter(a=>a.status==="done").length,misses=focuses.filter(confirmedMiss).length;
-  parts.push("Desde "+fmt(closed[0].date,false)+", acompanho "+closed.length+" dia(s) finalizado(s), com "+done+" sessões concluídas e "+labelMinutes(closed.reduce((n,r)=>n+actualStudy(r),0))+" de estudo registrado."+((completed+misses)?" Dos focos com resultado confirmado, "+completed+" foram cumpridos e "+misses+" ficaram por realizar.":""));
-  const good=d.positives.find(v=>v.description),problem=d.problems.find(v=>v.description),other=d.attention.find(v=>v.title==="Organização das sessões"||v.title==="Ritmo por matéria");
-  if(good)parts.push(["Há progresso que merece reconhecimento. ","Há evidência de evolução. ","Há avanço concreto, mas ele precisa de continuidade. ","Avanço registrado. Mérito comprovado, não missão encerrada. "][i]+good.description);
-  if(problem)parts.push(["Podemos trabalhar neste ponto sem perder de vista o que já melhorou. ","O ponto que merece maior atenção é o seguinte. ","Vou cobrar uma resposta concreta para este problema. ","Correção prioritária. Seu planejamento precisa aparecer na execução. "][i]+problem.description+" "+(problem.action||""));
-  if(other&&!d.coaching?.topic?.match(/pauses|partial/))parts.push(other.description+" "+other.action);
-  if(recent.length)parts.push("Nos últimos 14 dias, há "+recent.length+" dia(s) finalizado(s) no histórico. "+["Valorize os avanços e escolha um próximo passo possível. O estudo abre oportunidades, sem exigir perfeição.","Use os registros para ajustar a rotina. O objetivo é transformar intenção em constância.","Não viva de bons dias isolados. Estabeleça uma rotina que sustente seu objetivo e verifique o resultado.","Ambição sem execução não entrega resultado. A próxima missão é consolidar a disciplina: cumpra os compromissos viáveis, proteja a recuperação e apresente resultados."][i]);
+// Match only recorded creation/removal of the same sessions. Undo markers and ordinary rescheduling are not failures.
+function planningFeedback(events,day){
+ const recent=events.filter(e=>typeof e.at==="string"&&e.at.slice(0,10)>=add(day,-29)&&e.at.slice(0,10)<=day).sort((a,b)=>a.at.localeCompare(b.at));
+ const afterUndo=recent.slice(recent.map(e=>e.kind).lastIndexOf("planner_undo")+1),created=new Set(),removed=new Set();let batches=0;
+ for(const e of afterUndo){
+  const ids=["sessions_created","sessions_batch_scheduled","planner_created"].includes(e.kind)?e.ids:e.kind==="planner_session_copied"?[e.copyId]:e.kind==="session_copied"?[e.toId]:null;
+  if(Array.isArray(ids))for(const id of ids)if(typeof id==="string")created.add(id);
+  if(e.kind==="planner_removed"||e.kind==="session_deleted"){
+   const matched=(e.kind==="planner_removed"&&Array.isArray(e.ids)?e.ids:[e.sessionId]).filter(id=>created.has(id)&&!removed.has(id));
+   if(matched.length){batches++;for(const id of matched)removed.add(id);}
+  }
  }
- const commitment=commitmentFeedback(day,profile);if(commitment)parts.push(commitment);
- if(x.live)parts.push("Os registros em andamento ainda podem mudar e não são tratados como conclusões definitivas neste parecer.");
- return parts;
+ return batches>=2&&removed.size>=2?{batches,removed:removed.size}:null;
+}
+function overallFeedback(d,profile,day=today(),events=[]){
+ const i=mentorVoiceIndex(profile),x=d.current,closed=x.rows.filter(r=>!x.open.has(r.date)),cards=[],used=new Set();
+ const voice4=lines=>lines[i],addCard=(key,kind,title,body,action,revision="1")=>{
+  if(used.has(key)||!body||!action)return;used.add(key);
+  cards.push({key,kind,title,body,action,revision:String(revision)});
+ };
+ const has=(key,list)=>list.some(v=>v.key===key||v.title===key);
+ const problems=d.problems||[],attention=d.attention||[],positive=d.positives||[],more=d.more||[];
+ const recentMiss=closed.filter(r=>r.date>=add(day,-29)).flatMap(r=>r.activities||[]).filter(a=>a.type==="focus"&&a.status==="notdone");
+ const openMiss=x.rows.filter(r=>x.open.has(r.date)).flatMap(r=>r.activities||[]).filter(a=>a.type==="focus"&&a.status==="notdone");
+ if(recentMiss.length||openMiss.length){
+  const repeated=recentMiss.length+openMiss.length>=2;
+  addCard("focus","improve","Cumpra suas prioridades",voice4([
+   "Há compromissos importantes que ficaram por fazer. Vale organizar o dia em torno das prioridades que você escolheu.",
+   "Você deixou prioridades sem realizar. O estudo precisa caminhar junto com os demais compromissos.",
+   "Você definiu prioridades e deixou parte delas por cumprir. Quero que organize sua execução antes de assumir novas tarefas.",
+   "Você estabeleceu prioridades e não as cumpriu. Não trate como opcional aquilo que você declarou essencial."
+  ]),voice4(["Escolha a próxima prioridade viável e reserve tempo para ela.","Comece pela próxima prioridade e proteja seu horário.","Reserve horário para a próxima prioridade e execute.","Defina a próxima prioridade. Proteja o horário e entregue."]),repeated?"repeated-"+(recentMiss.length+openMiss.length):"single");
+ }
+ const task=problems.find(v=>v.key==="tasks");
+ if(task)addCard("tasks","improve","Resolva as pendências",voice4(["Algumas responsabilidades precisam de atenção. Comece pelo que está atrasado ou mais urgente.","Há pendências importantes que merecem uma resposta concreta.","Você precisa assumir o controle das responsabilidades pendentes.","Pendências importantes exigem ação. Não adie indefinidamente o que já assumiu."]),voice4(["Escolha uma pendência e reserve um bloco viável.","Priorize o prazo mais urgente e execute o próximo passo.","Reserve um horário para resolver a pendência prioritária.","Identifique a pendência mais urgente. Execute o próximo passo."]));
+ const habits=problems.filter(v=>v.key?.startsWith("habit-"));
+ if(habits.length){
+  const habit=habits[0],name=habit.title;
+  addCard("habits","improve","Fortaleça suas rotinas",voice4(["Sua rotina de "+name+" merece atenção. Vamos encontrar um horário que facilite a continuidade.","Você tem encontrado dificuldade para manter "+name+". Ajuste o contexto da próxima ocorrência.","A rotina "+name+" precisa de mais consistência. Prepare a execução com antecedência.","A rotina "+name+" exige correção. Prepare-se para cumprir o próximo compromisso viável."]),voice4(["Prepare o próximo horário.","Organize a próxima ocorrência.","Defina um horário e prepare os recursos necessários.","Prepare a próxima ocorrência. Cumpra o que for viável."]),habit.key);
+ }
+ const commit=commitmentFeedback(day,profile),history=commitmentHistory(day);
+ if(commit)addCard("commitment",history.length>=3?"improve":"attention","Sustente seus compromissos",commit,voice4(["Escolha uma meta que consiga manter.","Revise as circunstâncias antes de mudar novamente.","Ajuste o plano de execução, não apenas a meta.","Defina o compromisso viável e execute."]),(history.length>=3?"repeated":"adjusted")+"-"+history.at(-1).createdAt);
+ const planning=planningFeedback(events,day);
+ if(planning)addCard("planning","improve","Planeje para executar",voice4(["Você tem criado e retirado sessões de estudo repetidamente. Talvez seja útil começar com uma carga menor e mais realista.","Você adiciona sessões e depois as retira com frequência. Reavalie a carga que realmente cabe na agenda.","Seu planejamento sofre mudanças repetidas. Antes de incluir sessões, confira a disponibilidade e mantenha um plano viável.","Você cria sessões, retira e volta a reorganizar. Planejar não é executar. Estabeleça uma carga realista e pare de fazer mudanças sem direção."]),voice4(["Prepare uma carga que consiga realizar.","Confira sua disponibilidade antes de criar novas sessões.","Organize os blocos antes de assumir nova carga.","Defina a próxima carga viável. Execute."]),planning.batches>=3?"recurrent-"+planning.batches:"repeated");
+ else if(has("deleted",problems))addCard("planning","attention","Planeje com precisão",voice4(["Você tem reorganizado compromissos. Confira o que cabe na rotina.","Alguns compromissos têm sido criados e retirados. Planeje com mais precisão.","Evite assumir compromissos que não cabem na agenda.","Não acumule compromissos que não pode sustentar. Planeje com precisão."]),"Confira sua disponibilidade antes de acrescentar compromissos.");
+ const load=x.load?.kind;
+ if(load==="overload")addCard("pace","attention","Proteja sua continuidade",voice4(["Sua rotina parece intensa. Preserve espaço para recuperação e outras responsabilidades.","Sua carga merece atenção. Um ritmo sustentável importa mais que um pico de esforço.","Organize a carga para manter a qualidade sem comprometer suas responsabilidades.","Não confunda sobrecarga com disciplina. Uma operação sustentável exige recuperação."]),"Distribua os blocos e preserve o descanso necessário.","overload");
+ else if(["drop","stagnation"].includes(load))addCard("pace","improve","Recupere a regularidade",voice4(["Seu ritmo perdeu força ou deixou de avançar. Observe o que mudou e escolha um passo possível.","Seu ritmo precisa de atenção. Reveja as condições antes de reorganizar os estudos.","Quero que transforme as dificuldades atuais em uma estratégia concreta de retomada.","Sua trajetória precisa de uma retomada. Identifique o obstáculo, ajuste a missão às condições e volte a executar."]),"Prepare o próximo bloco viável e acompanhe sua continuidade.",load);
+ else if(load==="rapid")addCard("pace","attention","Consolide o novo ritmo",voice4(["Você está avançando em um novo ritmo. Não precisa transformar cada bom dia em obrigação.","Seu ritmo aumentou. Confira se consegue sustentá-lo.","O novo ritmo precisa de continuidade, não de mais pressão.","O avanço é bem-vindo. Consolide a execução sem sacrificar recuperação."]),"Mantenha uma rotina sustentável.","rapid");
+ const rhythm=attention.find(v=>v.title==="Ritmo por matéria")||attention.find(v=>v.title==="Organização das sessões");
+ if(rhythm)addCard("rhythm","attention","Melhore a condução das sessões",voice4(["Algumas sessões têm apresentado interrupções. Observe se o conteúdo ou o ambiente está dificultando sua concentração.","Há interrupções ou encerramentos parciais que merecem atenção. Procure entender o contexto.","Revise como conduz as sessões. Se a matéria estiver dificultando o avanço, adapte a estratégia.","Sessões interrompidas repetidamente merecem revisão. Identifique o obstáculo e reorganize a próxima etapa."]),rhythm.title==="Ritmo por matéria"?"Divida o assunto em etapas menores e revise os fundamentos, se necessário.":"Prepare o ambiente e faça pausas quando precisar.",rhythm.title);
+ if(has("rest-pattern",[...problems,...attention]))addCard("rest","attention","Organize estudo e recuperação",voice4(["Observe como seus compromissos e descansos se encaixam na rotina.","Reveja a distribuição dos compromissos e das pausas.","Organize os compromissos com antecedência e preserve a recuperação.","Distribua os compromissos com clareza. Descanso necessário faz parte da operação."]),"Ajuste os horários às condições reais; não reduza descanso necessário.");
+ if(has("missing",[...problems,...more])||has("habitRecords",more))addCard("records","attention","Cuide dos seus registros",voice4(["Alguns registros ficaram incompletos. Confira o que realmente realizou.","Há registros que precisam de confirmação. Mantenha suas informações atualizadas.","Seja preciso ao registrar a execução. Confira os compromissos antes de finalizar.","Registre o que ocorreu. Não deixe a execução sem confirmação."]),"Confira o próximo registro antes de finalizar.");
+ if(has("near",attention)&&!task)addCard("tasks","attention","Prepare os próximos prazos",voice4(["Há tarefas que merecem atenção. Organize o próximo passo.","Confira as tarefas próximas do prazo.","Antecipe-se às responsabilidades que se aproximam.","Prepare a próxima entrega antes que o prazo se torne um problema."]),"Reserve tempo para a próxima tarefa.");
+ const recovered=positive.find(v=>/^(recovery-|habit-recovery-|habit-trajectory|task-trajectory|study-trajectory)/.test(v.key||""));
+ const recentPositive=positive.find(v=>/^(record-|dailyGain-|milestone-|aboveAverage-)/.test(v.key||"")&&v.date>=add(day,-7));
+ if(recovered)addCard("recovery","good","Você está recuperando a constância",voice4(["Percebo uma retomada. Valorize o que funcionou e siga em frente.","Houve recuperação concreta. Preserve a mudança.","Você corrigiu parte das dificuldades. Quero que mantenha o avanço.","Recuperação reconhecida. Sustente a mudança."]),"Repita a estratégia que ajudou você a avançar.",recovered.key);
+ else if(["growth","sustain"].includes(load)||recentPositive)addCard("progress","good","Seu esforço está produzindo avanços",voice4(["Você conseguiu avançar. Preserve o que está funcionando sem exigir perfeição.","Sua rotina apresenta resultados positivos. Consolide esse avanço.","Há avanço concreto. Agora mantenha a regularidade.","Resultados reconhecidos. Consolide a execução."]),"Mantenha uma rotina que consiga sustentar.",load==="growth"?"growth":load==="sustain"?"sustain":"recent");
+ else if(closed.some(r=>(r.studies||[]).some(a=>a.status==="done")||(r.activities||[]).some(a=>a.type==="focus"&&a.status==="done")))addCard("progress","good","Reconheça o que já realizou",voice4(["Você já tem compromissos cumpridos. Use essas conquistas para continuar.","Há entregas concretas. Preserve a organização que funcionou.","Você já demonstrou capacidade de executar. Transforme isso em constância.","Entregas reconhecidas. Mantenha a disciplina nas próximas responsabilidades."]),"Repita as condições que favoreceram suas entregas.");
+ if(!cards.length)addCard("start","neutral","Vamos conhecer sua trajetória",voice4(["Vamos construir sua rotina aos poucos. Comece pelo próximo compromisso.","Ainda estamos construindo sua trajetória. Registre sua execução real.","Quero conhecer sua rotina por resultados concretos.","Prepare a próxima missão viável e registre a execução."]),"Escolha um próximo passo possível.");
+ // Prefer relevant independent subjects, never fill a quota. Preserve recognition when supported.
+ const priority=kind=>({improve:0,attention:1,good:2,neutral:3}[kind]??3);
+ cards.sort((a,b)=>priority(a.kind)-priority(b.kind));
+ const limit=[4,5,6,8][["gentle","firm","strict","hard"].indexOf(profile)]||5;
+ const visible=cards.slice(0,limit),recognition=cards.find(c=>c.kind==="good");
+ if(recognition&&!visible.includes(recognition))visible[visible.length-1]=recognition;
+ return visible;
+}
+let mentorFeedbackOpen=true,mentorFeedbackSelection="";
+function feedbackReadKey(profile,c){return profile+":"+c.key+":"+stableHash(c.title+"|"+c.body+"|"+c.action+"|"+c.revision);}
+function feedbackCards(d,profile){
+ const events=studies.events||[],effective=window.OrbitaUndo?.effectiveEvents?.(events)||events;
+ return overallFeedback(d,profile,today(),effective);
+}
+function feedbackUnread(cards,profile){const seen=ev.mentor.feedbackRead||{};return cards.filter(c=>!seen[feedbackReadKey(profile,c)]);}
+function feedbackMarkup(cards,profile){
+ const unread=feedbackUnread(cards,profile),current=cards.find(c=>c.key===mentorFeedbackSelection)||unread[0]||cards[0],index=cards.indexOf(current),labels={improve:"Ponto de melhoria",attention:"Ponto de atenção",good:"Reconhecimento",neutral:"Orientação"};
+ if(!current)return "";
+ const key=feedbackReadKey(profile,current),read=!!ev.mentor.feedbackRead?.[key],count=unread.length;
+ return '<details class="s4-feedback-center" '+(mentorFeedbackOpen?"open":"")+'><summary><span class="s4-feedback-heading">'+bossRobot(profile)+'<span><strong>Minhas orientações</strong><small>'+cards.length+' orientaç'+(cards.length===1?"ão":"ões")+(count?" · "+count+" não consultada(s)":"")+'</small></span></span></summary><div class="s4-feedback-content"><div class="s4-feedback-tabs" aria-label="Selecionar orientação">'+cards.map((c,j)=>'<button type="button" class="btn small ghost s4-feedback-tab" data-s4="mentorFeedbackSelect" data-key="'+A(c.key)+'" aria-label="'+A(c.title+(ev.mentor.feedbackRead?.[feedbackReadKey(profile,c)]?"":" — não consultada"))+'" aria-pressed="'+(j===index)+'">'+(j+1)+(ev.mentor.feedbackRead?.[feedbackReadKey(profile,c)]?"":'<span class="s4-feedback-unread" aria-hidden="true"></span>')+'</button>').join("")+'</div><article class="s4-feedback-speech" data-kind="'+A(current.kind)+'" aria-live="polite"><div class="s4-feedback-category">'+E(labels[current.kind])+'</div><h3>'+E(current.title)+'</h3><p>'+E(current.body)+'</p><p class="s4-feedback-action"><strong>'+E(current.action)+'</strong></p></article><div class="s4-feedback-controls"><button type="button" class="btn small ghost" data-s4="mentorFeedbackSelect" data-key="'+A(cards[index-1]?.key||"")+'" '+(index===0?"disabled":"")+' aria-label="Orientação anterior">←</button><small>'+String(index+1)+' de '+cards.length+'</small><button type="button" class="btn small ghost" data-s4="mentorFeedbackSelect" data-key="'+A(cards[index+1]?.key||"")+'" '+(index===cards.length-1?"disabled":"")+' aria-label="Próxima orientação">→</button>'+(read?'<span class="s4-feedback-read">Consultada</span>':'<button type="button" class="btn small ghost s4-feedback-read" data-s4="mentorFeedbackRead" data-key="'+A(current.key)+'">Marcar como lida</button>')+'</div></div></details>';
+}
+function refreshFeedback(host,key,mark=false){
+ if(!host||ev.settings.mentorEnabled===false)return;
+ const profile=mentorTone(),cards=feedbackCards(mentorVisualData(),profile),selected=cards.find(c=>c.key===key);
+ if(!selected)return;
+ mentorFeedbackSelection=key;mentorFeedbackOpen=true;
+ if(mark){const old=ev.mentor.feedbackRead||{},id=feedbackReadKey(profile,selected);if(!old[id]){ev.mentor.feedbackRead={...old,[id]:{at:now()}};if(C.save()===false){ev.mentor.feedbackRead=old;return C.notify("Não foi possível registrar a leitura.");}}}
+ host.outerHTML=feedbackMarkup(cards,profile);
+ const next=document.querySelector?.("#s4-mentor-quick .s4-feedback-center")||document.querySelector?.("#view .s4-feedback-center");
+ next?.querySelector?.('.s4-feedback-tab[aria-pressed="true"]')?.focus?.({preventScroll:true});
 }
 function scientificFoundations(){
  const sources=[
@@ -2257,30 +2323,25 @@ function scientificFoundations(){
 }
 function mentorPanel(){
  if(ev.settings.mentorEnabled===false)return '<section class="card"><h2>Orientador desativado</h2><p class="note">Suas estatísticas continuam disponíveis. Você pode reativar a análise nas preferências abaixo.</p></section>';
- const d=mentorVisualData(),x=d.current,tone=ev.settings.strictness||"firm",score=x.score;rememberQuote(d.phraseSource,today(),"overall",d.phraseSource.group);rememberCoaching(d.coaching);
- const display=score===null?"—":String(score),delta=d.delta;
+ const d=mentorVisualData(),x=d.current,tone=mentorTone(),score=x.score;rememberQuote(d.phraseSource,today(),"overall",d.phraseSource.group);
+ const display=score===null?"—":String(score);
  const trend=x.load.kind==="growth"?"Ritmo em evolução":x.load.kind==="drop"?"Ritmo em redução":x.load.kind==="sustain"?"Ritmo estável":"Histórico completo";
  const trendTone=x.load.kind==="growth"?"good":x.load.kind==="drop"?"bad":"neutral";
- const critique=d.slogan,feedback=overallFeedback(d,tone);
- const top=d.ranked?d.ranked.title+" · "+d.ranked.value:(score===null?"Ainda estou conhecendo sua trajetória.":"Mantenha o que está funcionando e cuide dos próximos compromissos.");
- const issue=(v,i)=>'<details class="evo-boss-detail"><summary><span class="evo-boss-detail-icon">!</span><span>'+E(v.title)+'</span><strong>'+E(v.value)+'</strong></summary><div><p>'+E(v.description)+'</p><p><strong>Próximo passo:</strong> '+E(v.action)+'</p></div></details>';
- const good=(v,i)=>'<details class="evo-boss-detail"><summary><span class="evo-boss-detail-icon">✓</span><span>'+E(v.title)+'</span><strong>'+E(v.value)+'</strong></summary><div><p>'+E(v.description)+'</p>'+(v.action?'<p class="note">'+E(v.action)+'</p>':'')+'</div></details>';
+ const feedback=feedbackCards(d,tone);
  const target=mentorDraftTarget===null?ev.mentor.goal?.weekStart===add(periodStart("week",today()),7)?ev.mentor.goal.target:d.proposal??60:mentorDraftTarget;
  const goal=ev.mentor.goal,finished=goal&&goal.weekEnd<today(),goalResult=goal&&finished?withProfile(goal.profile,()=>mentorWeek(goal.weekStart,null,false,false)):null;
  const oldGoal=goal&&(goal.scoringVersion!==5||goal.profile!==mentorTone());const goalState=oldGoal?"Compromisso da avaliação anterior":goalResult&&goalResult.score!==null&&!goalResult.provisional?(goalResult.score>=goal.target?"Meta cumprida":"Meta não cumprida"):"Ainda sem resultado conclusivo";
- return '<section class="card evo-mentor-section evo-boss" data-boss="'+A(tone)+'"><div class="evo-boss-head"><span class="overline">'+bossIdentity(mentorTone())+'</span><span class="evo-boss-mini">'+E(x.rows.length)+" dia(s) com registros no histórico"+'</span></div>'+
- '<div class="evo-boss-diagnosis"><div class="evo-boss-score '+d.stateTone+'"><small>'+(evaluationMode()==="historical"?"MÉDIA HISTÓRICA":tone==="hard"?"BALANÇO OPERACIONAL":"NOTA GERAL")+'</small><strong>'+display+'<span>/100</span></strong><b>'+E(d.grade)+'</b></div><div class="evo-boss-verdict"><span class="evo-boss-trend '+trendTone+'">'+E(trend)+'</span><h2>'+E(d.heading)+'</h2><p>'+E(critique)+'</p><small>'+E("Desde "+fmt(x.from,false)+(x.live?" · inclui registros em aberto":x.provisional?" · histórico em formação":" · avaliação contínua"))+'.</small></div></div>'+
- '<div class="evo-mentor-long-feedback"><h3>Meu parecer sobre sua trajetória</h3>'+feedback.map(line=>'<p>'+E(line)+'</p>').join("")+'</div>'+
- '<figure class="evo-mentor-phrase"><blockquote>'+E(d.phrase)+'</blockquote><figcaption>'+(d.phraseSource.url?'<a href="'+A(d.phraseSource.url)+'" target="_blank" rel="noopener noreferrer">'+E(d.phraseSource.author)+'</a>':E(d.phraseSource.author))+(d.phraseSource.translation?' · tradução livre':'')+'</figcaption></figure>'+(x.rows.length?'<p class="evo-mentor-facts">'+E(x.studiesDone+" sessões concluídas · "+labelMinutes(x.studyMin)+" de estudo · "+x.doneFocus+"/"+x.focus+" focos concluídos")+'</p>':"")+'<div class="evo-boss-priority '+(d.ranked?"bad":"good")+'"><span>'+(tone==="hard"?"ORDEM DE COMANDO":tone==="gentle"?"PRÓXIMO PASSO":"MINHA COBRANÇA PRINCIPAL")+'</span><strong>'+E(top)+'</strong><small>'+E(d.ranked?d.ranked.action:"Continue acompanhando sua rotina.")+'</small></div>'+
- '<div class="evo-boss-grid"><details class="evo-boss-tile evo-boss-bad"><summary><span>✕</span><strong>'+(tone==="hard"?"Correções necessárias":"Pontos de melhoria")+'</strong><small>'+d.problems.length+' ponto(s)</small></summary><div class="evo-boss-tile-body">'+(d.problems.length?d.problems.map(issue).join(""):'<p class="note">Não há problemas confirmados nos registros consultados.</p>')+'</div></details>'+
- (d.attention.length?'<details class="evo-boss-tile evo-boss-attention"><summary><span>!</span><strong>Pontos de atenção</strong><small>'+d.attention.length+' observação(ões)</small></summary><div class="evo-boss-tile-body">'+d.attention.map(issue).join("")+'</div></details>':"")+
- '<details class="evo-boss-tile evo-boss-good"><summary><span>✓</span><strong>Pontos positivos</strong><small>'+d.positives.length+' avanço(s)</small></summary><div class="evo-boss-tile-body">'+(d.positives.length?d.positives.map(good).join(""):'<p class="note">Seus avanços aparecerão aqui à medida que você progredir.</p>')+'</div></details>'+
+ return '<section class="card evo-mentor-section evo-boss" data-boss="'+A(tone)+'"><div class="evo-boss-head"><span class="overline">'+bossIdentity(mentorTone())+'</span></div>'+
+ '<div class="evo-boss-diagnosis"><div class="evo-boss-score '+d.stateTone+'"><small>'+(evaluationMode()==="historical"?"MÉDIA HISTÓRICA":tone==="hard"?"BALANÇO OPERACIONAL":"NOTA GERAL")+'</small><strong>'+display+'<span>/100</span></strong><b>'+E(d.grade)+'</b></div><div class="evo-boss-verdict"><span class="evo-boss-trend '+trendTone+'">'+E(trend)+'</span><h2>'+E(d.heading)+'</h2></div></div>'+
+ feedbackMarkup(feedback,tone)+
+ '<figure class="evo-mentor-phrase"><blockquote>'+E(d.phrase)+'</blockquote><figcaption>'+(d.phraseSource.url?'<a href="'+A(d.phraseSource.url)+'" target="_blank" rel="noopener noreferrer">'+E(d.phraseSource.author)+'</a>':E(d.phraseSource.author))+(d.phraseSource.translation?' · tradução livre':'')+'</figcaption></figure>'+
+ '<div class="evo-boss-grid">'+
  mentorConsultPanel()+mentorWeeklyPanel(d.weekly)+
  '<details class="evo-boss-tile"><summary><span>▥</span><strong>Notas semanais</strong><small>Últimas 6 semanas</small></summary><div class="evo-boss-tile-body">'+mentorTrendGraph(d)+'</div></details>'+
  '<details class="evo-boss-tile"><summary><span>◎</span><strong>Meta da semana</strong><small>Negociar com o chefe</small></summary><div class="evo-boss-tile-body"><p class="note">Proposta para a próxima semana: '+(d.proposal===null?"sem histórico comparável ainda":d.proposal+"% de execução")+'. Você pode escolher uma meta menor ou maior.</p><label class="evo-boss-target-label" for="s4-mentor-target">Sua meta <strong id="s4-mentor-target-value">'+target+'%</strong></label><div class="evo-boss-target-control"><input type="range" id="s4-mentor-target" min="0" max="100" step="1" value="'+target+'" style="--mentor-progress:'+target+'%" aria-valuetext="'+target+'%"><div class="evo-boss-target-scale" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div></div><p class="note">Escolha um compromisso realista para a próxima semana.</p><button class="btn primary small" data-s4="mentorAcceptGoal">Assumir compromisso</button>'+
  (goal?'<div class="evo-boss-commitment"><strong>Compromisso registrado: '+goal.target+'%</strong><small>Semana de '+E(fmt(goal.weekStart,false))+' a '+E(fmt(goal.weekEnd,false))+'</small><p>'+E(finished?"Prestação de contas: "+goalState+(!oldGoal&&goalResult?.score!=null?" · avaliação "+goalResult.score+"%.":"."):"O chefe vai conferir este compromisso depois do prazo.")+'</p></div>':"")+
  '</div></details>'+
- '<details class="evo-boss-tile"><summary><span>▤</span><strong>Análises adicionais</strong><small>Registro, pausas e hábitos</small></summary><div class="evo-boss-tile-body">'+d.more.map(v=>'<details class="evo-boss-detail"><summary><span>'+E(v.title)+'</span><strong>'+E(v.evidence)+'</strong></summary><div><p>'+E(v.body)+'</p><p>'+E(v.action)+'</p></div></details>').join("")+'<p class="note">Vamos distinguir falta de registro de falta de execução.</p></div></details></div>'+
+ '</div>'+
  '<div class="evo-boss-bottom"><button class="btn small ghost" data-s4="mentorStats">▥ Consultar estatísticas completas</button></div>'+bossSuggestion()+'</section>';
 }
 
@@ -2612,6 +2673,8 @@ const actions={
   if(document.querySelector?.("#view .evo-boss")){markViewed();document.querySelector("#view .evo-boss")?.scrollIntoView?.({block:"start"});return;}
   markViewed();C.render();C.openModal("Conversar com Orientador",'<div id="s4-mentor-quick">'+mentorPanel()+'</div>');
  },
+ mentorFeedbackSelect(b){refreshFeedback(b.closest(".s4-feedback-center"),b.dataset.key);},
+ mentorFeedbackRead(b){refreshFeedback(b.closest(".s4-feedback-center"),b.dataset.key,true);},
  mentorStats(){if(document.getElementById?.("s4-mentor-quick"))C.closeModal();goView("stats");},
  mentorAcceptGoal(){const d=mentorVisualData(),target=Number(mentorDraftTarget===null?ev.mentor.goal?.weekStart===add(periodStart("week",today()),7)?ev.mentor.goal.target:d.proposal??60:mentorDraftTarget);if(!Number.isInteger(target)||target<0||target>100)return C.notify("Meta inválida.");const start=add(periodStart("week",today()),7);const priorGoal=ev.mentor.goal,priorHistory=ev.mentor.goalHistory;const changed=recordCommitment({target,weekStart:start,weekEnd:add(start,6),createdAt:now(),suggested:d.proposal,baseline:d.previous.score,scoringVersion:5,profile:mentorTone()});mentorDraftTarget=target;if(changed&&C.save()===false){ev.mentor.goal=priorGoal;ev.mentor.goalHistory=priorHistory;return C.notify("Não foi possível salvar o compromisso.");}C.render();C.notify("Compromisso semanal registrado. O Orientador vai cobrar o resultado.");const quick=document.getElementById?.("s4-mentor-quick");if(quick)quick.innerHTML=mentorPanel();},
  mentorOptions(){mentorOptionsOpen=!mentorOptionsOpen;C.render()},
@@ -2625,7 +2688,7 @@ const actions={
  dismissReminder(){ev.lastReminderDismissed=now();C.save();C.render()},
  disableReminder(){ev.settings.reminders=false;C.save();C.render()}
 };
-document.addEventListener("toggle",event=>{const n=event.target;if(!n?.matches?.(".s4-history-conversation[data-story-history]"))return;const host=n.querySelector(".s4-history-content"),r=backstageState().stories?.[n.dataset.storyHistory];if(host)host.innerHTML=n.open&&r?backstageChat(r.lines.slice(0,r.shown),"history-"+n.dataset.storyHistory,{caption:r.caption}):"";},true);
+document.addEventListener("toggle",event=>{const n=event.target;if(n?.matches?.(".s4-feedback-center")){mentorFeedbackOpen=n.open;return;}if(!n?.matches?.(".s4-history-conversation[data-story-history]"))return;const host=n.querySelector(".s4-history-content"),r=backstageState().stories?.[n.dataset.storyHistory];if(host)host.innerHTML=n.open&&r?backstageChat(r.lines.slice(0,r.shown),"history-"+n.dataset.storyHistory,{caption:r.caption}):"";},true);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopBackstagePlayback();else if(backstageRoute==="about")startBackstagePlayback("configuracoes");});
 document.addEventListener("click",event=>{
  const b=event.target.closest("[data-s4]");if(!b)return;
