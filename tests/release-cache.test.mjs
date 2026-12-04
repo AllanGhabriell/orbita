@@ -33,10 +33,10 @@ checks(assert,sw,boot,html,app);
 
 async function behavior(assert,sw){
  const release=sw.match(/const RELEASE="([^"]+)"/)[1],base="https://example.org/orbita/",old="orbita-app-old";
- const stores=new Map(),handlers={},fetches=[];let online=true,html="boot.js?v="+release,activated=false,failInstall=false;
+ const stores=new Map(),handlers={},fetches=[];let online=true,html="boot.js?v="+release,activated=false,failInstall=false,badModule=false;
  const makeResponse=(body,ok=true)=>({ok,body,clone(){return makeResponse(body,ok)},async text(){return body;}});
  const key=req=>typeof req==="string"?req:req.url||req.href;
- const makeCache=()=>{const entries=new Map();return {entries,async match(req){return entries.get(key(req));},async put(req,res){entries.set(key(req),res);},async addAll(reqs){for(const req of reqs)entries.set(key(req),makeResponse(key(req).endsWith("index.html")?(failInstall?"old HTML":html):"installed "+key(req)));}};};
+ const makeCache=()=>{const entries=new Map();return {entries,async match(req){return entries.get(key(req));},async put(req,res){entries.set(key(req),res);},async addAll(reqs){for(const req of reqs)entries.set(key(req),makeResponse(key(req).endsWith("index.html")?(failInstall?"old HTML":html):key(req).includes("boot.js?v=")?boot:key(req).includes("mobile.js?v=")&&badModule?read("mobile.js").replace(release,"old-release"):key(req).includes(".js?v=")?read(new URL(key(req)).pathname.split("/").at(-1)):"installed "+key(req)));}};};
  const caches={async open(n){if(!stores.has(n))stores.set(n,makeCache());return stores.get(n);},async keys(){return [...stores.keys()]},async delete(n){return stores.delete(n)},async match(req){for(const c of stores.values()){const r=await c.match(req);if(r)return r;}}};
  const self={registration:{scope:base},location:{origin:"https://example.org"},addEventListener(n,fn){handlers[n]=fn},async skipWaiting(){activated=true},clients:{claim(){}}};
  const fetch=async(req,options)=>{fetches.push({url:key(req),cache:options?.cache});if(!online)throw Error("offline");return makeResponse(key(req).includes("index.html")?html:"network "+key(req));};
@@ -46,7 +46,7 @@ async function behavior(assert,sw){
  const run=async(name,props={})=>{let p;handlers[name]({...props,waitUntil(x){p=x},respondWith(x){p=x}});return await p;};
  const request=path=>new Request(base+path);
  await run("install");assert.equal(activated,true);
- let res=await run("fetch",{request:request("app.js?v="+release)});assert.equal(res.body,"installed "+base+"app.js?v="+release);assert.equal(fetches.length,0);
+ let res=await run("fetch",{request:request("app.js?v="+release)});assert.equal(res.body,app);assert.equal(fetches.length,0);
  await (await caches.open(old)).put(request("app.js?v=old"),makeResponse("old exact"));await (await caches.open(old)).put(request("app.js"),makeResponse("old unversioned"));
  online=false;res=await run("fetch",{request:request("app.js?v=old")});assert.equal(res.body,"old exact");
  res=await run("fetch",{request:request("app.js?v=missing")});assert.equal(res.ok,false);
@@ -55,5 +55,6 @@ async function behavior(assert,sw){
  online=true;html="boot.js?v=future";res=await run("fetch",{request:request("index.html")});assert.equal(res.body,html);
  online=false;res=await run("fetch",{request:request("index.html")});assert.equal(res.body,"boot.js?v="+release);
  failInstall=true;activated=false;let failed=false;try{await run("install")}catch{failed=true;}assert.equal(failed,true);assert.equal(activated,false);
+ failInstall=false;badModule=true;activated=false;failed=false;try{await run("install")}catch{failed=true;}assert.equal(failed,true,"módulo de outra versão bloqueia instalação");assert.equal(activated,false);assert.ok(stores.has(old),"cache anterior preservado");
 }
 await behavior(assert,sw);

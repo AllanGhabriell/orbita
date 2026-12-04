@@ -1,5 +1,10 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.07 — 03/12/2026
+- Correção de abertura: alinhamento de todos os módulos, incluindo mobile.js, sem limpar dados locais.
+- Instalação do cache verifica inicializador e módulos protegidos antes de ativar; falha preserva cache anterior. Diagnóstico de abertura e tentativa segura.
+- Ferramenta de versionamento conjunto e pré-validação obrigatória antes da main; regressão de módulo desatualizado.
+
 ## 6.06 — 03/12/2026
 - Parecer geral desenvolvido com fatos históricos, evolução, compromissos e orientação por perfil; recomendação de orientador deslocada para o fim da seção.
 - Histórico de metas confirmadas, comparação de mudanças na mesma semana e sincronização de eventos; sem recalcular notas ou alterar snapshots.

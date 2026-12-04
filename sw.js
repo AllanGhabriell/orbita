@@ -1,18 +1,29 @@
 /* Órbita service worker: arquivos do app em cache; nunca intercepta dados da API Supabase. */
-const CACHE="orbita-app-20261203-v6-06-parecer-orientador";
-const RELEASE="20261203-v6-06-parecer-orientador";
-const CORE=["./","./index.html","./boot.js?v=20261203-v6-06-parecer-orientador","./config.js?v=20261203-v6-06-parecer-orientador","./smart-date.js?v=20261203-v6-06-parecer-orientador","./app.js?v=20261203-v6-06-parecer-orientador","./stage2.js?v=20261203-v6-06-parecer-orientador","./stage3.js?v=20261203-v6-06-parecer-orientador","./stage4.js?v=20261203-v6-06-parecer-orientador","./stage5.js?v=20261203-v6-06-parecer-orientador","./stage6.js?v=20261203-v6-06-parecer-orientador","./stage7.js?v=20261203-v6-06-parecer-orientador","./stage8.js?v=20261203-v6-06-parecer-orientador","./stage9.js?v=20261203-v6-06-parecer-orientador","./stage10.js?v=20261203-v6-06-parecer-orientador","./stage11.js?v=20261203-v6-06-parecer-orientador","./mobile.js?v=20261203-v6-06-parecer-orientador","./undo.js?v=20261203-v6-06-parecer-orientador","./styles.css?v=20261203-v6-06-parecer-orientador","./stage2.css?v=20261203-v6-06-parecer-orientador","./stage3.css?v=20261203-v6-06-parecer-orientador","./stage4.css?v=20261203-v6-06-parecer-orientador","./stage5.css?v=20261203-v6-06-parecer-orientador","./stage6.css?v=20261203-v6-06-parecer-orientador","./stage7.css?v=20261203-v6-06-parecer-orientador","./stage8.css?v=20261203-v6-06-parecer-orientador","./stage10.css?v=20261203-v6-06-parecer-orientador","./stage11.css?v=20261203-v6-06-parecer-orientador","./theme-light.css?v=20261203-v6-06-parecer-orientador","./mobile.css?v=20261203-v6-06-parecer-orientador","./manifest.webmanifest?v=20261203-v6-06-parecer-orientador","./assets/orbita.svg","./assets/orbita-alarm.wav","./assets/icon-192.png","./assets/icon-512.png"];
+const CACHE="orbita-app-20261203-v6-07-inicializacao-segura";
+const RELEASE="20261203-v6-07-inicializacao-segura";
+const CORE=["./","./index.html","./boot.js?v=20261203-v6-07-inicializacao-segura","./config.js?v=20261203-v6-07-inicializacao-segura","./smart-date.js?v=20261203-v6-07-inicializacao-segura","./app.js?v=20261203-v6-07-inicializacao-segura","./stage2.js?v=20261203-v6-07-inicializacao-segura","./stage3.js?v=20261203-v6-07-inicializacao-segura","./stage4.js?v=20261203-v6-07-inicializacao-segura","./stage5.js?v=20261203-v6-07-inicializacao-segura","./stage6.js?v=20261203-v6-07-inicializacao-segura","./stage7.js?v=20261203-v6-07-inicializacao-segura","./stage8.js?v=20261203-v6-07-inicializacao-segura","./stage9.js?v=20261203-v6-07-inicializacao-segura","./stage10.js?v=20261203-v6-07-inicializacao-segura","./stage11.js?v=20261203-v6-07-inicializacao-segura","./mobile.js?v=20261203-v6-07-inicializacao-segura","./undo.js?v=20261203-v6-07-inicializacao-segura","./styles.css?v=20261203-v6-07-inicializacao-segura","./stage2.css?v=20261203-v6-07-inicializacao-segura","./stage3.css?v=20261203-v6-07-inicializacao-segura","./stage4.css?v=20261203-v6-07-inicializacao-segura","./stage5.css?v=20261203-v6-07-inicializacao-segura","./stage6.css?v=20261203-v6-07-inicializacao-segura","./stage7.css?v=20261203-v6-07-inicializacao-segura","./stage8.css?v=20261203-v6-07-inicializacao-segura","./stage10.css?v=20261203-v6-07-inicializacao-segura","./stage11.css?v=20261203-v6-07-inicializacao-segura","./theme-light.css?v=20261203-v6-07-inicializacao-segura","./mobile.css?v=20261203-v6-07-inicializacao-segura","./manifest.webmanifest?v=20261203-v6-07-inicializacao-segura","./assets/orbita.svg","./assets/orbita-alarm.wav","./assets/icon-192.png","./assets/icon-512.png"];
 const codePaths=new Set(CORE.filter(x=>x.includes("?v=")).map(x=>new URL(x,self.registration.scope).href));
 const shellPaths=new Set(["./","./index.html"].map(x=>new URL(x,self.registration.scope).pathname));
 self.addEventListener("install",event=>{
  // Reload bypasses the HTTP cache. Do not activate an incomplete release.
  event.waitUntil((async()=>{
   const cache=await caches.open(CACHE),scope=new URL(self.registration.scope);
-  await cache.addAll(CORE.map(x=>new Request(new URL(x,scope),{cache:"reload"})));
-  const shell=await cache.match(new URL("./index.html",scope));
-  if(!shell||!(await shell.text()).includes("boot.js?v="+RELEASE)){
-   await caches.delete(CACHE);throw Error("HTML incompatível com a versão instalada.");
-  }
+  try{
+   await cache.addAll(CORE.map(x=>new Request(new URL(x,scope),{cache:"reload"})));
+   const shell=await cache.match(new URL("./index.html",scope));
+   if(!shell||!(await shell.text()).includes("boot.js?v="+RELEASE))throw Error("HTML incompatível com a versão instalada.");
+   const bootstrap=await cache.match(new URL("./boot.js?v="+RELEASE,scope));
+   const source=bootstrap?await bootstrap.text():"";
+   if(!source.includes('const RELEASE="'+RELEASE+'"'))throw Error("Inicializador incompatível.");
+   const guarded=[...source.matchAll(/if\(file==="([^"]+)"&&window\.([A-Za-z0-9_]+)\?\.release!==RELEASE\)/g)];
+   if(!guarded.length)throw Error("Não foi possível validar os módulos da versão.");
+   for(const [,file,globalName] of guarded){
+    const response=await cache.match(new URL("./"+file+"?v="+RELEASE,scope));
+    const code=response?await response.text():"";
+    const declaration=code.split("window."+globalName+"=").at(-1);
+    if(!code.includes("window."+globalName+"=")||!declaration.includes('release:"'+RELEASE+'"'))throw Error("Módulo incompatível: "+file);
+   }
+  }catch(err){await caches.delete(CACHE);throw err;}
   await self.skipWaiting();
  })());
 });

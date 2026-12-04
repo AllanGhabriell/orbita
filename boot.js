@@ -1,9 +1,9 @@
 /* Órbita: bootstrap offline-first, sem dependência de servidor no primeiro uso. */
 (async function(){
 "use strict";
-window.ORBITA_VERSION="6.06";
+window.ORBITA_VERSION="6.07";
 for(const node of document.querySelectorAll('[aria-label="Versão do Órbita"]'))node.textContent="v"+window.ORBITA_VERSION;
-const RELEASE="20261203-v6-06-parecer-orientador";
+const RELEASE="20261203-v6-07-inicializacao-segura";
 window.OrbitaBootState="loading";
 window.OrbitaRelease=RELEASE;
 let bootReady;window.OrbitaBootReady=new Promise(resolve=>{bootReady=resolve;});
@@ -106,8 +106,17 @@ function load(src){
 }
 function bootFailure(err){
  console.error(err);window.OrbitaBootState="error";
+ // Never clear local documents or a prior working cache on startup failure.
+ if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"}).catch(e=>console.warn("Atualização PWA indisponível:",e));
  const view=document.getElementById("view");
- if(view){view.dataset.appLoad="error";if(view.dataset.area==="planejamento")view.dataset.planningLoad="error";view.removeAttribute("aria-busy");view.textContent="Não foi possível carregar o aplicativo. Verifique a conexão e atualize a página.";}
+ if(view){view.dataset.appLoad="error";if(view.dataset.area==="planejamento")view.dataset.planningLoad="error";view.removeAttribute("aria-busy");
+  view.textContent="";
+  const title=document.createElement("h2");title.textContent="Não foi possível iniciar o Órbita.";
+  const info=document.createElement("p");info.textContent="A abertura foi interrompida. Não limpe os dados do site: tente carregar a versão novamente.";
+  const detail=document.createElement("p");detail.className="note";detail.textContent=/incompatível|incomplet/i.test(String(err?.message))?"A versão dos arquivos está incompleta ou incompatível.":"Um arquivo ou componente não pôde ser inicializado.";
+  const retry=document.createElement("button");retry.type="button";retry.className="btn primary";retry.textContent="Tentar novamente sem apagar dados";retry.addEventListener("click",()=>location.reload());
+  view.append(title,info,detail,retry);
+ }
 }
 // Deferred boot runs after the render-blocking stylesheets. Fail closed if a release stylesheet is missing.
 const styles=Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
@@ -129,6 +138,6 @@ try{
  bootReady();
 }catch(err){bootFailure(err);return;}
 if("serviceWorker" in navigator&&location.protocol==="https:"){
- navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(err=>console.warn("PWA indisponível:",err));
+ navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"}).catch(err=>console.warn("PWA indisponível:",err));
 }
 })();
