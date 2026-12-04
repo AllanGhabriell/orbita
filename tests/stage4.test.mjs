@@ -135,10 +135,10 @@ assert.equal(V.isClosed(emptyDay),false,"dia vazio nunca foi encerrado artificia
 // Orientador geral independente dos filtros de estatísticas.
 const mentor=V.mentorAnalysis();
 assert.ok(mentor.items.length>=1,"orientador geral gera parecer mesmo com poucos dados");
-assert.ok(V.mentorPanel().includes("Meu Orientador"),"painel do supervisor disponível");
+assert.ok(V.mentorPanel().includes("Minhas orientações"),"painel do supervisor disponível");
 assert.match(V.mentorPanel(),/NOTA GERAL/,"avaliação destaca a nota de execução");
-assert.match(V.mentorPanel(),/Pontos positivos/,"painel reconhece avanços");
-assert.match(V.mentorPanel(),/Pontos de melhoria/,"painel deixa cobranças exploráveis");
+assert.match(V.mentorPanel(),/s4-feedback-center/,"painel reúne orientações");
+assert.match(V.mentorPanel(),/mentorFeedbackSelect/,"painel permite consultar as orientações");
 assert.match(V.mentorPanel(),/Notas semanais/,"histórico visual disponível");
 assert.match(V.mentorPanel(),/type="range" id="s4-mentor-target"/,"a meta semanal pode ser negociada");
 assert.match(V.mentorPanel(),/id="s4-mentor-target" min="0" max="100" step="1"/,"meta pode ser ajustada com precisão de um ponto");
@@ -167,7 +167,7 @@ P.model.events.push(...Array.from({length:4},(_,i)=>({kind:"entry_created",id:"n
 assert.ok(V.mentorAnalysis().items.some(x=>x.key==="deleted"),"exclusões repetidas geram aviso contextual");
 assert.equal(V.mentorNoticeEligible(),true,"alerta importante aparece após ausência prolongada");
 assert.equal(V.mentorUnreadCount(),1,"um único lembrete, independente das análises");
-assert.match(V.mentorPanel(),/Meu Orientador/,"painel permanece disponível");
+assert.match(V.mentorPanel(),/Minhas orientações/,"painel permanece disponível");
 V.actions.mentorSnooze({dataset:{min:"10"}});
 assert.equal(V.mentorNoticeEligible(),false,"adiamento silencia recado");
 V.model.mentor.snoozeUntil="";
@@ -176,7 +176,7 @@ assert.equal(V.mentorNoticeEligible(),false,"dispensar silencia a mesma análise
 V.model.mentor.dismissedSignature="";
 V.actions.mentorDisableNotices();
 assert.equal(V.mentorNoticeEligible(),false,"avisos podem ser desativados independentemente do orientador");
-assert.ok(V.mentorPanel().includes("Meu Orientador"),"desativar avisos não desativa análise");
+assert.ok(V.mentorPanel().includes("Minhas orientações"),"desativar avisos não desativa análise");
 V.model.settings.mentorEnabled=false;
 assert.ok(V.mentorPanel().includes("Orientador desativado"),"orientador também pode ser desativado por inteiro");
 V.model.settings.mentorEnabled=true;
@@ -212,7 +212,7 @@ assert.equal(V.loadAssessment(end).kind,"growth","aumento moderado acima de 50% 
 for(const snap of Object.values(V.model.closed)){const n=snap.date>=C.addDays(end,-13)?330:120;snap.result.actualStudyMin=n;snap.plan.studyMin=n;snap.studies[0].actualMin=n;snap.studies[0].plannedMin=n;}
 assert.equal(V.loadAssessment(end).kind,"rapid","aumento grande próximo da capacidade merece atenção");
 assert.equal(V.loadAssessment(end).rate,1,"atenção por aumento não reduz nota");
-assert.equal(V.mentorPanel().includes("Pontos de atenção"),V.mentorVisualData().attention.length>0);
+assert.doesNotMatch(V.mentorPanel(),/Meu parecer sobre sua trajetória/);
 const taskDate=C.addDays(todayForTest(),-12);
 function todayForTest(){return C.today();}
 P.model.entries=[{id:"low",type:"task",title:"Baixa antiga",date:taskDate,priority:"low",dueDate:"",recurrence:{kind:"none"}},{id:"high",type:"task",title:"Alta antiga",date:taskDate,priority:"high",dueDate:"",recurrence:{kind:"none"}},{id:"future",type:"task",title:"Prazo distante",date:taskDate,priority:"high",dueDate:C.addDays(date,30),recurrence:{kind:"none"}}];
@@ -260,7 +260,7 @@ V.model.closed[nextDay]=makeDaily(nextDay,2,180,2,240);
 insight=V.weeklyStudyInsights(baselineDay,restDay,false);
 assert.ok(insight.items.some(i=>i.key==="paceContext-"+nextDay&&i.tone==="neutral"),"disponibilidade menor contextualiza redução");
 assert.ok(!insight.items.some(i=>i.key==="paceCheck-"+nextDay),"recorde não vira obrigação");
-assert.equal(V.mentorPanel().includes("Pontos de atenção"),V.mentorVisualData().attention.length>0,"categoria só aparece se houver conteúdo");
+assert.match(V.mentorPanel(),/s4-feedback-speech/,"central apresenta uma orientação por vez");
 assert.match(V.mentorPanel(),/O que você fez nesta semana/);
 V.model.closed=weekSaved;C.state.firstAccess=accessSaved;
 

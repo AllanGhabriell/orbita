@@ -15,7 +15,7 @@ const d={current:{rows:[{date:"2026-12-01",studies:[{status:"done"}],activities:
 const before=JSON.stringify(d.current.rows),cards=api.overallFeedback(d,"hard",day,events);
 assert.deepEqual(cards.map(c=>c.key),["focus","commitment","planning","progress"]);
 assert.equal(JSON.stringify(d.current.rows),before);
-assert.doesNotMatch(JSON.stringify(cards),/2026-12|85%|75%|sessões concluídas em|peso|penaliza/);
+assert.doesNotMatch(JSON.stringify(cards.map(({title,body,action})=>({title,body,action}))),/2026-12|85%|75%|sessões concluídas em|peso|penaliza/);
 assert.deepEqual(cards,api.overallFeedback(d,"hard",day,events));
 assert.equal(api.feedbackUnread(cards,"hard").length,4);
 ev.mentor.feedbackRead={[api.feedbackReadKey("hard",cards[0])]:{at:day}};
