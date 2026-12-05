@@ -1,5 +1,9 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.09 — 05/12/2026
+- Correção básica por diferença de tempo e editor avançado de horários e períodos, com prévia e histórico de ajustes; preservação do cronômetro original.
+- Suspensão administrativa durante configuração, retorno ao estado anterior e destaque opcional dos intervalos corrigidos em Preferências → Interface.
+
 ## 6.08 — 03/12/2026
 - Central de orientações recolhível com navegação manual, leitura individual e feedbacks separados por assunto; linguagem objetiva e próxima do perfil ativo.
 - Observações de compromissos e reorganização repetida de sessões, sem mudança de notas, critérios ou snapshots. Consultas estatísticas preservadas; removida redundância do parecer geral.

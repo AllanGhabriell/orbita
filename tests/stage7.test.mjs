@@ -550,3 +550,39 @@ test("encerramento parcial e retomada preservam eventos sem lançar lacuna como 
  const h=harness();h.stage.start("math-1");h.setTime(30*60000);h.stage.finish(false);h.setTime(90*60000);h.stage.start("math-1");h.setTime(150*60000);h.stage.finish(true);
  const r=h.state.timing.records["math-1"];assert.equal(r.studyMs,90*60000);assert.equal(r.pauseMs,0);assert.equal(r.mentorSegments.length,2);assert.equal(r.mentorSegments[0].kind,"partial");assert.equal(r.mentorSegments[1].kind,"resume");assert.equal(r.mentorSegments[1].at-r.mentorSegments[1].previousEnd,60*60000);
 });
+
+test("correção rápida de início e retomada conserva o tempo",()=>{
+ const h=harness();h.stage.start("math-1");h.setTime(20*60000);
+ assert.equal(h.stage.quickPlan("start",5).totals.study,25*60000);
+ h.stage.quickAdjustment("start",5,"running");
+ const r=h.stage.model.records["math-1"];
+ assert.equal(h.stage.studyMs(r),25*60000);
+ h.stage.pause("rest");h.setTime(35*60000);
+ h.stage.quickAdjustment("resume",10,"running");
+ assert.equal(h.stage.studyMs(r),35*60000);assert.equal(h.stage.pauseMs(r),5*60000);
+ assert.ok(h.stage.correctedGradient(r,90*60000).includes("s7-corrected-color"));
+ h.state.settings.showCorrectedTime=false;
+ assert.ok(!h.stage.correctedGradient(r,90*60000));
+});
+test("configuração suspende estudo e restaura sem contabilizar edição",()=>{
+ const h=harness();h.stage.start("math-1");h.setTime(10*60000);h.stage.configurationModal(true);
+ h.setTime(13*60000);const r=h.stage.model.records["math-1"];
+ assert.equal(h.stage.studyMs(r),10*60000);h.stage.configurationModal(false);h.setTime(14*60000);
+ assert.equal(h.stage.studyMs(r),11*60000);assert.equal(h.stage.pauseMs(r),0);assert.equal(r.administrativeIntervals.length,1);
+});
+test("reclassificar intervalo histórico nos dois sentidos",()=>{
+ const h=harness();h.stage.start("math-1");h.setTime(30*60000);
+ h.stage.reclassifyRange(baseTime+5*60000,baseTime+10*60000,"pause","running");
+ const r=h.stage.model.records["math-1"];
+ assert.equal(h.stage.studyMs(r),25*60000);assert.equal(h.stage.pauseMs(r),5*60000);
+ h.stage.reclassifyRange(baseTime+6*60000,baseTime+9*60000,"study","running");
+ assert.equal(h.stage.studyMs(r),28*60000);assert.equal(h.stage.pauseMs(r),2*60000);
+ assert.throws(()=>h.stage.rangePlan(baseTime,baseTime+31*60000,"study"));
+});
+test("configuração durante pausa não retoma estudo nem aumenta descanso",()=>{
+ const h=harness();h.stage.start("math-1");h.setTime(5*60000);h.stage.pause("rest");h.setTime(8*60000);
+ h.stage.configurationRoute(true);h.setTime(13*60000);h.stage.configurationRoute(false);h.setTime(15*60000);
+ const r=h.stage.model.records["math-1"];
+ assert.equal(h.stage.studyMs(r),5*60000);assert.equal(h.stage.pauseMs(r),5*60000);
+ assert.equal(h.stage.model.active.phase,"paused");assert.equal(r.administrativeIntervals.length,1);
+});

@@ -9,3 +9,5 @@ Prefere análise prévia, planejamento de impactos, testes funcionais reais e re
 Automatizações devem validar entradas, preservar originais e identificadores, considerar exceções, detectar duplicações e apresentar resultados confiáveis. Não fabricar dados para completar um fluxo. Regras internas não devem transparecer ao usuário; em projeto público não há segredo real no cliente.
 
 Versões devem seguir a sequência aprovada (5.99 → 6.00, não 5.100). Documentação exclusivamente técnica, sem alteração executável, pode ter revisão própria sem invalidar cache.
+
+- Compactar por níveis: básico inteligente e avançado recolhido, sem sacrificar funcionalidades ou legibilidade. Preferências visuais ficam em Interface; configurações funcionais ficam na funcionalidade correspondente. Correções legítimas de tempo não têm cotas arbitrárias; preservar cronologia e integridade. Não divulgar critérios internos de avaliação na interface.

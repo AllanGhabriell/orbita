@@ -222,8 +222,8 @@ body[data-orb-mobile="true"][data-theme="light"] :is(.field input,.field select,
 body[data-orb-mobile="true"][data-theme="light"] .s7-timer{background:var(--light-control);border-color:var(--mobile-rule)}
 body[data-orb-mobile="true"][data-theme="light"] .s7-timer.s7-running{border-color:var(--good)}
 body[data-orb-mobile="true"][data-theme="light"] .s7-timer.s7-paused{background:var(--mobile-attention);border-color:var(--warning)}
-body[data-orb-mobile="true"][data-theme="light"] .s7-circle{background:conic-gradient(var(--accent) 0 var(--s7-progress),var(--mobile-track) var(--s7-progress) 100%)}
-body[data-orb-mobile="true"][data-theme="light"] .s7-paused .s7-circle{background:conic-gradient(var(--warning) 0 var(--s7-progress),var(--mobile-track) var(--s7-progress) 100%)}
+body[data-orb-mobile="true"][data-theme="light"] .s7-circle{--s7-ring-color:var(--accent);--s7-ring-track:var(--mobile-track);background:var(--s7-corrected-gradient,conic-gradient(var(--accent) 0 var(--s7-progress),var(--mobile-track) var(--s7-progress) 100%))}
+body[data-orb-mobile="true"][data-theme="light"] .s7-paused .s7-circle{--s7-ring-color:var(--warning);--s7-ring-track:var(--mobile-track);background:var(--s7-corrected-gradient,conic-gradient(var(--warning) 0 var(--s7-progress),var(--mobile-track) var(--s7-progress) 100%))}
 body[data-orb-mobile="true"][data-theme="light"] .s7-circle-inner{background:var(--light-control);color:var(--text)}
 body[data-orb-mobile="true"][data-theme="light"] .s7-circle-inner span{opacity:1;color:var(--muted)}
 body[data-orb-mobile="true"][data-theme="light"] .study-daily-entry.is-done .study-daily-number{background:var(--mobile-completed);color:var(--good);border-color:var(--good)}

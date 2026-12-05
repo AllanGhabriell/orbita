@@ -8,3 +8,5 @@ Centralizar configuração; Dados é aba inicial, conta e status de sincronizaç
 - Somente com Orientador ativo e Implacável selecionado, mostrar ambientação, efeitos, som de ativação, trilha, sons de intervenção, compromisso, eventos especiais e volume do Implacável. Em outros perfis/desativação, remover controles, ignorar edição obsoleta, preservar valores e interromper trilha quando desativado.
 - Configurações comuns continuam acessíveis. Memória narrativa: reset manual confirmado, nunca apagar registros acadêmicos.
 - Código: app.js, stage4, stage5, stage7, stage10, stage11, mobile. Testes: browser-boss-personality, boss-personality, backstage, browser-light-theme, browser-sync-indicator.
+
+- Interface → Destacar tempo corrigido: alterna apenas a apresentação dos trechos corrigidos verificáveis na circunferência do cronômetro; não altera registros. Configuração funcional permanece no editor do cronômetro.
