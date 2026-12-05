@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 const src=readFileSync(new URL("../stage4.js",import.meta.url),"utf8");
 const ev={mentor:{},settings:{}},day="2026-12-03",today=()=>day,add=(d,n)=>{const x=new Date(d+"T00:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
 const hash=s=>String(s).split("").reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,0);
-const api=new Function("ev","today","add","stableHash","bossRobot","E","A",src.slice(src.indexOf("function mentorVoiceIndex("),src.indexOf("function scientificFoundations("))+";return {recordCommitment,commitmentHistory,commitmentFeedback,planningFeedback,overallFeedback,feedbackMarkup,feedbackReadKey,feedbackUnread,groupFeedback,feedbackIds,recordFeedbackRead};")(ev,today,add,hash,()=>'<svg></svg>',String,String);
+const api=new Function("ev","today","add","stableHash","bossRobot","E","A",src.slice(src.indexOf("function mentorVoiceIndex("),src.indexOf("function scientificFoundations("))+";return {recordCommitment,commitmentHistory,commitmentFeedback,planningFeedback,overallFeedback,feedbackMarkup,feedbackReadKey,feedbackUnread,groupFeedback,feedbackIds,recordFeedbackRead,feedbackNarrative};")(ev,today,add,hash,()=>'<svg></svg>',String,String);
 const g=(target,at,weekStart="2026-12-06")=>({target,weekStart,createdAt:day+"T"+at+":00Z"});
 assert.ok(api.recordCommitment(g(85,"10:00")));assert.ok(!api.recordCommitment(g(85,"10:10")));assert.equal(api.commitmentHistory().length,1);
 assert.ok(api.recordCommitment(g(80,"11:00")));assert.doesNotMatch(api.commitmentFeedback(day,"hard"),/\d+%/);
@@ -27,3 +27,12 @@ const none=api.overallFeedback({current:{rows:[],open:new Set(),load:{}},problem
 assert.equal(none.length,1);assert.equal(none[0].kind,"neutral");
 assert.match(src,/10\.1037\/pspa0000037/);assert.match(src,/não validam/);
 console.log("Central de orientações: estabilidade, leitura, personalidades, planejamento, compromissos e preservação dos fatos.");
+
+const merged=api.feedbackNarrative(groups[0],"hard");assert.ok(merged.paragraphs.some(p=>p.includes("foco não realizado")&&(/compromisso|planejamento|sessões/.test(p))));assert.ok(merged.paragraphs.some(p=>p.includes("1 foco não realizado")));assert.equal(new Set(["gentle","firm","strict","hard"].map(p=>api.feedbackNarrative(groups[0],p).lead)).size,4);
+assert.match(markup,/s4-feedback-scroll/);assert.doesNotMatch(markup,/s4-feedback-point|s4-feedback-action/);
+const stale={current:{rows:[{date:"2026-11-01",studies:[{status:"done"}],activities:[]}],open:new Set(),load:{}},problems:[],attention:[],positives:[],more:[]};assert.equal(api.overallFeedback(stale,"firm",day,[]).length,0);assert.match(api.feedbackMarkup([],"firm"),/Nenhuma orientação nova/);
+const attentionOnly=api.groupFeedback([{key:"records",kind:"attention",title:"Registros",body:"Confira o registro.",action:"Confirme a execução.",revision:"1"}]);assert.equal(attentionOnly.length,1);assert.doesNotMatch(api.feedbackMarkup(attentionOnly,"firm"),/Pontos de melhoria|Reconhecimento/);
+assert.deepEqual(api.feedbackNarrative(groups[0],"hard"),api.feedbackNarrative(groups[0],"hard"));assert.doesNotMatch(JSON.stringify(merged),/peso|penaliza|pontua|critério/);
+console.log("6.12: narrativa integrada, dados concretos, categorias dinâmicas, estabilidade e ausência de elogio artificial.");
+
+const declining={...d,current:{...d.current,load:{kind:"drop",recent:{days:4,average:90},prior:{days:4,average:270}}}};assert.ok(!api.overallFeedback(declining,"hard",day,events).some(c=>c.kind==="good"));assert.ok(api.overallFeedback(declining,"hard",day,events).some(c=>c.facts.some(f=>f.includes("4h30 para 1h30"))));

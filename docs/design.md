@@ -26,3 +26,5 @@ Na avaliação diária, o cabeçalho inteiro (título, estado, classificação, 
 - **Não usar swipe/multitoque para mudar dias, semanas ou abas**; botões e pressão. Arraste dedicado, toque longo e menu alternativo preservam IDs, histórico, prioridade, sessão ativa. Não mostrar instruções exclusivas de mouse/teclado no telefone. Mural fechado no cabeçalho.
 - Claro mobile: fundo #DCE3EC, superfícies #F5F7FA, controles #FFFFFF, seleção #D3E2F5, ações #24569B, texto #192D48, secundário #53657A, contorno #667A91. Contraste-alvo WCAG AA 4,5:1 texto comum e 3:1 limites funcionais; tokens não equivalem a certificação.
 - Testar geometria, tema, foco, toque, scroll, orientação, timer e regressão desktop; ver [testes](testes.md).
+
+Na Central de Orientações, preservar a identidade do personagem, categoria e navegação; texto integrado em parágrafos com título único, área de leitura rolável de altura controlada, foco acessível, sem divisórias repetidas e sem crescer com o volume de texto. Recolhimento da seção permanece disponível. Não aplicar a rolagem a outras áreas.

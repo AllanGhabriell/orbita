@@ -1,5 +1,9 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.12 — Narrativa integrada do Orientador
+- Orientações em texto contextual, com assuntos conectados, fatos observados, memória de consulta e recomendações coerentes por personalidade.
+- Quadro de leitura com rolagem interna, categorias variáveis e ausência de elogios artificiais; preservação das avaliações e notificações.
+
 ## 6.11 — Orientações e novidades discretas
 - Agrupamento de orientações por finalidade, consulta automática e acompanhamento silencioso.
 - Bolinhas em Perfil e evolução/Orientador e Preferências/Sobre; sinalização dos Bastidores configurável em Interface. Sem novos pop-ups ou sons.
