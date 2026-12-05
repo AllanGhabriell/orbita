@@ -1405,14 +1405,24 @@ function backstageSection(route){
  }
  return next;
 }
-function aboutBackstage(){
+function currentBackstage(){
  const current=weeklyBackstage(),m=backstageState(),festival=seasonalConversation(today()),special=Date.now()-m.lastVisitEvent<15*60000?backstageVisits[m.visitIndex]:null;
  let id=festival?festival.id:special?"visit-"+m.visitIndex+"-"+m.lastVisitEvent:"week-"+current.week+"-"+current.index;
  const unfinished=Object.entries(m.stories||{}).reverse().find(([key,r])=>key.startsWith("visit-")&&r.shown<r.lines.length&&r.shown>0);
  if(!festival&&unfinished)id=unfinished[0];
- const fresh=backstageShown!==id;backstageShown=id;
- const newWeek=m.seenWeek!==current.week;m.seenWeek=current.week;saveBackstage();
- return '<section class="card pref-card s4-backstage-panel">'+(newWeek?'<p class="s4-backstage-new note">Nova conversa nos bastidores.</p>':"")+backstageChat(m.stories?.[id]?.lines||festival?.lines||special||current.lines,id,{play:true,caption:festival?festival.item.label+" · Bastidores":special?"Encontro nos bastidores":"Bastidores"})+backstageHistory(id)+'</section>';
+ return {id,lines:m.stories?.[id]?.lines||festival?.lines||special||current.lines,caption:festival?festival.item.label+" · Bastidores":special?"Encontro nos bastidores":"Bastidores",week:current.week};
+}
+function backstageIsUnread(id){return !!id&&!ev.mentor.backstageRead?.[id];}
+function backstageUnread(){return C.state.settings?.backstageNotices!==false&&backstageIsUnread(currentBackstage().id);}
+function rememberBackstageRead(id){
+ if(!/^(week|visit|festival)-[\w-]{1,90}$/.test(id)||!backstageIsUnread(id))return false;
+ const old=ev.mentor.backstageRead;ev.mentor.backstageRead={...old,[id]:{at:new Date().toISOString()}};
+ if(C.save?.()===false){ev.mentor.backstageRead=old;return false;}
+ return true;
+}
+function aboutBackstage(){
+ const current=currentBackstage(),id=current.id;backstageShown=id;
+ return '<section class="card pref-card s4-backstage-panel">'+backstageChat(current.lines,id,{play:true,caption:current.caption})+backstageHistory(id)+'</section>';
 }
 function mentorBackstage(){
  if(!backstageSwitch){
@@ -2144,21 +2154,26 @@ function mentorAnalysis(){
  const current=mentorOverall(),items=longitudinalIssues(current);
  return {items,digest:items.map(x=>x.key+":"+x.evidence).join("|"),important:items.some(x=>x.tone==="warning"),closed:current.days,days:current.days};
 }
-function mentorNoticeEligible(){
+function consultationDue(at=Date.now()){
  if(ev.settings.mentorEnabled===false||ev.settings.mentorNotices===false)return false;
- if(Date.parse(ev.mentor.snoozeUntil||"")>Date.now())return false;
- const last=Math.max(...[ev.mentor.lastViewed,ev.mentor.lastDelivery].map(v=>Date.parse(v||"")).filter(Number.isFinite),Date.parse(first()+"T00:00:00"));
+ const snooze=Date.parse(ev.mentor.snoozeUntil||"");if(snooze>at)return false;
+ const reads=Object.values(ev.mentor.feedbackRead||{}).map(v=>Date.parse(v?.at||"")).filter(Number.isFinite);
+ const last=Math.max(Date.parse(first()+"T00:00:00"),...reads);
  const days=Math.max(3,Math.min(30,Number(ev.settings.mentorInterval)||7));
- return Number.isFinite(last)&&Date.now()-last>=days*M_DAY;
+ return Number.isFinite(last)&&at-last>=days*M_DAY;
+}
+function mentorNoticeEligible(){
+ if(!consultationDue()||!C.availabilityReady())return false;
+ return feedbackUnread(feedbackCards(mentorVisualData(),mentorTone()),mentorTone()).some(c=>c.kind!=="neutral");
 }
 function mentorUnreadCount(){return mentorNoticeEligible()?1:0;}
 function mentorUnread(){return mentorUnreadCount()>0;}
-function mentorNotice(){
- if(!mentorNoticeEligible())return "";
- const suggested=ev.settings.bossSuggestions!==false&&mentorTone()!=="hard"&&!bossOperation()&&!(ev.mentor.suggestionDismissed>=add(today(),-14))?recommendBoss():null;
- if(suggested?.profile==="hard")return '<aside class="card evo-mentor-message evo-mentor-note" aria-label="Lembrete do Orientador"><div class="evo-mentor-copy"><strong>Uma mudança de comando</strong><p>'+E(suggested.reason)+'</p><div class="row"><button class="btn small ghost" data-s4="bossSuggested" data-profile="hard">Conhecer</button><button class="btn small ghost" data-s4="bossDismiss">Agora não</button></div></div></aside>';
- return '<aside class="card evo-mentor-message evo-mentor-note" aria-label="Lembrete do Orientador"><div class="evo-mentor-copy"><strong>Há algum tempo não conversamos.</strong><p>Quando puder, vamos rever seu desempenho.</p><div class="row"><button class="btn small ghost" data-s4="mentorOpen">Consultar</button><button class="btn small ghost" data-s4="mentorDismiss">Agora não</button></div></div></aside>';
-}
+function consultationMessage(profile){return ({
+ gentle:"Tenho algumas orientações que podem ajudar você a retomar o ritmo. Reserve um momento para consultá-las.",
+ firm:"Há orientações esperando sua atenção. Consulte-as e organize sua próxima etapa.",
+ strict:"Suas orientações precisam de atenção. Consulte-as e transforme a análise em ações concretas.",
+ hard:"Orientações pendentes. Consulte-as, defina a próxima ação viável e execute."
+})[profile]||"Reserve um momento para consultar suas orientações.";}
 function mentorVisualData(){
  const current=mentorOverall(),previous=mentorWeek(add(today(),-7)),history=[];
  for(let k=5;k>=0;k--)history.push(mentorWeek(add(today(),-k*7),null,k===0));
@@ -2350,26 +2365,61 @@ function overallFeedback(d,profile,day=today(),events=[]){
 }
 let mentorFeedbackOpen=true,mentorFeedbackSelection="";
 function feedbackReadKey(profile,c){return profile+":"+c.key+":"+stableHash(c.title+"|"+c.body+"|"+c.action+"|"+c.revision);}
+const feedbackLabels={improve:"Pontos de melhoria",attention:"Pontos de atenção",good:"Reconhecimento",neutral:"Orientação"};
+function groupFeedback(cards){
+ return ["improve","attention","good","neutral"].flatMap(kind=>{
+  const items=cards.filter(c=>c.kind===kind);
+  return items.length?[{key:"group-"+kind,kind,title:feedbackLabels[kind],items}]:[];
+ });
+}
 function feedbackCards(d,profile){
  const events=studies.events||[],effective=window.OrbitaUndo?.effectiveEvents?.(events)||events;
- return overallFeedback(d,profile,today(),effective);
+ return groupFeedback(overallFeedback(d,profile,today(),effective));
 }
-function feedbackUnread(cards,profile){const seen=ev.mentor.feedbackRead||{};return cards.filter(c=>!seen[feedbackReadKey(profile,c)]);}
-function feedbackMarkup(cards,profile){
- const unread=feedbackUnread(cards,profile),current=cards.find(c=>c.key===mentorFeedbackSelection)||unread[0]||cards[0],index=cards.indexOf(current),labels={improve:"Ponto de melhoria",attention:"Ponto de atenção",good:"Reconhecimento",neutral:"Orientação"};
+function feedbackIds(profile,c){return (c.items||[c]).map(item=>feedbackReadKey(profile,item));}
+function feedbackIsRead(c,profile){const seen=ev.mentor.feedbackRead||{};return feedbackIds(profile,c).every(id=>!!seen[id]);}
+function feedbackUnread(cards,profile){return cards.filter(c=>!feedbackIsRead(c,profile));}
+function recordFeedbackRead(ids,at){
+ if(!ids.length)return false;
+ const old=ev.mentor.feedbackRead||{},next={...old};let changed=false;
+ for(const id of ids){if(!next[id]){next[id]={at};changed=true;}}
+ if(!changed)return false;
+ ev.mentor.feedbackRead=next;
+ return true;
+}
+function feedbackMarkup(cards,profile,remind=false){
+ const unread=feedbackUnread(cards,profile),current=cards.find(c=>c.key===mentorFeedbackSelection)||unread[0]||cards[0],index=cards.indexOf(current);
  if(!current)return "";
- const key=feedbackReadKey(profile,current),read=!!ev.mentor.feedbackRead?.[key],count=unread.length;
- return '<details class="s4-feedback-center" '+(mentorFeedbackOpen?"open":"")+'><summary><span class="s4-feedback-heading">'+bossRobot(profile)+'<span><strong>Minhas orientações</strong><small>'+cards.length+' orientaç'+(cards.length===1?"ão":"ões")+(count?" · "+count+" não consultada(s)":"")+'</small></span></span></summary><div class="s4-feedback-content"><div class="s4-feedback-tabs" aria-label="Selecionar orientação">'+cards.map((c,j)=>'<button type="button" class="btn small ghost s4-feedback-tab" data-s4="mentorFeedbackSelect" data-key="'+A(c.key)+'" aria-label="'+A(c.title+(ev.mentor.feedbackRead?.[feedbackReadKey(profile,c)]?"":" — não consultada"))+'" aria-pressed="'+(j===index)+'">'+(j+1)+(ev.mentor.feedbackRead?.[feedbackReadKey(profile,c)]?"":'<span class="s4-feedback-unread" aria-hidden="true"></span>')+'</button>').join("")+'</div><article class="s4-feedback-speech" data-kind="'+A(current.kind)+'" aria-live="polite"><div class="s4-feedback-category">'+E(labels[current.kind])+'</div><h3>'+E(current.title)+'</h3><p>'+E(current.body)+'</p><p class="s4-feedback-action"><strong>'+E(current.action)+'</strong></p></article><div class="s4-feedback-controls"><button type="button" class="btn small ghost" data-s4="mentorFeedbackSelect" data-key="'+A(cards[index-1]?.key||"")+'" '+(index===0?"disabled":"")+' aria-label="Orientação anterior">←</button><small>'+String(index+1)+' de '+cards.length+'</small><button type="button" class="btn small ghost" data-s4="mentorFeedbackSelect" data-key="'+A(cards[index+1]?.key||"")+'" '+(index===cards.length-1?"disabled":"")+' aria-label="Próxima orientação">→</button>'+(read?'<span class="s4-feedback-read">Consultada</span>':'<button type="button" class="btn small ghost s4-feedback-read" data-s4="mentorFeedbackRead" data-key="'+A(current.key)+'">Marcar como lida</button>')+'</div></div></details>';
+ const read=feedbackIsRead(current,profile),count=unread.length,ids=c=>A(JSON.stringify(feedbackIds(profile,c)));
+ return '<details class="s4-feedback-center" '+(mentorFeedbackOpen?"open":"")+'><summary><span class="s4-feedback-heading">'+bossRobot(profile)+'<span><strong>Minhas orientações</strong><small data-feedback-count>'+cards.length+' orientaç'+(cards.length===1?"ão":"ões")+(count?" · "+count+" não consultada(s)":"")+'</small></span></span></summary><div class="s4-feedback-content">'+(remind?'<p class="note s4-feedback-reminder">'+E(consultationMessage(profile))+'</p>':"")+'<div class="s4-feedback-tabs" aria-label="Selecionar orientação">'+cards.map((c,j)=>'<button type="button" class="btn small ghost s4-feedback-tab" data-s4="mentorFeedbackSelect" data-key="'+A(c.key)+'" data-feedback-ids="'+ids(c)+'" data-feedback-label="'+A(c.title)+'" aria-label="'+A(c.title+(feedbackIsRead(c,profile)?"":" — não consultada"))+'" aria-pressed="'+(j===index)+'">'+(j+1)+(feedbackIsRead(c,profile)?"":'<span class="s4-feedback-unread" aria-hidden="true"></span>')+'</button>').join("")+'</div><article class="s4-feedback-speech" data-kind="'+A(current.kind)+'" data-feedback-ids="'+ids(current)+'" aria-live="polite"><div class="s4-feedback-category">'+E(feedbackLabels[current.kind])+'</div>'+(current.items||[current]).map(item=>'<div class="s4-feedback-point"><h3>'+E(item.title)+'</h3><p>'+E(item.body)+'</p><p class="s4-feedback-action"><strong>'+E(item.action)+'</strong></p></div>').join("")+'</article><div class="s4-feedback-controls"><button type="button" class="btn small ghost" data-s4="mentorFeedbackSelect" data-key="'+A(cards[index-1]?.key||"")+'" '+(index===0?"disabled":"")+' aria-label="Orientação anterior">←</button><small>'+String(index+1)+' de '+cards.length+'</small><button type="button" class="btn small ghost" data-s4="mentorFeedbackSelect" data-key="'+A(cards[index+1]?.key||"")+'" '+(index===cards.length-1?"disabled":"")+' aria-label="Próxima orientação">→</button><span class="s4-feedback-read" data-feedback-status>'+ (read?"Consultada":"Não consultada")+'</span></div></div></details>';
+}
+function idsFrom(node){try{const a=JSON.parse(node?.dataset?.feedbackIds||"[]");return Array.isArray(a)?a.filter(v=>typeof v==="string"):[];}catch{return [];}}
+function refreshFeedbackStatus(host){
+ if(!host)return;
+ const tabs=[...host.querySelectorAll(".s4-feedback-tab")],seen=ev.mentor.feedbackRead||{};
+ let unread=0;
+ for(const tab of tabs){const read=idsFrom(tab).every(id=>!!seen[id]);if(!read)unread++;else tab.querySelector(".s4-feedback-unread")?.remove();tab.setAttribute("aria-label",(tab.dataset.feedbackLabel||"Orientação")+(read?"":" — não consultada"));}
+ const count=host.querySelector("[data-feedback-count]"),speech=host.querySelector(".s4-feedback-speech"),status=host.querySelector("[data-feedback-status]");
+ if(count)count.textContent=tabs.length+" orientaç"+(tabs.length===1?"ão":"ões")+(unread?" · "+unread+" não consultada(s)":"");
+ if(status)status.textContent=idsFrom(speech).every(id=>!!seen[id])?"Consultada":"Não consultada";
+}
+function consultFeedback(host,ids){
+ const previous=ev.mentor.feedbackRead;
+ if(!recordFeedbackRead(ids,now()))return;
+ if(C.save()===false){ev.mentor.feedbackRead=previous;return;}
+ refreshFeedbackStatus(host);updateSilentDots();
 }
 function refreshFeedback(host,key,mark=false){
  if(!host||ev.settings.mentorEnabled===false)return;
  const profile=mentorTone(),cards=feedbackCards(mentorVisualData(),profile),selected=cards.find(c=>c.key===key);
  if(!selected)return;
  mentorFeedbackSelection=key;mentorFeedbackOpen=true;
- if(mark){const old=ev.mentor.feedbackRead||{},id=feedbackReadKey(profile,selected);if(!old[id]){ev.mentor.feedbackRead={...old,[id]:{at:now()}};if(C.save()===false){ev.mentor.feedbackRead=old;return C.notify("Não foi possível registrar a leitura.");}}}
- host.outerHTML=feedbackMarkup(cards,profile);
+ const remind=consultationDue()&&feedbackUnread(cards,profile).some(c=>c.kind!=="neutral");
+ if(mark)consultFeedback(host,feedbackIds(profile,selected));
+ host.outerHTML=feedbackMarkup(cards,profile,remind);
  const next=document.querySelector?.("#s4-mentor-quick .s4-feedback-center")||document.querySelector?.("#view .s4-feedback-center");
  next?.querySelector?.('.s4-feedback-tab[aria-pressed="true"]')?.focus?.({preventScroll:true});
+ observeConsultations();
 }
 function scientificFoundations(){
  const sources=[
@@ -2393,7 +2443,7 @@ function mentorPanel(){
  const oldGoal=goal&&(goal.scoringVersion!==5||goal.profile!==mentorTone());const goalState=oldGoal?"Compromisso da avaliação anterior":goalResult&&goalResult.score!==null&&!goalResult.provisional?(goalResult.score>=goal.target?"Meta cumprida":"Meta não cumprida"):"Ainda sem resultado conclusivo";
  return '<section class="card evo-mentor-section evo-boss" data-boss="'+A(tone)+'"><div class="evo-boss-head"><span class="overline">'+bossIdentity(mentorTone())+'</span></div>'+
  '<div class="evo-boss-diagnosis"><div class="evo-boss-score '+d.stateTone+'"><small>'+(evaluationMode()==="historical"?"MÉDIA HISTÓRICA":tone==="hard"?"BALANÇO OPERACIONAL":"NOTA GERAL")+'</small><strong>'+display+'<span>/100</span></strong><b>'+E(d.grade)+'</b></div><div class="evo-boss-verdict"><span class="evo-boss-trend '+trendTone+'">'+E(trend)+'</span><h2>'+E(d.heading)+'</h2></div></div>'+
- feedbackMarkup(feedback,tone)+
+ feedbackMarkup(feedback,tone,consultationDue()&&feedbackUnread(feedback,tone).some(c=>c.kind!=="neutral"))+
  '<figure class="evo-mentor-phrase"><blockquote>'+E(d.phrase)+'</blockquote><figcaption>'+(d.phraseSource.url?'<a href="'+A(d.phraseSource.url)+'" target="_blank" rel="noopener noreferrer">'+E(d.phraseSource.author)+'</a>':E(d.phraseSource.author))+(d.phraseSource.translation?' · tradução livre':'')+'</figcaption></figure>'+
  '<div class="evo-boss-grid">'+
  mentorConsultPanel()+mentorWeeklyPanel(d.weekly)+
@@ -2630,7 +2680,7 @@ function homeDecor(base){
  if(dayState(date)==="awaitingReview")upper+='<div class="evo-alert evo-warning"><strong>Dia encerrado · aguardando revisão</strong><span>Confira os registros antes de torná-los definitivos.</span><button class="btn small primary" data-s4="reviewDate" data-date="'+A(date)+'">Revisar dia</button></div>';
  const miniWeek=ev.settings.mentorEnabled===false&&lastStudyDayOfWeek(date)?'<div class="evo-alert"><span>Último dia de estudos previsto na semana. O balanço semanal já pode ser consultado como prévia; será definitivo após fechar os dias restantes.</span><button class="btn small" data-s4="viewStats">Ver semana</button></div>':"";
  const remind=ev.settings.mentorEnabled===false&&reminderEligible()?'<div class="evo-alert evo-reminder"><span>Seu desempenho merece uma revisão. Há novos registros para analisar.</span><button class="btn small" data-s4="viewStats">Ver estatísticas</button><button class="btn small ghost" data-s4="dismissReminder">Depois</button><button class="btn small ghost" data-s4="disableReminder">Desativar</button></div>':"";
- return upper+base+mentorNotice()+remind+miniWeek;
+ return upper+base+remind+miniWeek;
 }
 function profileDecor(base){return base;}
 function overviewMini(){
@@ -2671,7 +2721,7 @@ function markViewed(){
  }
  ev.lastStatsView=now();ev.mentor.lastViewed=now();ev.mentor.lastReadSignature=analysis.digest;ev.mentor.dismissedSignature="";ev.mentor.snoozeUntil="";mentorOptionsOpen=false;C.save();
 }
-function goView(section="mentor"){evolutionSection=section;if(section==="stats"){period=statsPrefs().period;referenceDate=today();}else if(section!=="timing"){referenceDate=today();}if(section!=="timing")markViewed();C.go("evolucao");}
+function goView(section="mentor"){evolutionSection=section;if(section==="stats"){period=statsPrefs().period;referenceDate=today();}else if(section!=="timing"){referenceDate=today();}if(section==="mentor")markViewed();else if(section==="stats"){ev.lastStatsView=now();C.save();}C.go("evolucao");}
 function confirmSubmit(data){
  if(!data.has("reviewed"))throw Error("Confirme a revisão dos registros.");
  const date=String(data.get("date")||"");
@@ -2731,10 +2781,10 @@ const actions={
  mentorQuick(){
   mentorConsult=null;
   if(document.querySelector?.("#view .evo-boss")){markViewed();document.querySelector("#view .evo-boss")?.scrollIntoView?.({block:"start"});return;}
-  markViewed();C.render();C.openModal("Conversar com Orientador",'<div id="s4-mentor-quick">'+mentorPanel()+'</div>');
+  markViewed();C.render();C.openModal("Conversar com Orientador",'<div id="s4-mentor-quick">'+mentorPanel()+'</div>');observeConsultations();
  },
- mentorFeedbackSelect(b){refreshFeedback(b.closest(".s4-feedback-center"),b.dataset.key);},
- mentorFeedbackRead(b){refreshFeedback(b.closest(".s4-feedback-center"),b.dataset.key,true);},
+ mentorFeedbackSelect(b){refreshFeedback(b.closest(".s4-feedback-center"),b.dataset.key,true);},
+
  mentorStats(){if(document.getElementById?.("s4-mentor-quick"))C.closeModal();goView("stats");},
  mentorAcceptGoal(){const d=mentorVisualData(),target=Number(mentorDraftTarget===null?ev.mentor.goal?.weekStart===add(periodStart("week",today()),7)?ev.mentor.goal.target:d.proposal??60:mentorDraftTarget);if(!Number.isInteger(target)||target<0||target>100)return C.notify("Meta inválida.");const start=add(periodStart("week",today()),7);const priorGoal=ev.mentor.goal,priorHistory=ev.mentor.goalHistory;const changed=recordCommitment({target,weekStart:start,weekEnd:add(start,6),createdAt:now(),suggested:d.proposal,baseline:d.previous.score,scoringVersion:5,profile:mentorTone()});mentorDraftTarget=target;if(changed&&C.save()===false){ev.mentor.goal=priorGoal;ev.mentor.goalHistory=priorHistory;return C.notify("Não foi possível salvar o compromisso.");}C.render();C.notify("Compromisso semanal registrado. O Orientador vai cobrar o resultado.");const quick=document.getElementById?.("s4-mentor-quick");if(quick)quick.innerHTML=mentorPanel();},
  mentorOptions(){mentorOptionsOpen=!mentorOptionsOpen;C.render()},
@@ -2748,7 +2798,7 @@ const actions={
  dismissReminder(){ev.lastReminderDismissed=now();C.save();C.render()},
  disableReminder(){ev.settings.reminders=false;C.save();C.render()}
 };
-document.addEventListener("toggle",event=>{const n=event.target;if(n?.matches?.(".s4-feedback-center")){mentorFeedbackOpen=n.open;return;}if(!n?.matches?.(".s4-history-conversation[data-story-history]"))return;const host=n.querySelector(".s4-history-content"),r=backstageState().stories?.[n.dataset.storyHistory];if(host)host.innerHTML=n.open&&r?backstageChat(r.lines.slice(0,r.shown),"history-"+n.dataset.storyHistory,{caption:r.caption}):"";},true);
+document.addEventListener("toggle",event=>{const n=event.target;if(n?.matches?.(".s4-feedback-center")){mentorFeedbackOpen=n.open;if(n.open)observeConsultations();return;}if(!n?.matches?.(".s4-history-conversation[data-story-history]"))return;const host=n.querySelector(".s4-history-content"),r=backstageState().stories?.[n.dataset.storyHistory];if(host)host.innerHTML=n.open&&r?backstageChat(r.lines.slice(0,r.shown),"history-"+n.dataset.storyHistory,{caption:r.caption}):"";},true);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopBackstagePlayback();else if(backstageRoute==="about")startBackstagePlayback("configuracoes");});
 document.addEventListener("click",event=>{
  const b=event.target.closest("[data-s4]");if(!b)return;
@@ -2795,25 +2845,46 @@ document.addEventListener("change",event=>{
  if(event.target.id==="s4-mentor-interval"){ev.settings.mentorInterval=Number(event.target.value)||7;C.save();C.render();}
  if(event.target.id==="s4-reminders"){ev.settings.reminders=event.target.checked;C.save();C.render();}
 });
+function setSilentDot(node,show,label){
+ const previous=node.querySelector?.(".s4-silent-dot");
+ if(!show){previous?.remove?.();if(node.dataset?.s4SilentLabel!==undefined){const old=node.dataset.s4SilentLabel;old?node.setAttribute?.("aria-label",old):node.removeAttribute?.("aria-label");delete node.dataset.s4SilentLabel;}return;}
+ if(!previous&&node.insertAdjacentHTML){
+  if(node.dataset&&node.dataset.s4SilentLabel===undefined){node.dataset.s4SilentLabel=node.getAttribute?.("aria-label")||"";}
+  node.insertAdjacentHTML("beforeend",'<span class="s4-silent-dot" aria-hidden="true"></span>');
+  node.setAttribute?.("aria-label",(node.dataset?.s4SilentLabel||node.textContent?.trim()||"")+" — "+label);
+ }
+}
+function updateSilentDots(){
+ const mentor=mentorUnread(),backstage=backstageUnread();
+ for(const node of document.querySelectorAll?.('[data-nav="perfil"],.orb-area-tabs [data-s4="mentorOpen"]')||[])setSilentDot(node,mentor,"Orientações não consultadas");
+ for(const node of document.querySelectorAll?.('[data-nav="configuracoes"],.orb-area-tabs [data-pref-section="about"]')||[])setSilentDot(node,backstage,"Nova conversa nos bastidores");
+ const badge=$("s4-mentor-top-badge");if(badge){badge.hidden=true;badge.textContent="";}
+}
+let consultationObserver=null;
+function observeConsultations(){
+ consultationObserver?.disconnect();consultationObserver=null;
+ if(typeof window.IntersectionObserver!=="function"||document.hidden)return;
+ const observer=new window.IntersectionObserver(entries=>{
+  for(const entry of entries){
+   if(!entry.isIntersecting||entry.intersectionRatio<.35||document.hidden||!entry.target.isConnected)continue;
+   const node=entry.target;
+   if(node.matches(".s4-feedback-speech")){
+    const host=node.closest(".s4-feedback-center");if(host?.open){consultFeedback(host,idsFrom(node));observer.unobserve(node);}
+   }else{
+    const chat=node.closest(".s4-backstage-panel .s4-backstage-live");
+    if(chat&&C.preferenceSection==="about"&&!node.hidden&&rememberBackstageRead(chat.dataset.backstage))updateSilentDots();
+    if(chat&&!node.hidden)observer.unobserve(node);
+   }
+  }
+ },{threshold:[.35]});
+ consultationObserver=observer;
+ for(const node of document.querySelectorAll?.(".s4-feedback-center[open] .s4-feedback-speech,.s4-backstage-panel .s4-backstage-live [data-story-index]")||[])observer.observe(node);
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){updateSilentDots();observeConsultations();}else consultationObserver?.disconnect();});
 window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(route){
  rememberDayContext();bossAppearance();seasonalHome(route);startBackstagePlayback(route);
- if(route==="configuracoes"&&C.preferenceSection==="mentor"){
-  const current=weeklyBackstage(),m=backstageState(),tab=document.querySelector?.('[data-pref-section="about"]');
-  if(tab&&m.seenWeek!==current.week&&(!m.seenWeek||current.index%3===0)){
-   tab.classList?.add?.("s4-backstage-tab-new");tab.setAttribute?.("aria-label","Sobre — conversa nova nos bastidores");
-  }
- }
- const unread=mentorUnreadCount();
- const showBadge=unread>0&&ev.settings.mentorNotices!==false;
- const badge=document.getElementById?.("s4-mentor-top-badge");
- if(badge){badge.hidden=!showBadge;badge.textContent=showBadge?String(unread):"";badge.title=showBadge?"Consultar o Orientador":"";}
- for(const node of document.querySelectorAll?.('[data-nav="perfil"]')||[]){
-  const previous=node.querySelector?.(".evo-mentor-badge");
-  if(!showBadge){previous?.remove?.();continue;}
-  if(!previous&&node.insertAdjacentHTML)node.insertAdjacentHTML("beforeend",'<span class="evo-mentor-badge" title="Consultar o Orientador" aria-label="Consultar o Orientador">'+unread+'</span>');
-  else if(previous){previous.textContent=String(unread);previous.title="Consultar o Orientador";}
- }
-},inspect:{get model(){return ev},dayClassification,recordedStudy,extraRest,rememberDayContext,neglectedSubjects,seasonal:{dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,home:seasonalHome,label:seasonalLabelMarkup,resetStory,storyEncounter},backstage:{library:backstageLibrary,visits:backstageVisits,rare:backstageRare,seasonal:seasonalScenes,picker:backstagePicker,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,admission:backstageAdmission,intro:bossIntro,choose:chooseBackstage,weekly:weeklyBackstage,visit:backstageVisit,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,sessionRhythm,rhythmRows,coachingObservation,chooseCoaching,rememberCoaching,rhythmGrade,narrativePace,narrativeFor,dailyMentorEvent,overallMentorEvent,trajectoryGrade,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,correctionIndex,studyCorrection,effectiveStudy,correctedSnapshot,writeStudyCorrection,correctionRows,correctionPanel,historyQuery,historyTimes,historyDetail,openHistoryDetail,statsBounds,statsData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
+ updateSilentDots();observeConsultations();
+},inspect:{get model(){return ev},dayClassification,recordedStudy,extraRest,rememberDayContext,neglectedSubjects,seasonal:{dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,home:seasonalHome,label:seasonalLabelMarkup,resetStory,storyEncounter},backstage:{library:backstageLibrary,visits:backstageVisits,rare:backstageRare,seasonal:seasonalScenes,picker:backstagePicker,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,admission:backstageAdmission,intro:bossIntro,choose:chooseBackstage,weekly:weeklyBackstage,visit:backstageVisit,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,sessionRhythm,rhythmRows,coachingObservation,chooseCoaching,rememberCoaching,rhythmGrade,narrativePace,narrativeFor,dailyMentorEvent,overallMentorEvent,trajectoryGrade,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,correctionIndex,studyCorrection,effectiveStudy,correctedSnapshot,writeStudyCorrection,correctionRows,correctionPanel,historyQuery,historyTimes,historyDetail,openHistoryDetail,statsBounds,statsData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,consultationDue,groupFeedback,feedbackIds,recordFeedbackRead,backstageUnread,rememberBackstageRead,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
 finishBossOperation();
 C.render();
 })();
