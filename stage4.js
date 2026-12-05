@@ -503,7 +503,7 @@ function sessionRhythm(snap,session){
  const partials=new Set((Array.isArray(t.mentorSegments)?t.mentorSegments:[]).filter(e=>e.kind==="partial"&&Number.isFinite(e.at)&&e.at>=start&&e.at<=end).map(e=>e.at));
  if(t.status==="partial")partials.add(end);
  const resumed=(Array.isArray(t.mentorSegments)?t.mentorSegments:[]).filter(e=>e.kind==="resume"&&Number.isFinite(e.at)&&Number.isFinite(e.previousEnd)&&partials.has(e.previousEnd)&&e.at>=e.previousEnd&&e.at<=end);
- return {date:snap.date,id:session.id,subject:session.discipline||"Estudos",study:ms/60000,pause:pause/60000,elapsed:(end-start)/60000,unplanned:unplannedMs/60000,count:pauses.length,partial:partials.size,resumes:new Set(resumed.map(e=>e.previousEnd)).size,stretched:unplannedMs>=Math.max(1800000,ms*.6)||unplanned.filter(p=>p.endedAt-p.startedAt>=120000).length>=5};
+ return {date:snap.date,id:session.id,subject:session.discipline||"Estudos",study:ms/60000,pause:pause/60000,elapsed:Math.max(0,end-start-(t.administrativeIntervals||[]).reduce((n,q)=>n+Math.max(0,Math.min(end,q.end)-Math.max(start,q.start)),0))/60000,unplanned:unplannedMs/60000,count:pauses.filter(p=>!p.administrativeContinuation).length,partial:partials.size,resumes:new Set(resumed.map(e=>e.previousEnd)).size,stretched:unplannedMs>=Math.max(1800000,ms*.6)||unplanned.filter(p=>p.endedAt-p.startedAt>=120000).length>=5};
 }
 function rhythmRows(rows){return rows.flatMap(s=>(s.studies||[]).map(q=>sessionRhythm(s,q)).filter(Boolean));}
 function coachingLedger(){return Object.values(ev.mentor.coachingLedger||{}).filter(e=>e&&e.topic&&validDate(e.day)&&validDate(e.shown)&&typeof e.text==="string");}
