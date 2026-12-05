@@ -24,8 +24,190 @@ const record=id=>timing.records[id]||null;
 const session=id=>T.session(id);
 const validTime=n=>Number.isFinite(n)&&n>0&&n<=clock();
 function activeRecord(){return timing.active?record(timing.active.sessionId):null;}
-function studyMs(r,at=clock()){return Math.max(0,Number(r.studyMs)||0)+(timing.active?.sessionId===r.sessionId&&timing.active.phase==="running"?Math.max(0,at-timing.active.since):0);}
-function pauseMs(r,at=clock()){return Math.max(0,Number(r.pauseMs)||0)+(timing.active?.sessionId===r.sessionId&&timing.active.phase==="paused"?Math.max(0,at-timing.active.since):0);}
+function studyMs(r,at=timerNow()){if(timing.active?.sessionId===r.sessionId&&heldAt()!==null)at=Math.min(at,heldAt());return Math.max(0,Number(r.studyMs)||0)+(timing.active?.sessionId===r.sessionId&&timing.active.phase==="running"?Math.max(0,at-timing.active.since):0);}
+function pauseMs(r,at=timerNow()){if(timing.active?.sessionId===r.sessionId&&heldAt()!==null)at=Math.min(at,heldAt());return Math.max(0,Number(r.pauseMs)||0)+(timing.active?.sessionId===r.sessionId&&timing.active.phase==="paused"?Math.max(0,at-timing.active.since):0);}
+
+/* Editor de tempo: preservar registros, distinguir estudo, descanso e configuração. */
+let configRoute=false,configModal=false,configHold=null;
+function heldAt(){
+ const a=timing.active;if(!a)return null;
+ const n=configHold?.sessionId===a.sessionId?configHold.at:a.configurationAt;
+ return Number.isFinite(n)?Math.min(clock(),n):null;
+}
+function timerNow(){return heldAt()??clock();}
+function pausedElapsed(a,at=timerNow()){return Math.max(0,at-a.since)+(Number(a.pauseCarryMs)||0);}
+function syncConfig(){
+ const a=timing.active,r=activeRecord();if(!a||!r){configHold=null;return;}
+ const at=heldAt();
+ if(configRoute||configModal){
+  if(at===null){configHold={sessionId:a.sessionId,at:clock()};a.configurationAt=configHold.at;stopPauseReminder();stopBossTrack();persist();}
+  else configHold={sessionId:a.sessionId,at};
+  return;
+ }
+ if(at===null)return;
+ const end=clock(),recordStart=Date.parse(r.startedAt);
+ if(a.phase==="running")r.studyMs=studyMs(r,at);
+ else if(a.phase==="paused"){
+  r.pauseMs=pauseMs(r,at);
+  const p=r.pauses.at(-1);
+  if(p&&p.endedAt===null){
+   a.pauseCarryMs=pausedElapsed(a,at);
+   const next={...p,startedAt:end,endedAt:null,administrativeContinuation:!!p.administrativeContinuation||at>p.startedAt};
+   if(at>p.startedAt)p.endedAt=at;else r.pauses.pop();
+   r.pauses.push(next);
+  }
+ }else if(a.phase==="idle"){
+  const delta=Math.max(0,at-a.since);r.unaccountedMs=(Number(r.unaccountedMs)||0)+delta;
+  if(delta)(r.excludedIntervals||=[]).push({start:a.since,end:at});
+ }
+ const begin=Number.isFinite(recordStart)?Math.max(at,recordStart):at;
+ if(end>begin)(r.administrativeIntervals||=[]).push({start:begin,end});
+ a.since=end;a.lastInteractionAt=end;delete a.configurationAt;configHold=null;persist();
+ if(a.phase==="paused")startPauseReminder();
+}
+function configurationRoute(open){configRoute=!!open;syncConfig();}
+function configurationModal(open){configModal=!!open;syncConfig();}
+function localMoment(at){const d=new Date(at);return new Date(at-d.getTimezoneOffset()*60000).toISOString().slice(0,19);}
+function momentLabel(at){return localMoment(at).slice(11);}
+function readMoment(value,edges=[]){
+ const n=new Date(value).getTime();if(!Number.isFinite(n))return NaN;
+ return edges.find(x=>Number.isFinite(x)&&Math.floor(x/1000)===Math.floor(n/1000))??n;
+}
+function checkEarlierStart(id,start){
+ const {x,r}=editableRecord(id,true),previous=Date.parse(r.startedAt);
+ if(!Number.isFinite(start)||!Number.isFinite(previous)||start>=previous||start>timerNow())throw Error("Informe um início anterior ao horário registrado.");
+ const d=new Date(start),date=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+ if(date!==x.date)throw Error("O início precisa ser no dia desta sessão.");
+ for(const other of Object.values(timing.records)){
+  if(other===r||session(other.sessionId)?.date!==x.date)continue;
+  const begin=Date.parse(other.startedAt),end=timing.active?.sessionId===other.sessionId?timerNow():Date.parse(other.finishedAt);
+  if(Number.isFinite(begin)&&Number.isFinite(end)&&start<end&&previous>begin)throw Error("Este período coincide com outra cronometragem.");
+ }
+ return previous;
+}
+function editorTotals(r,at=timerNow()){
+ return {study:studyMs(r,at),pause:pauseMs(r,at),ignore:(Number(r.unaccountedMs)||0)+(timing.active?.sessionId===r.sessionId&&timing.active.phase==="idle"?Math.max(0,at-timing.active.since):0)};
+}
+// Não inventar posições quando registros legados só possuem totais.
+function editorTimeline(r,at=timerNow()){
+ const a=timing.active?.sessionId===r.sessionId?timing.active:null,start=Date.parse(r.startedAt),end=a?at:Date.parse(r.finishedAt);
+ if(!Number.isFinite(start)||!Number.isFinite(end)||end<start)return null;
+ const spans=[],push=(kind,b,e,meta)=>{if(Number.isFinite(b)&&Number.isFinite(e)&&e>b)spans.push({kind,start:b,end:e,meta});};
+ for(const p of r.pauses||[])push("pause",p.startedAt,p.endedAt??(a?.phase==="paused"?end:NaN),p);
+ for(const q of r.administrativeIntervals||[])push("administrative",q.start,q.end);
+ for(const q of r.excludedIntervals||[])push("ignore",q.start,q.end);
+ for(const q of r.mentorSegments||[])if(q.kind==="resume")push("gap",q.previousEnd,q.at);
+ if(a?.phase==="idle")push("ignore",a.since,end);
+ spans.sort((x,y)=>x.start-y.start||x.end-y.end);
+ let cursor=start;const out=[];
+ for(const q of spans){if(q.start<cursor||q.end>end)return null;if(q.start>cursor)out.push({kind:"study",start:cursor,end:q.start});out.push(q);cursor=q.end;}
+ if(cursor<end)out.push({kind:"study",start:cursor,end});
+ const totals=editorTotals(r,at);
+ for(const k of ["study","pause","ignore"]){const total=out.filter(q=>q.kind===k).reduce((n,q)=>n+q.end-q.start,0);if(Math.abs(total-totals[k])>1000)return null;}
+ return out;
+}
+const editorLabels={study:"Estudo",pause:"Pausa",ignore:"Desconsiderado",administrative:"Configuração",gap:"Entre registros"};
+function quickPlan(kind,minutes){
+ const a=timing.active,r=activeRecord(),at=timerNow(),amount=Number(minutes)*60000;
+ if(!a||!r||!Number.isInteger(Number(minutes))||!Number.isFinite(amount)||amount<=0)throw Error("Informe os minutos que deseja corrigir.");
+ editableRecord(a.sessionId,true);
+ const totals=editorTotals(r,at);
+ if(kind==="start"){const end=Date.parse(r.startedAt),start=end-amount;checkEarlierStart(a.sessionId,start);totals.study+=amount;return {totals,start,end,at,to:"study"};}
+ const from=a.phase==="running"?"study":a.phase==="paused"?"pause":"ignore",to=kind==="resume"?"study":kind==="pause"?"pause":kind==="ignore"?"ignore":null;
+ if(!to||from===to)throw Error("Escolha um ajuste compatível com o período atual.");
+ if(amount>at-a.since)throw Error("O tempo informado ultrapassa o período atual. Confira os horários em Avançado.");
+ totals[from]-=amount;totals[to]+=amount;return {totals,start:at-amount,end:at,at,from,to};
+}
+function completeAdjustment(r,a,p,nextPhase){
+ if(!["running","paused"].includes(nextPhase))throw Error("Escolha como continuar.");
+ r.studyMs=p.totals.study;r.pauseMs=p.totals.pause;r.unaccountedMs=p.totals.ignore;
+ noteEdit(r,"interval_corrected",{start:p.start,end:p.end,from:p.from,to:p.to,phaseBefore:a.phase,phaseAfter:nextPhase,...(p.to==="study"?{creditedStart:p.start,creditedEnd:p.end}:{})});
+ if(nextPhase==="paused")r.pauses.push({startedAt:p.at,endedAt:null,kind:"rest",corrected:true});
+ timing.active={sessionId:a.sessionId,phase:nextPhase,since:p.at,alertIndex:0,lastInteractionAt:p.at};
+ if(timing.alarm)dismissAlarm();
+ persist();C.closeModal();C.render();tick();C.notify("Tempo corrigido.");
+}
+function quickAdjustment(kind,minutes,nextPhase){
+ const a=timing.active,r=activeRecord(),p=quickPlan(kind,minutes);
+ if(kind==="start")return editStart(a.sessionId,p.start);
+ if(!["running","paused"].includes(nextPhase))throw Error("Escolha como continuar.");
+ const oldPause=p.from==="pause"?r.pauses.at(-1):null;
+ if(p.from==="pause"&&(!oldPause||oldPause.endedAt!==null))throw Error("Pausa atual não encontrada.");
+ snapshotUndo([a.sessionId]);
+ if(oldPause){if(p.start<=oldPause.startedAt)r.pauses.pop();else{oldPause.endedAt=p.start;oldPause.corrected=true;}}
+ if(p.from==="ignore"&&p.start>a.since)(r.excludedIntervals||=[]).push({start:a.since,end:p.start});
+ if(p.to==="pause")r.pauses.push({startedAt:p.start,endedAt:p.end,kind:"rest",corrected:true});
+ if(p.to==="ignore")(r.excludedIntervals||=[]).push({start:p.start,end:p.end});
+ completeAdjustment(r,a,p,nextPhase);
+}
+function rangePlan(start,end,to){
+ const a=timing.active,r=activeRecord(),at=timerNow();
+ if(!a||!r||!["study","pause","ignore"].includes(to)||!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end>at)throw Error("Confira os horários e a classificação.");
+ editableRecord(a.sessionId,true);
+ const rows=editorTimeline(r,at);if(!rows)throw Error("Os horários antigos não permitem reconstruir os intervalos. Use a correção de totais.");
+ const from=rows.find(q=>start>=q.start&&end<=q.end);
+ if(!from||!["study","pause","ignore"].includes(from.kind))throw Error("Selecione um único intervalo de estudo, pausa ou tempo desconsiderado.");
+ if(from.kind===to)throw Error("Escolha uma classificação diferente.");
+ const totals=editorTotals(r,at),amount=end-start;
+ if(totals[from.kind]+1000<amount)throw Error("O intervalo não corresponde ao tempo registrado.");
+ totals[from.kind]=Math.max(0,totals[from.kind]-amount);totals[to]+=amount;
+ const result=rows.flatMap(q=>q!==from?[q]:[...(q.start<start?[{...q,end:start}]:[]),{kind:to,start,end,meta:to==="pause"?{kind:"rest",corrected:true}:undefined},...(end<q.end?[{...q,start:end}]:[])]);
+ return {at,start,end,to,from:from.kind,totals,result};
+}
+function reclassifyRange(start,end,to,nextPhase){
+ const a=timing.active,r=activeRecord(),p=rangePlan(start,end,to);
+ if(!["running","paused"].includes(nextPhase))throw Error("Escolha como continuar.");
+ snapshotUndo([a.sessionId]);
+ r.pauses=p.result.filter(q=>q.kind==="pause").map(q=>({...q.meta,kind:q.meta?.kind||"rest",startedAt:q.start,endedAt:q.end,corrected:q.meta?.corrected||q.start===start||q.end===end}));
+ r.excludedIntervals=p.result.filter(q=>q.kind==="ignore").map(q=>({start:q.start,end:q.end}));
+ completeAdjustment(r,a,p,nextPhase);
+}
+function correctedGradient(r,goal){
+ if(root.settings?.showCorrectedTime===false)return "";
+ const ranges=[];
+ for(const c of r.corrections||[]){
+  let start=c.creditedStart,end=c.creditedEnd;
+  if(c.type==="actual_start_corrected"){start=Date.parse(c.actualStart);end=Date.parse(c.previousStart);}
+  else if(c.type==="resume"){start=c.effectiveAt;end=c.previousExpectedAt;}
+  else if(c.type==="simplified_rest"){end=c.registeredAt;start=end-c.studyAddedMs;}
+  else if(c.type==="accidental_pause_cancelled"){end=c.registeredAt;start=end-c.durationMs;}
+  if(Number.isFinite(start)&&Number.isFinite(end)&&end>start)ranges.push({start,end});
+ }
+ const rows=ranges.length?editorTimeline(r):null;if(!rows)return "";
+ let progress=0;const marks=[];
+ for(const q of rows)if(q.kind==="study"){
+  for(const c of ranges){const begin=Math.max(q.start,c.start),end=Math.min(q.end,c.end);if(end>begin)marks.push([progress+begin-q.start,progress+end-q.start]);}
+  progress+=q.end-q.start;
+ }
+ const merged=[];
+ for(const q of marks.sort((x,y)=>x[0]-y[0])){const last=merged.at(-1);if(last&&q[0]<=last[1])last[1]=Math.max(last[1],q[1]);else merged.push([...q]);}
+ const pct=v=>Math.min(100,Math.max(0,v/goal*100))+"%",stops=[],used=Math.min(goal,studyMs(r));let cursor=0;
+ for(const q of merged){const b=Math.min(used,q[0]),e=Math.min(used,q[1]);if(e<=b)continue;if(b>cursor)stops.push("var(--s7-ring-color) "+pct(cursor)+" "+pct(b));stops.push("var(--s7-corrected-color,#4b8ce0) "+pct(b)+" "+pct(e));cursor=e;}
+ if(!stops.length)return "";
+ if(used>cursor)stops.push("var(--s7-ring-color) "+pct(cursor)+" "+pct(used));
+ if(used<goal)stops.push("var(--s7-ring-track) "+pct(used)+" 100%");
+ return "conic-gradient("+stops.join(",")+")";
+}
+function previewTotals(t){return '<span>Estudo <strong>'+E(fmtMs(t.study))+'</strong></span><span>Pausa <strong>'+E(fmtMs(t.pause))+'</strong></span>'+(t.ignore?'<span>Desconsiderado <strong>'+E(fmtMs(t.ignore))+'</strong></span>':"");}
+function previewTimeline(rows){
+ if(!rows||!rows.length)return "";
+ const total=rows.reduce((n,q)=>n+q.end-q.start,0);
+ return '<div class="s7-editor-timeline" aria-label="Linha do tempo">'+rows.map(q=>'<span data-kind="'+A(q.kind)+'" style="flex-grow:'+((q.end-q.start)/total)+'" title="'+A(editorLabels[q.kind]+" · "+momentLabel(q.start)+" — "+momentLabel(q.end))+'"></span>').join("")+'</div>';
+}
+function readRange(form){
+ const d=new FormData(form),rows=editorTimeline(activeRecord())||[],edges=rows.flatMap(q=>[q.start,q.end]);return {start:readMoment(d.get("start"),edges),end:readMoment(d.get("end"),edges),kind:String(d.get("kind")),next:String(d.get("nextPhase"))};
+}
+function updateQuick(form){
+ const target=form?.querySelector("[data-s7-quick-preview]");if(!target)return;
+ try{const d=new FormData(form),p=quickPlan(String(d.get("kind")),d.get("minutes"));target.innerHTML=previewTotals(p.totals)+'<small>'+E(momentLabel(p.start)+" — "+momentLabel(p.end))+'</small>';}
+ catch(e){target.textContent=e.message;}
+}
+function updateRange(form){
+ const target=form?.querySelector("[data-s7-range-preview]");if(!target)return;
+ try{const d=readRange(form),p=rangePlan(d.start,d.end,d.kind);target.innerHTML=previewTimeline(p.result)+previewTotals(p.totals);}
+ catch(e){target.textContent=e.message;}
+}
+
 function settings(){
  if(!timing.settings||typeof timing.settings!=="object")timing.settings={};
  for(const [key,value] of Object.entries(defaults))if(timing.settings[key]===undefined)timing.settings[key]=value;
@@ -58,7 +240,7 @@ function bossBuffer(loop){const rate=audioContext.sampleRate||22050,seconds=loop
 function stopBossCue(){const s=bossCueSource;bossCueSource=null;if(s)try{s.stop();s.disconnect();}catch{}}
 function commandBuffer(){const rate=audioContext.sampleRate||22050,seconds=1.25,b=audioContext.createBuffer(1,Math.ceil(rate*seconds),rate),d=b.getChannelData(0);for(let i=0;i<d.length;i++){const t=i/rate,p=t/seconds,phase=2*Math.PI*(105*t+60*t*t+12*Math.sin(2*Math.PI*1.4*t));const env=Math.min(1,t*12)*Math.pow(Math.max(0,1-p),.8);const pulse=.65+.35*Math.sin(2*Math.PI*3*t);d[i]=(.45*Math.sin(phase)+.18*Math.sin(phase*2)+.12*Math.sin(2*Math.PI*58*t))*env*pulse;}return b;}
 function bossCue(intervention=false){if(activeAlarm()||pauseReminderAudio||pauseReminderSource||pauseReminderInterval!==null||(!intervention&&timing.active?.phase==="paused"))return;stopEffect();stopPreview();audioUnlock();try{if(!audioContext)return;stopBossCue();stopBossTrack();const s=audioContext.createBufferSource(),g=audioContext.createGain();s.buffer=intervention?commandBuffer():bossBuffer(false);g.gain.value=.6*Number(settings().bossVolume)/100;s.connect(g);g.connect(audioContext.destination);bossCueSource=s;s.onended=()=>{try{s.disconnect();g.disconnect();}catch{}if(bossCueSource===s)bossCueSource=null;};s.start();}catch{}}
-function syncBossTrack(){const e=root.evolution?.settings,enabled=e?.mentorEnabled!==false&&e?.strictness==="hard"&&e?.bossTrack===true&&timing.active?.phase==="running"&&!activeAlarm()&&!bossCueSource&&!effectSource&&!previewAudio&&!previewToneNodes.length&&Number(settings().bossVolume)>0;if(!enabled){stopBossTrack();return;}if(bossSource){if(bossGain)bossGain.gain.value=.45*Number(settings().bossVolume)/100;return;}if(!audioContext||audioContext.state!=="running")return;try{bossSource=audioContext.createBufferSource();bossGain=audioContext.createGain();bossSource.buffer=bossBuffer(true);bossSource.loop=true;bossGain.gain.value=.45*Number(settings().bossVolume)/100;bossSource.connect(bossGain);bossGain.connect(audioContext.destination);bossSource.start();}catch{stopBossTrack();}}
+function syncBossTrack(){const e=root.evolution?.settings,enabled=heldAt()===null&&e?.mentorEnabled!==false&&e?.strictness==="hard"&&e?.bossTrack===true&&timing.active?.phase==="running"&&!activeAlarm()&&!bossCueSource&&!effectSource&&!previewAudio&&!previewToneNodes.length&&Number(settings().bossVolume)>0;if(!enabled){stopBossTrack();return;}if(bossSource){if(bossGain)bossGain.gain.value=.45*Number(settings().bossVolume)/100;return;}if(!audioContext||audioContext.state!=="running")return;try{bossSource=audioContext.createBufferSource();bossGain=audioContext.createGain();bossSource.buffer=bossBuffer(true);bossSource.loop=true;bossGain.gain.value=.45*Number(settings().bossVolume)/100;bossSource.connect(bossGain);bossGain.connect(audioContext.destination);bossSource.start();}catch{stopBossTrack();}}
 function stopPreview(){if(previewAudio){try{previewAudio.pause();previewAudio.currentTime=0;}catch{}previewAudio=null;}for(const n of previewToneNodes){try{n.stop();n.disconnect();}catch{}}previewToneNodes=[];}
 function previewSelected(which){if(activeAlarm())return C.notify("Dispense o alarme ativo antes de testar.");if(timing.active?.phase==="paused")return C.notify("Retome o estudo ou encerre a pausa antes de testar.");audioUnlock();stopEffect();stopPreview();stopBossTrack();stopBossCue();const q=settings(),selected=q[which+"Sound"];if(selected==="none")return C.notify("Som desativado.");const data=selected==="orbita"?presetSound:selected==="custom"?q[which+"Upload"]:null;if(data){const a=new Audio(data);previewAudio=a;a.volume=Math.max(0,Math.min(1,Number(q.volume)/100));a.addEventListener("ended",()=>{if(previewAudio===a)previewAudio=null;},{once:true});a.play()?.catch(()=>{if(previewAudio===a){stopPreview();C.notify("Áudio indisponível. Selecione outro arquivo ou toque novamente.");}});}else if(selected==="custom")C.notify("Importe um áudio para testar.");else tone(selected,true);}
 function resetSound(which){const q=settings();for(const suffix of ["Upload","UploadName","UploadSeconds","UploadBytes"])delete q[which+suffix];q[which+"Sound"]=which==="finish"?"orbita":"digital";stopPreview();persist();C.render();}
@@ -110,7 +292,7 @@ function pauseSynthLoop(manual=false){
 function startPauseReminder(){
  stopPauseReminder();
  if(activeAlarm()&&!activeAlarm().silenced)return;
- if(timing.active?.phase!=="paused"||pauseReminderSilenced||timing.active.pauseSoundSilenced)return;
+ if(heldAt()!==null||timing.active?.phase!=="paused"||pauseReminderSilenced||timing.active.pauseSoundSilenced)return;
  const mode=settings().pauseReminderMode;
  if(mode==="off"||Number(settings().volume)===0)return;
  stopEffect();stopBossTrack();stopBossCue();
@@ -173,7 +355,7 @@ function scheduleAlarmTimeout(){
 }
 function autoPauseForInactivity(){
  const a=timing.active,r=activeRecord(),limit=Number(settings().autoPauseMinutes)*60000;
- if(!a||!r||a.phase!=="running"||!limit||!Number.isFinite(limit)||r.overtimeConfirmed)return false;
+ if(!a||!r||heldAt()!==null||a.phase!=="running"||!limit||!Number.isFinite(limit)||r.overtimeConfirmed)return false;
  // A meta é um período protegido: a falta de cliques enquanto o usuário
  // estuda no caderno NÃO é inatividade que possa interromper a sessão.
  const goal=Math.max(1,Number(r.goalMin)||90)*60000;
@@ -426,7 +608,7 @@ let lastHardPausePrompt=-Infinity,hardPauseNoticeKey="";
 function hardEnabled(){return root.evolution?.settings?.strictness==="hard"&&root.evolution.settings.mentorEnabled!==false;}
 function hardPauseEligible(r,kind="rest"){if(!hardEnabled()||kind!=="rest"||!r)return false;const studied=studyMs(r),goal=Math.max(1,Number(r.goalMin)||90)*60000;const block=(r.mode==="pomodoro"?25:r.mode==="custom"?Number(settings().blockMin)||25:goal/60000)*60000;return studied<goal&&studied<block&&clock()-lastHardPausePrompt>=180000;}
 function hardPauseFeedback(r){const a=timing.active;if(!a||a.phase!=="paused"||!hardEnabled())return;lastHardPausePrompt=clock();const studied=studyMs(r),goal=Math.max(1,Number(r.goalMin)||90)*60000,remaining=Math.max(0,goal-studied);const api=window.OrbitaStage4?.inspect;api?.bossFlare?.("MISSÃO INTERROMPIDA");if(root.evolution.settings.bossInterventionSound!==false)bossCue(true);C.openModal("Interrupção antecipada",'<div class="section-stack s4-pause-command"><span class="s4-boss-identity">'+(api?.bossRobot?.("hard")||"")+'Chefe implacável</span><h3>O objetivo ainda está à sua frente.</h3><p>Você realmente quer interromper agora? Você assumiu este compromisso. Não confunda falta de vontade com incapacidade.</p><div class="row-between"><span>Realizado <strong>'+E(duration(studied))+'</strong></span><span>Restante <strong>'+E(duration(remaining))+'</strong></span></div><div class="s4-pause-progress"><i style="width:'+Math.max(0,Math.min(100,studied/goal*100))+'%"></i></div><p class="note">Seu cronômetro já está pausado. Se precisar descansar, mantenha a pausa. Se estiver pronto, retome a missão.</p></div>','<button class="btn ghost" data-action="closeModal">Manter pausa</button><button class="btn primary s4-boss-command" data-s7="hardResume">Retomar missão</button>');}
-function hardPauseTick(a,r){if(!hardEnabled()||a?.phase!=="paused"||!r||document.hidden)return false;const p=r.pauses?.at(-1);if(!p)return false;const planned=Number(p.plannedMinutes)||(r.mode==="pomodoro"?5:r.mode==="custom"?Number(settings().restMin)||5:Number(settings().pauseMinutes)||10);if(clock()-a.since<(planned+5)*60000)return false;const key=a.sessionId+":"+a.since;if(hardPauseNoticeKey===key||p.hardNoticeAt)return false;hardPauseNoticeKey=key;p.hardNoticeAt=clock();persist();const api=window.OrbitaStage4?.inspect;api?.bossFlare?.("É GUERRA!");if(root.evolution.settings.bossInterventionSound!==false)bossCue(true);C.notify("É GUERRA! É GUERRA! É GUERRA! O tempo previsto passou. Retome a missão quando estiver pronto.");return true;}
+function hardPauseTick(a,r){if(!hardEnabled()||a?.phase!=="paused"||!r||document.hidden)return false;const p=r.pauses?.at(-1);if(!p)return false;const planned=Number(p.plannedMinutes)||(r.mode==="pomodoro"?5:r.mode==="custom"?Number(settings().restMin)||5:Number(settings().pauseMinutes)||10);if(pausedElapsed(a)<(planned+5)*60000)return false;const key=a.sessionId+":"+a.since;if(hardPauseNoticeKey===key||p.hardNoticeAt)return false;hardPauseNoticeKey=key;p.hardNoticeAt=clock();persist();const api=window.OrbitaStage4?.inspect;api?.bossFlare?.("É GUERRA!");if(root.evolution.settings.bossInterventionSound!==false)bossCue(true);C.notify("É GUERRA! É GUERRA! É GUERRA! O tempo previsto passou. Retome a missão quando estiver pronto.");return true;}
 function pause(kind="rest",intervene=false){
  const a=timing.active,r=activeRecord();
  if(!a||!r||a.phase!=="running")throw Error("Não há estudo em andamento.");
@@ -454,7 +636,7 @@ function extendKeyboardPause(){
  if(!a||a.phase==="idle")return false;
  if(a.phase==="running"){startTimedPause(5,"");return true;}
  const p=activeRecord()?.pauses?.at(-1);if(!p||p.endedAt!==null)return false;
- const elapsed=Math.max(0,(clock()-a.since)/60000);
+ const elapsed=Math.max(0,pausedElapsed(a)/60000);
  const next=Math.max(Number(p.plannedMinutes)||0,Math.ceil(elapsed))+5;
  if(next>240){C.notify("Limite de duração da pausa atingido.");return true;}
  p.kind="scheduled";p.plannedMinutes=next;p.restNotified=false;
@@ -487,7 +669,7 @@ function changePause(kind){
  if(p&&p.endedAt===null){p.kind=kind;persist();C.render();}
 }
 function correction(timestamp){
- const a=timing.active,r=activeRecord(),at=Number(timestamp),now=clock();
+ const a=timing.active,r=activeRecord(),at=Number(timestamp),now=timerNow();
  if(!a||!r||!Number.isFinite(at)||at<a.since||at>now)throw Error("Escolha um horário entre a última mudança e o momento atual.");
  if(a.phase==="paused"){
   r.pauseMs+=at-a.since;
@@ -504,13 +686,15 @@ function correction(timestamp){
  if(timing.alarm?.which==="pause"&&timing.active?.phase==="running")dismissAlarm();
  persist();C.closeModal();C.render();tick();C.notify("Horário corrigido. A alteração ficou registrada no histórico.");
 }
-function finish(done){
+function finish(done,correctedEnd=null){
  const a=timing.active,r=activeRecord(),x=a&&session(a.sessionId);
  if(!a||!r||!x)throw Error("Sessão ativa não encontrada.");
  if(V?.isClosed?.(x.date))throw Error("O dia já está fechado.");
  autoPauseForInactivity();
  const current=timing.active;
- const at=clock(),studied=studyMs(r,at),paused=pauseMs(r,at);
+ const at=correctedEnd===null?timerNow():Number(correctedEnd);
+ if(!Number.isFinite(at)||at<current.since||at>timerNow())throw Error("Escolha um horário de encerramento no período atual.");
+ const studied=studyMs(r,at),paused=pauseMs(r,at);
  if(studied<1000&&!window.confirm("Menos de um segundo de estudo registrado. Encerrar mesmo assim?"))return;
  stopPauseReminder();pauseReminderSilenced=false;
  // A etapa do ciclo somente avança após conclusão confirmada.
@@ -518,6 +702,7 @@ function finish(done){
  r.studyMs=studied;r.pauseMs=paused;
  if(current.phase==="idle")r.unaccountedMs=(Number(r.unaccountedMs)||0)+Math.max(0,at-current.since);
  if(a.phase==="paused"&&r.pauses.at(-1)?.endedAt===null)r.pauses.at(-1).endedAt=at;
+ if(correctedEnd!==null)noteEdit(r,"end_corrected",{effectiveAt:at,previousExpectedAt:timerNow()});
  r.finishedAt=new Date(at).toISOString();r.status=done?"done":"partial";r.recordedActualMin=x.actualMin;
  if(!done){r.mentorSegments||=[];if(!r.mentorSegments.some(e=>e.kind==="partial"&&e.at===at))r.mentorSegments.push({kind:"partial",at});}
  timing.active=null;
@@ -527,7 +712,7 @@ function finish(done){
 function correctRestMinutes(minutes,seconds=0){
  const a=timing.active,r=activeRecord();
  if(!a||!r||a.phase!=="paused")throw Error("É necessário estar com o cronômetro pausado.");
- const restMs=Math.round(Number(minutes)*60000+Number(seconds)*1000),at=clock(),elapsed=at-a.since;
+ const restMs=Math.round(Number(minutes)*60000+Number(seconds)*1000),at=timerNow(),elapsed=at-a.since;
  if(!Number.isFinite(restMs)||restMs<0||!Number.isInteger(Number(minutes))||!Number.isInteger(Number(seconds))||Number(seconds)<0||Number(seconds)>59||restMs>elapsed)throw Error("O descanso real não pode ultrapassar o tempo da pausa.");
  const studyAdded=elapsed-restMs,p=r.pauses?.at(-1);
  if(!p||p.endedAt!==null)throw Error("Não foi possível localizar a pausa atual.");
@@ -549,7 +734,7 @@ function allocationRemaining(elapsed,study,rest){
  return elapsed-study-rest;
 }
 function reallocateCurrent(studyMinutes,studySeconds,restMinutes,restSeconds,nextPhase){
- const a=timing.active,r=activeRecord(),at=clock();
+ const a=timing.active,r=activeRecord(),at=timerNow();
  if(!a||!r)throw Error("Não há cronômetro ativo.");
  const x=session(a.sessionId);
  if(!x||V?.isClosed?.(x.date)||root.evolution?.closed?.[x.date])throw Error("O dia já foi finalizado.");
@@ -579,7 +764,7 @@ function reallocateCurrent(studyMinutes,studySeconds,restMinutes,restSeconds,nex
 }
 // Corrige os totais de toda a sessão, não apenas o último segmento.
 function correctSessionTotals(studyMinutes,restMinutes,nextPhase){
- const a=timing.active,r=activeRecord(),at=clock();
+ const a=timing.active,r=activeRecord(),at=timerNow();
  if(!a||!r)throw Error("Não há cronômetro ativo.");
  const x=session(a.sessionId);
  if(!x||V?.isClosed?.(x.date)||root.evolution?.closed?.[x.date])throw Error("Este dia já está finalizado.");
@@ -593,7 +778,6 @@ function correctSessionTotals(studyMinutes,restMinutes,nextPhase){
  const newTotal=(study+rest)*60000;
  // A interface arredonda os minutos: até 59s de diferença são tolerados.
  if(newTotal>beforeTotal+59999)throw Error("Os minutos informados ultrapassam o tempo total desta sessão.");
- if(study>10080||rest>10080)throw Error("O máximo permitido é 10.080 minutos por categoria.");
  const latest=a.phase==="paused"?r.pauses?.at(-1):null;
  if(a.phase==="paused"&&(!latest||latest.endedAt!==null))throw Error("Não foi possível localizar a pausa atual.");
  snapshotUndo([a.sessionId]);
@@ -611,28 +795,28 @@ function correctSessionTotals(studyMinutes,restMinutes,nextPhase){
  persist();C.closeModal();C.render();tick();
  C.notify("Totais corrigidos: "+study+" min estudados, "+rest+" min de descanso. O restante foi desconsiderado.");
 }
+
 function correctModal(){
  const a=timing.active,r=activeRecord();if(!a||!r)return;
- autoPauseForInactivity();
- const current=timing.active;
- const at=clock(),totalStudy=studyMs(r,at),totalRest=pauseMs(r,at),ignored=Math.max(0,Number(r.unaccountedMs)||0)+(current.phase==="idle"?Math.max(0,at-current.since):0);
- const tracked=totalStudy+totalRest+ignored;
- const maxMinutes=Math.max(1,Math.ceil(tracked/60000));
- const localIso=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
- const inputTime=new Date(at-60000),message=a.phase==="paused"?"Retomei o estudo antes de clicar no botão":"Parei de estudar antes de clicar em Pausar";
- C.openModal("Corrigir tempo do cronômetro",'<div class="section-stack">'+
- '<form id="s7-correct-totals" class="section-stack">'+
- '<p class="note">Corrija os <strong>totais de toda a sessão</strong>, não apenas a pausa atual. Mesmo que você tenha acabado de pausar, pode corrigir horas de estudo acumuladas.</p>'+
- '<div class="s7-total-original"><span>Estudo contado: <strong>'+E(duration(totalStudy))+'</strong></span><span>Descanso contado: <strong>'+E(duration(totalRest))+'</strong></span></div>'+
- '<input type="hidden" name="trackedMinutes" value="'+(tracked/60000)+'">'+
- '<div class="form-grid">'+
- '<div class="field"><label>Quanto você realmente estudou?</label><div class="s7-total-input"><input name="studyMinutes" type="number" inputmode="numeric" min="0" max="'+maxMinutes+'" step="1" value="'+Math.round(totalStudy/60000)+'" required><span>minutos</span></div></div>'+
- '<div class="field"><label>Quanto tempo descansou?</label><div class="s7-total-input"><input name="restMinutes" type="number" inputmode="numeric" min="0" max="'+maxMinutes+'" step="1" value="'+Math.round(totalRest/60000)+'" required><span>minutos</span></div></div></div>'+
- '<div class="s7-allocation-preview" role="status" aria-live="polite">Tempo desconsiderado: <strong data-s7-total-left>'+Math.max(0,Math.round((tracked-totalStudy-totalRest)/60000))+' min</strong></div>'+
- '<div class="field"><label>Após salvar, continuar</label><select name="nextPhase"><option value="running" '+(a.phase==="running"?"selected":"")+'>Estudando</option><option value="paused" '+(a.phase==="paused"?"selected":"")+'>Pausado</option></select></div>'+
- '<p class="note">Os totais corrigidos serão usados no estudo e no histórico. A correção fica registrada e pode ser desfeita em até 60 segundos.</p>'+
- '<div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="submit" class="btn primary">Salvar correção</button></div></form>'+
- '<details><summary>Correção avançada por data e horário</summary><form id="s7-correction-form" class="section-stack"><p class="note">'+E(message)+'. Informe quando a mudança realmente aconteceu.</p><div class="field"><label>Horário verdadeiro</label><input name="moment" type="datetime-local" required min="'+A(localIso(new Date(a.since)))+'" max="'+A(localIso(new Date(at)))+'" value="'+A(localIso(inputTime.getTime()<a.since?new Date(a.since):inputTime))+'"></div><button type="submit" class="btn primary">Corrigir horário</button></form></details></div>');
+ autoPauseForInactivity();const current=timing.active,at=timerNow(),totals=editorTotals(r,at),tracked=totals.study+totals.pause+totals.ignore,maxMinutes=Math.max(1,Math.ceil(tracked/60000));
+ const next=phase=>'<div class="field"><label>Depois da correção</label><select name="nextPhase"><option value="running" '+(phase!=="paused"?"selected":"")+'>Estudando</option><option value="paused" '+(phase==="paused"?"selected":"")+'>Pausado</option></select></div>';
+ const rows=editorTimeline(r,at),editable=rows?.filter(q=>["study","pause","ignore"].includes(q.kind))||[],selected=editable.at(-1);
+ const choices=current.phase==="paused"?[["resume","Esqueci de retomar"],["start","Esqueci de iniciar"],["ignore","Desconsiderar pausa"]]:current.phase==="running"?[["start","Esqueci de iniciar"],["pause","Esqueci de pausar"],["ignore","Desconsiderar período"]]:[["resume","Estudei durante a interrupção"],["start","Esqueci de iniciar"],["pause","Registrar pausa"]];
+ const start=Date.parse(r.startedAt),kind=choices[0][0],minutes=kind==="start"?5:Math.max(1,Math.min(5,Math.floor((at-current.since)/60000)));
+ let initial=previewTotals(totals);try{const p=quickPlan(kind,minutes);initial=previewTotals(p.totals)+'<small>'+E(momentLabel(p.start)+" — "+momentLabel(p.end))+'</small>';}catch(e){initial=E(e.message);}
+ C.openModal("Corrigir tempo do cronômetro",'<div class="section-stack" data-s7-editor>'+
+ '<form id="s7-quick-form" class="section-stack"><div class="field"><label for="s7-quick-kind">Corrigir tempo</label><select name="kind" id="s7-quick-kind">'+choices.map(([v,l])=>option(v,l,kind)).join("")+'</select></div>'+
+ '<div class="field"><label for="s7-quick-minutes">Minutos a corrigir</label><div class="s7-quick-adjust"><button type="button" class="btn small ghost" data-s7="quickDelta" data-minutes="-1" aria-label="Diminuir um minuto">−</button><input id="s7-quick-minutes" name="minutes" type="number" inputmode="numeric" min="1" step="1" value="'+minutes+'" required><button type="button" class="btn small ghost" data-s7="quickDelta" data-minutes="1" aria-label="Acrescentar um minuto">+</button></div><div class="row">'+[1,5,10,15].map(n=>'<button type="button" class="btn small ghost" data-s7="quickPreset" data-minutes="'+n+'">'+n+' min</button>').join("")+'</div></div>'+
+ '<div data-s7-quick-next '+(kind==="start"?"hidden":"")+'>'+next("running")+'</div>'+
+ '<div class="s7-allocation-preview" data-s7-quick-preview role="status" aria-live="polite">'+initial+'</div><div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="submit" class="btn primary">Salvar correção</button></div></form>'+
+ '<details class="pref-root"><summary>Configurações avançadas</summary><div class="section-stack">'+
+ '<details><summary>Horário de início</summary><form id="s7-edit-start" class="section-stack"><input name="sessionId" type="hidden" value="'+A(a.sessionId)+'"><div class="field"><label>Início real</label><input name="start" type="datetime-local" step="1" value="'+A(localMoment(start))+'" required></div><button type="submit" class="btn primary">Salvar início</button></form></details>'+
+ '<details><summary>Horário de '+(current.phase==="paused"?"retomada":"pausa")+'</summary><form id="s7-correction-form" class="section-stack"><div class="field"><label>Horário real</label><input name="moment" type="datetime-local" step="1" required min="'+A(localMoment(current.since))+'" max="'+A(localMoment(at))+'" value="'+A(localMoment(Math.max(current.since,at-60000)))+'"></div><button type="submit" class="btn primary">Salvar horário</button></form></details>'+
+ '<details><summary>Períodos da sessão</summary>'+(selected?'<form id="s7-range-form" class="section-stack">'+previewTimeline(rows)+'<div class="field"><label>Intervalo registrado</label><select name="interval">'+editable.map((q,i)=>'<option value="'+i+'" data-start="'+A(localMoment(q.start))+'" data-end="'+A(localMoment(q.end))+'" '+(q===selected?"selected":"")+'>'+E(editorLabels[q.kind]+" · "+momentLabel(q.start)+" — "+momentLabel(q.end))+'</option>').join("")+'</select></div><div class="form-grid"><div class="field"><label>De</label><input name="start" type="datetime-local" step="1" value="'+A(localMoment(selected.start))+'" required></div><div class="field"><label>Até</label><input name="end" type="datetime-local" step="1" value="'+A(localMoment(selected.end))+'" required></div></div><div class="field"><label>Classificar como</label><select name="kind">'+["study","pause","ignore"].map(k=>option(k,editorLabels[k],selected.kind==="study"?"pause":"study")).join("")+'</select></div>'+next(current.phase)+'<div class="s7-allocation-preview" data-s7-range-preview role="status">'+previewTotals(totals)+'</div><button type="submit" class="btn primary">Salvar período</button></form>':'<p class="note">Horários detalhados indisponíveis neste registro. Corrija os totais abaixo.</p>')+'</details>'+
+ '<details><summary>Totais da sessão</summary><form id="s7-correct-totals" class="section-stack"><p class="note">Corrija os totais de toda a sessão quando os horários exatos não estiverem disponíveis.</p><input type="hidden" name="trackedMinutes" value="'+(tracked/60000)+'"><div class="form-grid"><div class="field"><label>Estudo (minutos)</label><input name="studyMinutes" type="number" inputmode="numeric" min="0" max="'+maxMinutes+'" step="1" value="'+Math.round(totals.study/60000)+'" required></div><div class="field"><label>Descanso (minutos)</label><input name="restMinutes" type="number" inputmode="numeric" min="0" max="'+maxMinutes+'" step="1" value="'+Math.round(totals.pause/60000)+'" required></div></div><div class="s7-allocation-preview" role="status">Tempo desconsiderado: <strong data-s7-total-left>'+Math.max(0,Math.round(totals.ignore/60000))+' min</strong></div>'+next(current.phase)+'<button class="btn primary" type="submit">Salvar totais</button></form></details>'+
+ '<details><summary>Encerramento</summary><form id="s7-end-form" class="section-stack"><div class="field"><label>Horário real de encerramento</label><input name="end" type="datetime-local" step="1" min="'+A(localMoment(current.since))+'" max="'+A(localMoment(at))+'" value="'+A(localMoment(at))+'" required></div><div class="field"><label>Situação</label><select name="status"><option value="partial">Parcial</option><option value="done">Concluída</option></select></div><button type="submit" class="btn primary">Encerrar sessão</button></form></details>'+
+ (lastUndoAvailable(a.sessionId)?'<button type="button" class="btn small ghost" data-s7="undo">Desfazer última correção</button>':"")+'</div></details></div>');
+ updateQuick($("s7-quick-form"));updateRange($("s7-range-form"));
 }
 function updateTotalsPreview(form){
  if(!form||form.getAttribute?.("id")!=="s7-correct-totals")return;
@@ -683,8 +867,8 @@ function editableRecord(id,live=false){
  return {x,r};
 }
 function snapshotUndo(ids){
- const at=clock();
- lastUndo={at,ids:[...ids],entries:ids.map(id=>{
+ const at=timerNow();
+ lastUndo={at:clock(),snapshotAt:at,ids:[...ids],entries:ids.map(id=>{
   const r=record(id),x=session(id),saved=copy(r);
   if(saved&&timing.active?.sessionId===id){
    saved.studyMs=studyMs(r,at);saved.pauseMs=pauseMs(r,at);
@@ -703,8 +887,8 @@ function undo(){
  }
  if(lastUndo.active){
   const a=lastUndo.active;
-  timing.active={...a,since:clock(),lastInteractionAt:clock(),alertIndex:0};
-  if(a.phase==="paused")timing.records[a.sessionId]?.pauses?.push({startedAt:clock(),endedAt:null,kind:"other",corrected:true});
+  timing.active={...a,since:timerNow(),lastInteractionAt:timerNow(),alertIndex:0};delete timing.active.configurationAt;
+  if(a.phase==="paused")timing.records[a.sessionId]?.pauses?.push({startedAt:timerNow(),endedAt:null,kind:"other",corrected:true});
  }else if(timing.active&&lastUndo.ids.includes(timing.active.sessionId))timing.active=null;
  lastUndo=null;
  persist();C.closeModal();C.render();tick();C.notify("Última alteração desfeita.");
@@ -721,7 +905,7 @@ function cancelAccidentalPause(){
  if(!a||!r||a.phase!=="paused")throw Error("Não há uma pausa ativa.");
  if(!window.confirm("A pausa foi acionada por engano e você continuou estudando? O intervalo da pausa atual será convertido em estudo efetivo."))return;
  snapshotUndo([a.sessionId]);
- const at=clock(),time=Math.max(0,at-a.since);
+ const at=timerNow(),time=Math.max(0,at-a.since);
  r.studyMs+=time;
  if(r.pauses.at(-1)?.endedAt===null)r.pauses.pop();
  noteEdit(r,"accidental_pause_cancelled",{durationMs:time});
@@ -899,23 +1083,15 @@ function editStartModal(id){
  if(!x||!r||x.archived||V?.isClosed?.(x.date)||root.evolution?.closed?.[x.date])throw Error("Sessão indisponível ou dia finalizado.");
  const at=new Date(r.startedAt);
  if(!Number.isFinite(at.getTime()))throw Error("Horário original indisponível.");
- const local=new Date(at.getTime()-at.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ const local=localMoment(at.getTime());
  C.openModal("Corrigir início do estudo",'<form id="s7-edit-start" class="section-stack"><input name="id" type="hidden" value="'+A(id)+'">'+
  '<p class="note">'+E(x.discipline)+' · indique o horário em que realmente começou, caso tenha iniciado o cronômetro com atraso.</p>'+
- '<div class="field"><label>Início real do estudo</label><input name="start" type="datetime-local" required value="'+A(local)+'"></div>'+
+ '<div class="field"><label>Início real do estudo</label><input name="start" type="datetime-local" step="1" required value="'+A(local)+'"></div>'+
  '<p class="note">Somente o período anterior ao início registrado será adicionado como estudo. Nenhuma pausa será alterada.</p>'+
  '<div class="modal-footer"><button type="button" class="btn ghost" data-s7="manage" data-id="'+A(id)+'">Voltar</button><button class="btn primary" type="submit">Salvar horário</button></div></form>');
 }
 function editStart(id,start){
- const x=session(id),r=record(id);
- if(!x||!r||x.archived||V?.isClosed?.(x.date)||root.evolution?.closed?.[x.date])throw Error("Sessão indisponível ou dia finalizado.");
- const previous=new Date(r.startedAt).getTime(),at=clock();
- if(!Number.isFinite(start)||!Number.isFinite(previous)||start>=previous||start>at)throw Error("Informe um início anterior ao horário registrado.");
- if(previous-start>24*3600000)throw Error("A correção não pode exceder 24 horas.");
- const d=new Date(start),localDate=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
- if(localDate!==x.date)throw Error("O início precisa ser no dia desta sessão.");
- const added=previous-start;
- if(studyMs(r,at)+added>24*3600000)throw Error("A correção ultrapassaria 24 horas de estudo.");
+ const x=session(id),r=record(id),previous=checkEarlierStart(id,start),added=previous-start;
  snapshotUndo([id]);
  r.startedAt=new Date(start).toISOString();r.studyMs=(Number(r.studyMs)||0)+added;
  noteEdit(r,"actual_start_corrected",{previousStart:new Date(previous).toISOString(),actualStart:r.startedAt,creditedStudyMs:added});
@@ -1006,11 +1182,12 @@ function ring(){
  if(!a||!r)return "";
  const goal=Math.max(1,Number(r.goalMin)||90)*60000;
  const studied=studyMs(r),paused=pauseMs(r),percent=Math.min(100,Math.max(0,studied/goal*100));
+ const gradient=correctedGradient(r,goal);
  const stateLabel=a.phase==="idle"?"Interrompido por inatividade":a.phase==="paused"?"Pausado":"Em estudo";
  const subtitle=a.phase==="idle"?"Contagem interrompida. Confirme para continuar.":"";
  return '<section class="card s7-timer '+(a.phase==="paused"?"s7-paused":"s7-running")+'"><div class="s7-head"><div><h2 title="Cronômetro da sessão">'+E(stateLabel)+'</h2>'+(subtitle?'<p>'+E(subtitle)+'</p>':"")+'</div><span class="status">'+E(session(a.sessionId)?.discipline||"Estudo")+'</span></div>'+
- '<div class="s7-main"><div class="s7-circle" id="s7-circle" style="--s7-progress:'+percent+'%"><div class="s7-circle-inner"><small>'+(a.phase==="idle"?"ESTUDO INTERROMPIDO":a.phase==="paused"?"PAUSA ATUAL":"TEMPO RESTANTE")+'</small><strong data-s7-el="clock">'+fmtMs(a.phase==="paused"?clock()-a.since:Math.max(0,goal-studied))+'</strong><span>'+'Meta '+E(duration(goal))+'</span></div></div>'+
- '<div class="s7-controls"><div class="s7-quick"><span>Estudado: <strong data-s7-el="study">'+fmtMs(studied)+'</strong></span><span>Pausas: <strong data-s7-el="pause">'+fmtMs(paused)+'</strong></span>'+(Number(r.unaccountedMs)>0?'<span>Desconsiderado: <strong>'+fmtMs(r.unaccountedMs)+'</strong></span>':"")+'</div>'+(a.phase==="paused"&&r.pauses.at(-1)?.plannedMinutes?'<small class="note">Pausa programada · <span data-s7-el="pauseLeft">'+fmtMs(Math.max(0,r.pauses.at(-1).plannedMinutes*60000-(clock()-a.since)))+'</span> restantes'+(r.pauses.at(-1).reason?' · '+E(r.pauses.at(-1).reason):"")+'</small>':"")+
+ '<div class="s7-main"><div class="s7-circle" id="s7-circle" style="--s7-progress:'+percent+'%'+(gradient?";--s7-corrected-gradient:"+A(gradient):"")+'"><div class="s7-circle-inner"><small>'+(a.phase==="idle"?"ESTUDO INTERROMPIDO":a.phase==="paused"?"PAUSA ATUAL":"TEMPO RESTANTE")+'</small><strong data-s7-el="clock">'+fmtMs(a.phase==="paused"?pausedElapsed(a):Math.max(0,goal-studied))+'</strong><span>'+'Meta '+E(duration(goal))+'</span></div></div>'+
+ '<div class="s7-controls"><div class="s7-quick"><span>Estudado: <strong data-s7-el="study">'+fmtMs(studied)+'</strong></span><span>Pausas: <strong data-s7-el="pause">'+fmtMs(paused)+'</strong></span>'+(Number(r.unaccountedMs)>0?'<span>Desconsiderado: <strong>'+fmtMs(r.unaccountedMs)+'</strong></span>':"")+'</div>'+(a.phase==="paused"&&r.pauses.at(-1)?.plannedMinutes?'<small class="note">Pausa programada · <span data-s7-el="pauseLeft">'+fmtMs(Math.max(0,r.pauses.at(-1).plannedMinutes*60000-pausedElapsed(a)))+'</span> restantes'+(r.pauses.at(-1).reason?' · '+E(r.pauses.at(-1).reason):"")+'</small>':"")+
  (a.phase==="idle"?'<div class="s7-idle-alert"><strong>Contagem interrompida após a meta.</strong><p>O excedente não será contabilizado até você confirmar. Se estudou durante a ausência, use a correção.</p><button class="btn primary" data-s7="resumeIdle">▶ Continuar estudo</button><button class="btn small ghost" data-s7="correct">Corrigir tempo</button></div>':
  timerMenus())+
  '</div></div>' +
@@ -1135,15 +1312,15 @@ function tick(){
  const x=session(a.sessionId),studied=studyMs(r),paused=pauseMs(r),goal=Math.max(1,Number(r.goalMin)||90)*60000;
  updateTabIndicator();
  const el=$('s7-circle');
- if(el)el.style.setProperty("--s7-progress",Math.min(100,studied/goal*100)+"%");
+ if(el){el.style.setProperty("--s7-progress",Math.min(100,studied/goal*100)+"%");const gradient=correctedGradient(r,goal);if(gradient)el.style.setProperty("--s7-corrected-gradient",gradient);else el.style.removeProperty?.("--s7-corrected-gradient");}
  const clockEl=document.querySelector('[data-s7-el="clock"]');
- if(clockEl)clockEl.textContent=fmtMs(a.phase==="paused"?clock()-a.since:Math.max(0,goal-studied));
+ if(clockEl)clockEl.textContent=fmtMs(a.phase==="paused"?pausedElapsed(a):Math.max(0,goal-studied));
  const sEl=document.querySelector('[data-s7-el="study"]'),pEl=document.querySelector('[data-s7-el="pause"]');
  if(sEl)sEl.textContent=fmtMs(studied);
  if(pEl)pEl.textContent=fmtMs(paused);
  const pauseLeft=document.querySelector('[data-s7-el="pauseLeft"]'),currentPause=r.pauses.at(-1);
- if(pauseLeft&&a.phase==="paused"&&currentPause?.plannedMinutes)pauseLeft.textContent=fmtMs(Math.max(0,currentPause.plannedMinutes*60000-(clock()-a.since)));
- if(a.phase==="idle")return;
+ if(pauseLeft&&a.phase==="paused"&&currentPause?.plannedMinutes)pauseLeft.textContent=fmtMs(Math.max(0,currentPause.plannedMinutes*60000-pausedElapsed(a)));
+ if(a.phase==="idle"||heldAt()!==null)return;
  if(!r.goalNotified&&studied>=goal){r.goalNotified=true;persist();alertUser("Você alcançou a meta de estudo. Pode continuar ou finalizar a sessão.","finish");}
  if(a.phase==="running"&&!inactivityPrompt&&Number(settings().inactivityWarningMinutes)>0&&clock()-activityAt>=Number(settings().inactivityWarningMinutes)*60000){
   inactivityPrompt=true;C.notify("O cronômetro continua estudando. Se esqueceu de pausar, use Corrigir tempo do cronômetro. Nenhum tempo foi alterado.");
@@ -1154,13 +1331,13 @@ function tick(){
   const pp=r.pauses.at(-1);
   const threshold=Number(settings().pauseMinutes)*60000;
   if(threshold>0&&!pp?.plannedMinutes){
-   const n=Math.floor(Math.max(0,clock()-a.since)/threshold);
+   const n=Math.floor(pausedElapsed(a)/threshold);
    if(n>=1&&n>a.alertIndex&&(settings().repeatPause||a.alertIndex===0)){
     a.alertIndex=n;persist();alertUser("O estudo continua pausado. Se você já retomou, corrija o horário no cronômetro.","pause");
    }
   }
   const restThreshold=pp?.plannedMinutes|| (r.mode==="pomodoro"?5:r.mode==="custom"?Number(settings().restMin):0);
-  if(pp?.kind==="scheduled"&&restThreshold>0&&!pp.restNotified&&clock()-a.since>=restThreshold*60000){
+  if(pp?.kind==="scheduled"&&restThreshold>0&&!pp.restNotified&&pausedElapsed(a)>=restThreshold*60000){
    pp.restNotified=true;persist();alertUser(pp.plannedMinutes?"Sua pausa de "+pp.plannedMinutes+" minuto(s) terminou. Retome quando estiver pronto.":"Sua pausa programada terminou. Retome quando estiver pronto.","pause");
   }
  }else if(r.mode!=="continuous"){
@@ -1253,6 +1430,7 @@ document.addEventListener("click",e=>{
   else if(act==="finish")askFinish(true);
   else if(act==="partial")askFinish(false);
   else if(act==="correct")correctModal();
+  else if(act==="quickDelta"||act==="quickPreset"){const form=b.closest("#s7-quick-form"),input=form?.querySelector('[name="minutes"]');if(input){input.value=String(Math.max(1,act==="quickPreset"?Number(b.dataset.minutes):Number(input.value)+Number(b.dataset.minutes)));updateQuick(form);}}
   else if(act==="manage")manageModal(b.dataset.id);
   else if(act==="editTotals")editTotalsModal(b.dataset.id);
   else if(act==="editStart")editStartModal(b.dataset.id);
@@ -1307,22 +1485,26 @@ window.addEventListener("resize",closeTimerMenus);
 document.addEventListener("submit",e=>{
  // Um input name="id" pode sobrescrever form.id como propriedade nomeada do DOM.
  const id=e.target?.getAttribute?.("id")||e.target?.id;
- if(!["s7-correction-form","s7-correct-rest","s7-reallocate-form","s7-correct-totals","s7-timed-pause-form","s7-edit-totals","s7-edit-start","s7-edit-pause","s7-move-record"].includes(id))return;
+ if(!["s7-quick-form","s7-range-form","s7-end-form","s7-correction-form","s7-correct-rest","s7-reallocate-form","s7-correct-totals","s7-timed-pause-form","s7-edit-totals","s7-edit-start","s7-edit-pause","s7-move-record"].includes(id))return;
  e.preventDefault();
  const data=new FormData(e.target);
  try{
-  if(id==="s7-correction-form")correction(new Date(data.get("moment")).getTime());
+  if(id==="s7-quick-form")quickAdjustment(String(data.get("kind")),data.get("minutes"),String(data.get("nextPhase")||"running"));
+  else if(id==="s7-range-form"){const d=readRange(e.target);reclassifyRange(d.start,d.end,d.kind,d.next);}
+  else if(id==="s7-end-form"){const a=timing.active;if(!a)throw Error("Cronômetro indisponível.");finish(data.get("status")==="done",readMoment(data.get("end"),[a.since,timerNow()]));if(!timing.active)C.closeModal();}
+  else if(id==="s7-correction-form"){const a=timing.active;if(!a)throw Error("Cronômetro indisponível.");correction(readMoment(data.get("moment"),[a.since,timerNow()]));}
   else if(id==="s7-correct-rest")correctRestMinutes(data.get("minutes"),data.get("seconds"));
   else if(id==="s7-reallocate-form")reallocateCurrent(data.get("studyMin"),data.get("studySec"),data.get("restMin"),data.get("restSec"),String(data.get("nextPhase")||"running"));
   else if(id==="s7-correct-totals")correctSessionTotals(data.get("studyMinutes"),data.get("restMinutes"),String(data.get("nextPhase")||"running"));
    else if(id==="s7-timed-pause-form")startTimedPause(data.get("minutes"),data.get("reason"));
   else if(id==="s7-edit-totals")editTotals(String(data.get("id")),Number(data.get("study")),Number(data.get("paused")),String(data.get("reason")||""));
-  else if(id==="s7-edit-start")editStart(String(data.get("id")),new Date(data.get("start")).getTime());
+  else if(id==="s7-edit-start")editStart(String(data.get("sessionId")||data.get("id")),new Date(data.get("start")).getTime());
   else if(id==="s7-edit-pause")editPause(String(data.get("id")),Number(data.get("index")),new Date(data.get("start")).getTime(),new Date(data.get("end")).getTime(),String(data.get("kind")));
   else if(id==="s7-move-record")moveRecord(String(data.get("id")),String(data.get("target")),data.get("operation")==="split",Number(data.get("minutes")));
  }catch(err){C.notify(err.message||"Confira os valores informados.");}
 });
-document.addEventListener("input",e=>{if(e.target?.closest?.("#s7-correct-totals"))updateTotalsPreview(e.target.closest("#s7-correct-totals"));});
+document.addEventListener("input",e=>{const el=e.target,totals=el?.closest?.("#s7-correct-totals"),quick=el?.closest?.("#s7-quick-form"),range=el?.closest?.("#s7-range-form");if(totals)updateTotalsPreview(totals);if(quick)updateQuick(quick);if(range)updateRange(range);});
+document.addEventListener("change",e=>{const el=e.target,quick=el?.closest?.("#s7-quick-form"),range=el?.closest?.("#s7-range-form");if(quick){if(el.name==="kind"){const section=quick.querySelector("[data-s7-quick-next]");if(section)section.hidden=el.value==="start";const phase=quick.querySelector('[name="nextPhase"]');if(phase&&el.value==="resume")phase.value="running";}updateQuick(quick);}if(range){if(el.name==="interval"){const chosen=el.selectedOptions?.[0];if(chosen){range.querySelector('[name="start"]').value=chosen.dataset.start;range.querySelector('[name="end"]').value=chosen.dataset.end;}}updateRange(range);}});
 for(const type of ["pointerdown","keydown","touchstart"]){document.addEventListener(type,noteActivity,{passive:true});}
 document.addEventListener("change",e=>{
  const el=e.target;if(!el)return;
@@ -1360,6 +1542,6 @@ document.addEventListener("change",e=>{
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopEffect();tick();});
 window.addEventListener("focus",tick);
 setInterval(tick,1000);
-window.OrbitaStage7={keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},hardPauseEligible,hardPauseTick,playEffect,stopDiaryEffect,effectAllowed,effectBuffer,bossCue,syncBossTrack,previewSelected,resetSound,tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
+window.OrbitaStage7={keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},configurationRoute,configurationModal,quickPlan,quickAdjustment,editorTimeline,rangePlan,reclassifyRange,correctedGradient,editStart,hardPauseEligible,hardPauseTick,playEffect,stopDiaryEffect,effectAllowed,effectBuffer,bossCue,syncBossTrack,previewSelected,resetSound,tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
 C.render();renderAlarm();if(timing.active?.phase==="paused")startPauseReminder();if(timing.alarm&&!timing.alarm.silenced&&!autoSilenceAlarm()){alarmSound(timing.alarm.which);scheduleAlarmTimeout();}tick();
 })();
