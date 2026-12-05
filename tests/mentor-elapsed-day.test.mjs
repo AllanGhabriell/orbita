@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const source=readFileSync(new URL("../stage4.js",import.meta.url),"utf8");
 const slice=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length));
-const code=slice("function dailyCounts(","function hasCommitment(")+slice("function studyEvidence(","function habitKey(")+slice("function habitKey(","function studyTrend(")+slice("function dailyModel(","function reviewTone(")+slice("function assessTasks(","function taskAssessment(")+slice("function studyCapacity(","function studyWindow(");
+const code=slice("function dailyCounts(","function hasCommitment(")+slice("function studyEvidence(","function habitKey(")+slice("function habitKey(","function studyTrend(")+slice("function recordedStudy(","function contextForDay(")+slice("function completeDay(","function restMessage(")+slice("function dailyModel(","function reviewTone(")+slice("function assessTasks(","function taskAssessment(")+slice("function studyCapacity(","function studyWindow(");
 const profiles=new Function("return "+source.match(/const profiles=(\{[^\n]+\});/)[1])();
 const run=new Function("snap","profile","taskRows","final","baseline",`
- const cfg=()=>profile,clamp01=n=>Math.min(1,Math.max(0,n)),today=()=>"2026-12-03",closedRows=()=>[],
+ const ev={visitedDays:{}},mentorTone=()=>profile.rigor>1.3?"hard":profile.rigor>1?"strict":profile.rigor<1?"gentle":"firm",cfg=()=>profile,clamp01=n=>Math.min(1,Math.max(0,n)),today=()=>"2026-12-03",closedRows=()=>[],
  add=(d,n)=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)},
  elapsedDays=(a,b)=>Math.max(0,Math.round((new Date(b)-new Date(a))/86400000)),studyTrend=()=>({baseline}),taskHistory=()=>taskRows;
  ${code};return dailyModel(snap,final)`);
@@ -21,8 +21,8 @@ assert.ok(grades[2]<80,"cenário com compromissos pendentes não recebe classifi
 assert.equal(grade(snap),grade(snap,profiles.strict,true),"encerramento e revisão não alteram critérios");
 assert.ok(grade(snap,profiles.strict,false,null)<80,"sem histórico comparável não há crédito integral automático");
 const cur={...clone(snap),date:"2026-12-03"};
-assert.equal(grade(cur,profiles.strict,false,null,[]),100,"pendências do dia aberto não são falhas");
-cur.studies[1].status="notdone";assert.ok(grade(cur,profiles.strict,false,null,[])<100,"falha explícita imediata");
+const provisional=grade(cur,profiles.strict,false,null,[]);assert.ok(provisional>=95&&provisional<100,"pendências do dia aberto não são falhas; excelência fica reservada ao dia encerrado");
+cur.studies[1].status="notdone";assert.ok(grade(cur,profiles.strict,false,null,[])<provisional,"falha explícita imediata");
 const none={...clone(snap),activities:[],studies:[{status:"pending",plannedMin:90,actualMin:null}]};
 assert.equal(grade(none,profiles.strict,false,null,[]),0);
 none.date="2026-12-03";assert.equal(grade(none,profiles.strict,false,null,[]),null);

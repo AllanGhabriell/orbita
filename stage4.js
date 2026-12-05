@@ -375,6 +375,9 @@ function completeDay(snap,model,ended){
  const study=studyEvidence(snap.studies||[]),a=snap.activities||[],ss=snap.studies||[];
  if(!ended||!study.known||study.actual<=0||!ss.some(q=>q.status==="done")||ss.some(q=>q.status!=="done"))return false;
  if(a.some(q=>q.status!=="done"&&(q.type!=="task"||confirmedMiss(q)||q.dueDate&&q.dueDate<=snap.date)))return false;
+ const planned=ss.reduce((n,q)=>n+Math.max(0,Number(q.plannedMin)||0),0);
+ const ratio=({gentle:.65,firm:.75,strict:.85,hard:.95})[mentorTone()]||.75;
+ if(planned>0&&study.actual<planned*ratio)return false;
  return !model.tasks.issues.length;
 }
 function restMessage(snap,kind,profile){
@@ -847,7 +850,7 @@ function periodData(kind,date,preview=true,range=null){
   else if(d<=today()){
    pastDays++;
    if(hasCommitment(d)){open++;if(preview)rows.push(correctedSnapshot(capture(d),corrections));}
-   else if(preview&&(contextForDay(d)||d===today()&&C.resolveAvailability(d)?.mode==="rest")){const snap=capture(d);if(d<today()){snap.availability=snap.dayContext?.availability||null;snap.availableMin=snap.dayContext?.availableMin??null;snap.pause=null;}rows.push(correctedSnapshot(snap,corrections));}
+   else if(preview&&(d<today()&&contextForDay(d)||d===today()&&C.resolveAvailability(d)?.mode==="rest")){const snap=capture(d);if(d<today()){snap.availability=snap.dayContext?.availability||null;snap.availableMin=snap.dayContext?.availableMin??null;snap.pause=null;}rows.push(correctedSnapshot(snap,corrections));}
    else unobserved++;
   }
  }

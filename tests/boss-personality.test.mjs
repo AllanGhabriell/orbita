@@ -93,9 +93,10 @@ assert.equal(V.awardCommandReward(),"honor");assert.equal(V.awardCommandReward()
  assert.ok(scores83.every(n=>n<100));
  assert.ok(scores83[0]>scores83[1]&&scores83[1]>scores83[2]&&scores83[2]>scores83[3]);
  sample83.activities[2].status="pending";sample83.taskContext[2].status="pending";sample83.taskContext[2].dueDate=C.addDays(d83,7);
- assert.equal(V.currentRating(sample83,true).rate,100,"pendência flexível com prazo futuro não constitui falha");
+ const flexible=V.currentRating(sample83,true).rate;
  sample83.activities[2].status="done";sample83.taskContext[2].status="done";
- assert.equal(V.currentRating(sample83,true).rate,100);
+ assert.equal(V.currentRating(sample83,true).rate,flexible,"pendência flexível com prazo futuro não constitui falha");
+ assert.ok(flexible<100,"sem estudo efetivo não há excelência acadêmica automática");
  console.log("5.83: rigor efetivo, distinção entre falha e pendência e avaliação perfeita.");
 
 const hardIds=["s4-bossAmbient","s4-bossEffects","s4-bossSound","s4-bossTrack","s4-bossInterventionSound"];

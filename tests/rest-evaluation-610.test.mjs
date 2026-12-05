@@ -44,6 +44,7 @@ assert.ok(V.reviewTone(incomplete,true).rate<100);
 assert.ok(V.reviewTone(plain(row,{activities:[focus("done")]}),true).rate<95);
 const complete=plain(row,{activities:[focus("done"),habit("done")],studies:[study],result:{actualStudyMin:90,recordedStudies:1}});
 assert.equal(V.reviewTone(complete,true).rate,100);
+const tiny={...complete,studies:[{...study,actualMin:1}],result:{actualStudyMin:1,recordedStudies:1}};assert.ok(V.reviewTone(tiny,true).rate<100,"execução mínima não gera excelência automática");
 const frozen=plain(row,{reviewRating:{rate:100,criteriaVersion:"6.03"}}),before=JSON.stringify(frozen);
 assert.equal(V.originalRating(frozen,true).rate,100);assert.equal(JSON.stringify(frozen),before);
 const graph={kind:"week",from:at(-3),to:at(-2),days:[{date:at(-3),studyKnown:true,studyMin:0,rest:true},{date:at(-2),studyKnown:true,studyMin:90,rest:false}]};
