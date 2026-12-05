@@ -2353,7 +2353,7 @@ function overallFeedback(d,profile,day=today(),events=[]){
  const recentPositive=positive.find(v=>/^(record-|dailyGain-|milestone-|aboveAverage-)/.test(v.key||"")&&v.date>=add(day,-7));
  if(recovered)addCard("recovery","good","Você está recuperando a constância",voice4(["Percebo uma retomada. Valorize o que funcionou e siga em frente.","Houve recuperação concreta. Preserve a mudança.","Você corrigiu parte das dificuldades. Quero que mantenha o avanço.","Recuperação reconhecida. Sustente a mudança."]),"Repita a estratégia que ajudou você a avançar.",recovered.key);
  else if(["growth","sustain"].includes(load)||recentPositive)addCard("progress","good","Seu esforço está produzindo avanços",voice4(["Você conseguiu avançar. Preserve o que está funcionando sem exigir perfeição.","Sua rotina apresenta resultados positivos. Consolide esse avanço.","Há avanço concreto. Agora mantenha a regularidade.","Resultados reconhecidos. Consolide a execução."]),"Mantenha uma rotina que consiga sustentar.",load==="growth"?"growth":load==="sustain"?"sustain":"recent");
- else if(closed.some(r=>r.date>=add(day,-7)&&((r.studies||[]).some(a=>a.status==="done")||(r.activities||[]).some(a=>a.type==="focus"&&a.status==="done"))))addCard("progress","good","Reconheça o que já realizou",voice4(["Você já tem compromissos cumpridos. Use essas conquistas para continuar.","Há entregas concretas. Preserve a organização que funcionou.","Você já demonstrou capacidade de executar. Transforme isso em constância.","Entregas reconhecidas. Mantenha a disciplina nas próximas responsabilidades."]),"Repita as condições que favoreceram suas entregas.");
+ else if(!["drop","stagnation","overload"].includes(load)&&closed.some(r=>r.date>=add(day,-7)&&((r.studies||[]).some(a=>a.status==="done")||(r.activities||[]).some(a=>a.type==="focus"&&a.status==="done"))))addCard("progress","good","Reconheça o que já realizou",voice4(["Você já tem compromissos cumpridos. Use essas conquistas para continuar.","Há entregas concretas. Preserve a organização que funcionou.","Você já demonstrou capacidade de executar. Transforme isso em constância.","Entregas reconhecidas. Mantenha a disciplina nas próximas responsabilidades."]),"Repita as condições que favoreceram suas entregas.");
  if(!cards.length&&!closed.some(r=>(r.studies||[]).length||(r.activities||[]).length))addCard("start","neutral","Vamos conhecer sua trajetória",voice4(["Vamos construir sua rotina aos poucos. Comece pelo próximo compromisso.","Ainda estamos construindo sua trajetória. Registre sua execução real.","Quero conhecer sua rotina por resultados concretos.","Prepare a próxima missão viável e registre a execução."]),"Escolha um próximo passo possível.");
  // Prefer relevant independent subjects, never fill a quota. Preserve recognition when supported.
  const priority=kind=>({improve:0,attention:1,good:2,neutral:3}[kind]??3);
@@ -2369,8 +2369,6 @@ function feedbackList(values){
 function feedbackDuration(min){const n=Math.round(Number(min)||0);return Math.floor(n/60)+"h"+(n%60?String(n%60).padStart(2,"0"):"");}
 function feedbackFacts(c,d,day){
  const x=d.current,rows=x.rows.filter(r=>r.date>=add(day,-29)&&r.date<=day),problems=d.problems||[],attention=d.attention||[];
- const actual=rows.filter(r=>!x.open.has(r.date)||r.date<day).flatMap(r=>r.activities||[]);
- const byKey=k=>[...problems,...attention].find(v=>v.key===k);
  const facts=[];
  if(c.key==="focus"){
   const misses=rows.flatMap(r=>(r.activities||[]).filter(a=>a.type==="focus"&&a.status==="notdone"));
@@ -2383,15 +2381,20 @@ function feedbackFacts(c,d,day){
  }
  if(c.key==="tasks"){
   const live=x.tasksAssessment,items=c.kind==="improve"?live?.issues:live?.alerts;
-  for(const v of (items||[]).slice(0,3)){const title=v.x?.title;if(!title)continue;facts.push("«"+title+"»"+(v.late?" com prazo vencido":v.dueNow?" com prazo para hoje":" pendente"));}
+  for(const v of (items||[]).slice(0,3)){const title=v.x?.title;if(!title)continue;facts.push("«"+title+"»"+(v.late?(v.x.completed?" concluída após o prazo":" com prazo vencido"):v.dueNow?" com prazo para hoje":v.x.completed?" com conclusão registrada":" sem conclusão registrada"));}
  }
  if(c.key==="pace"||c.key==="progress"||c.key==="recovery"){
   const l=x.load;
-  if(l?.recent?.days>=3&&l?.prior?.days>=4&&Number.isFinite(l.recent.average)&&Number.isFinite(l.prior.average)&&l.recent.average!==l.prior.average)facts.push("o tempo médio de estudo por dia registrado passou de "+feedbackDuration(l.prior.average)+" para "+feedbackDuration(l.recent.average));
+  if(l?.recent?.days>=3&&l?.prior?.days>=4&&Number.isFinite(l.recent.average)&&Number.isFinite(l.prior.average)&&l.recent.average!==l.prior.average&&(c.kind!=="good"||l.recent.average>l.prior.average))facts.push("o tempo médio de estudo por dia registrado passou de "+feedbackDuration(l.prior.average)+" para "+feedbackDuration(l.recent.average));
  }
  if(c.key==="rest"&&x.rest?.recent?.extra>0){const n=x.rest.recent.extra;facts.push(n+" "+(n===1?"descanso excepcional registrado":"descansos excepcionais registrados")+" no período recente");}
  if(c.key==="subject"){for(const v of [...problems,...attention].filter(q=>q.key?.startsWith("subject-gap-"))){const m=String(v.body).match(/«([^»]+)»/);if(m)facts.push("«"+m[1]+"» precisa voltar à rotina de estudos");}}
  if(c.key==="records"){const n=x.execution?.st?.missing||0,h=x.execution?.h?.unknown||0;if(n)facts.push(n+" "+(n===1?"sessão sem duração confirmada":"sessões sem duração confirmada"));if(h)facts.push(h+" "+(h===1?"ocorrência de rotina sem confirmação":"ocorrências de rotina sem confirmação"));}
+ if(c.key==="progress"&&!facts.length){
+  const recent=rows.filter(r=>r.date>=add(day,-7)),done=recent.flatMap(r=>r.studies||[]).filter(a=>a.status==="done"),foci=recent.flatMap(r=>r.activities||[]).filter(a=>a.type==="focus"&&a.status==="done");
+  if(done.length)facts.push(done.length+" "+(done.length===1?"sessão concluída":"sessões concluídas")+" nos últimos dias");
+  if(foci.length)facts.push(foci.length+" "+(foci.length===1?"foco cumprido":"focos cumpridos")+" nos últimos dias");
+ }
  if(c.key==="recovery"){const recovered=(d.positives||[]).find(v=>v.key===c.revision);if(recovered?.key?.startsWith("habit-recovery-")&&recovered.title)facts.push(recovered.title.toLowerCase().startsWith("retomada de ")?recovered.title:"retomada da rotina «"+recovered.title+"»");}
  return facts;
 }
@@ -2441,29 +2444,54 @@ function feedbackPriorRead(profile,item){
 function feedbackNarrative(group,profile){
  const items=group.items||[group],i=mentorVoiceIndex(profile),voice=lines=>lines[i],kind=group.kind;
  const topics=items.map(c=>({item:c,topic:feedbackNarrativeTopics[c.key]||["other",c.title.toLowerCase(),c.action]}));
- const observations=feedbackList(topics.map(t=>t.topic[1]));
  const facts=[...new Set(items.flatMap(c=>c.facts||[]))];
- const actions=feedbackList(topics.map(t=>t.topic[2]));
- const families=new Set(topics.map(t=>t.topic[0])),has=k=>topics.some(t=>t.item.key===k);
+ const has=k=>items.some(t=>t.key===k),item=k=>items.find(t=>t.key===k),data=k=>item(k)?.facts||[];
  const previous=topics.filter(t=>feedbackPriorRead(profile,t.item));
- const paragraphs=[];
+ const paragraphs=[],sentence=t=>t?String(t).replace(/[. ]+$/,"")+".":"",cap=t=>t?t[0].toUpperCase()+t.slice(1):"";
  if(kind==="neutral")return {lead:voice(["Vamos construir sua rotina com calma.","Vamos conhecer sua trajetória.","Quero conhecer sua rotina pelos resultados.","Prepare a próxima etapa."]),paragraphs:[items[0].body,items[0].action]};
  if(kind==="good"){
   const recovery=has("recovery");
   const lead=recovery?voice(["Sua retomada merece reconhecimento.","Você está recuperando a continuidade.","A recuperação está aparecendo nos registros.","Recuperação reconhecida."]):voice(["Valorize o progresso que você construiu.","Há avanços que vale preservar.","Seu esforço está produzindo resultados.","Entregas reconhecidas."]);
-  paragraphs.push(facts.length?voice(["Observe o que mudou: ","Os registros mostram que ","Quero destacar o que ocorreu: ","Resultados observados: "])+feedbackList(facts)+".":items[0].body);
-  if(recovery)paragraphs.push(voice(["O mais importante agora é entender o que ajudou você a voltar. Não precisa transformar a recuperação em uma obrigação de superar cada dia.","Identifique o que tornou a retomada possível e mantenha esse método. Uma melhora isolada é um começo, não uma garantia.","A retomada é positiva, mas precisa se transformar em continuidade. Preserve a organização que funcionou.","A retomada foi registrada. Consolide o método; não transforme um bom resultado em sobrecarga."]));
-  else paragraphs.push(voice(["Aproveite esse avanço para descobrir quais condições favorecem sua aprendizagem.","Observe o que tornou essas entregas possíveis. Isso ajuda a manter um ritmo sustentável.","Quero que você preserve o método que funcionou, em vez de simplesmente acrescentar mais compromissos.","Preserve o método de execução. O próximo objetivo é consolidar a continuidade."]));
+  const time=facts.find(t=>t.startsWith("o tempo médio")),others=facts.filter(t=>t!==time);
+  if(time)paragraphs.push(cap(time)+".");
+  if(others.length)paragraphs.push(voice(["Vale reconhecer ","Também ficaram registrados ","Quero destacar ","Reconheço "])+feedbackList(others)+".");
+  if(!facts.length)paragraphs.push(items[0].body);
+  paragraphs.push(recovery?voice(["Procure entender o que ajudou você a voltar. Não precisa transformar a recuperação em obrigação de superar cada dia.","Identifique o que tornou a retomada possível e mantenha esse método. Uma melhora isolada é um começo, não uma garantia.","A retomada é positiva, mas precisa se transformar em continuidade. Preserve a organização que funcionou.","A retomada foi registrada. Consolide o método sem transformar um bom resultado em sobrecarga."]):voice(["Aproveite esse avanço para descobrir quais condições favorecem sua aprendizagem.","Observe o que tornou essas entregas possíveis. Isso ajuda a manter um ritmo sustentável.","Quero que você preserve o método que funcionou, em vez de simplesmente acrescentar mais compromissos.","Preserve o método de execução. O próximo objetivo é consolidar a continuidade."]));
   return {lead,paragraphs};
  }
- const lead=kind==="improve"?voice(["Vamos transformar essas dificuldades em uma retomada.","Sua organização precisa se refletir na execução.","Quero ver seus compromissos transformados em resultados.","A execução precisa de correção."]):voice(["Alguns aspectos da rotina merecem cuidado.","Há situações que vale acompanhar.","Preste atenção à continuidade do seu trabalho.","Atenção à condução da próxima etapa."]);
- const context=families.has("execution")&&families.has("planning")?voice(["A dificuldade de cumprir o que já foi combinado e as mudanças no planejamento precisam ser consideradas juntas.","Cumprir as responsabilidades e organizar os estudos são partes da mesma rotina; ajustes constantes não substituem a execução.","Não faz sentido ampliar o planejamento enquanto os compromissos atuais ainda precisam de atenção.","Planejamento e execução precisam caminhar juntos. Reorganizar não substitui entregar."]):families.has("study")&&families.has("execution")?voice(["O ritmo de estudo e as outras responsabilidades precisam encontrar espaço na mesma rotina.","Organize os estudos sem deixar os demais compromissos perderem continuidade.","A regularidade dos estudos precisa caminhar junto com o cumprimento das outras responsabilidades.","Sustente os estudos e as responsabilidades. Não acumule compromissos incompatíveis."]):families.has("study")&&has("rest")?voice(["Vale entender como as pausas e a retomada se encaixam na sua rotina, preservando o descanso necessário.","Observe o que acontece antes e depois das pausas, sem confundir recuperação com falta de empenho.","Organize a retomada de modo que os estudos e a recuperação tenham espaço real.","Recuperação necessária é parte da rotina. Prepare a retomada e preserve a continuidade."]):"";
- if(items.length===1&&!facts.length)paragraphs.push(items[0].body);
- else paragraphs.push(voice(["Percebo ","Observei ","Quero chamar sua atenção para ","Há pontos que exigem atenção: "])+observations+". "+(context||voice(["Esses aspectos podem ser trabalhados sem aumentar a pressão sobre você.","Vale observar o contexto antes de reorganizar a rotina.","Identifique o que precisa mudar na prática, em vez de apenas mudar o plano.","Identifique os obstáculos reais e prepare a próxima ação viável."])));
- if(facts.length)paragraphs.push(voice(["Para tornar isso mais concreto, observe o que aparece nos seus registros: ","Isso fica mais claro nos registros recentes: ","Os fatos merecem atenção: ","Registros a considerar: "])+feedbackList(facts)+".");
- if(previous.length)paragraphs.push(voice(["Alguns desses assuntos já foram consultados. Podemos rever o que funcionou e o que ainda precisa de atenção.","Você já consultou orientações sobre parte desses assuntos. Compare o que mudou e o que ainda precisa ser resolvido.","Parte dessas orientações já foi consultada. Quero que você verifique se a execução acompanhou as mudanças.","Há orientações anteriores já consultadas sobre esses assuntos. Confira os resultados e ajuste o próximo passo."]));
- if(items.length===1)paragraphs.push(items[0].action);
- else paragraphs.push(voice(["Para a próxima etapa, proponho ","Comece por ","Quero que você se concentre em ","Próxima etapa: "])+actions+".");
+ const lead=kind==="improve"?voice(["Vamos trabalhar na sua retomada.","Sua organização precisa se refletir na execução.","Quero ver seus compromissos transformados em resultados.","A execução precisa de correção."]):voice(["Alguns aspectos da rotina merecem cuidado.","Há situações que vale acompanhar.","Preste atenção à continuidade do seu trabalho.","Atenção à próxima etapa."]);
+ const execution=["focus","habits","tasks"].filter(has),planning=["commitment","planning"].filter(has),study=["pace","rhythm","rest","subject"].filter(has);
+ // Build observations with evidence in the same sentence, then connect only related families.
+ const execFacts=[];
+ if(has("focus"))execFacts.push(...(data("focus").length?data("focus"):["prioridades que ficaram por cumprir"]));
+ if(has("habits"))execFacts.push(...(data("habits").length?data("habits"):["rotinas que precisam de continuidade"]));
+ if(has("tasks"))execFacts.push(...(data("tasks").length?data("tasks"):["responsabilidades que precisam de atenção"]));
+ if(execFacts.length){
+  let line=voice(["Tenho observado ","Encontro nos seus registros ","Quero chamar sua atenção para ","Identifiquei "])+feedbackList(execFacts)+".";
+  if(planning.length)line+=" "+(has("planning")&&has("commitment")?voice(["Ao mesmo tempo, você vem revendo o compromisso e reorganizando as sessões; talvez seja útil simplificar o plano antes de tentar fazer mais.","As mudanças de compromisso e as reorganizações das sessões precisam acompanhar a realidade da execução.","Somam-se a isso as revisões do compromisso e as mudanças no planejamento. Quero um plano que corresponda à sua capacidade de execução.","Você também reviu o compromisso e reorganizou sessões. Replanejar não substitui entregar."]):has("planning")?voice(["As mudanças nas sessões tornam ainda mais importante construir um planejamento realista.","As reorganizações do planejamento precisam resultar em execução, não apenas em novas intenções.","As mudanças no planejamento dos estudos merecem atenção junto com essas pendências.","As mudanças no planejamento precisam resultar em execução, não em mais reorganização."]):item("commitment").body);
+  paragraphs.push(line);
+ }else if(planning.length){
+  paragraphs.push(planning.length===2?voice(["Você vem revendo o compromisso e reorganizando as sessões. Podemos buscar um plano mais simples, que caiba de verdade na rotina.","As mudanças de compromisso e as reorganizações dos estudos precisam ser avaliadas em conjunto. Ajuste o plano para conseguir sustentá-lo.","Você vem revendo o compromisso assumido e alterando as sessões previstas. Quero que a organização resulte em execução concreta.","Compromissos revistos e sessões reorganizadas. Defina uma direção viável antes de assumir novas entregas."]):item(planning[0]).body);
+ }
+ if(study.length){
+  const parts=[],time=data("pace")[0],rests=data("rest"),subjects=data("subject");
+  if(time)parts.push(cap(time)+".");else if(has("pace"))parts.push(item("pace").body);
+  if(has("rest"))parts.push(rests.length?voice(["Também aparecem ","Além disso, há ","Observe também ","Há também "])+feedbackList(rests)+".":item("rest").body);
+  if(has("rhythm"))parts.push(item("rhythm").body);
+  if(has("subject"))parts.push(subjects.length?subjects.map(cap).map(sentence).join(" "):item("subject").body);
+  if(has("rest")&&(has("pace")||has("subject")))parts.push(voice(["Vale olhar para essas situações juntas e organizar uma retomada que respeite sua necessidade de recuperação.","Considere como os descansos e a continuidade dos estudos se encaixam na rotina.","Quero que você organize a retomada, dando espaço às matérias e à recuperação necessária.","Prepare a retomada. Preserve a recuperação necessária e dê continuidade ao trabalho acadêmico."]));
+  paragraphs.push(parts.join(" "));
+ }
+ if(has("records"))paragraphs.push(data("records").length?voice(["Também encontrei ","Há ainda ","Confira ","Registre com precisão: "])+feedbackList(data("records"))+". "+item("records").action:item("records").body);
+ for(const t of topics.filter(t=>t.topic[0]==="other"))paragraphs.push(t.item.body);
+ if(previous.length)paragraphs.push(voice(["Você já consultou orientações sobre parte desses assuntos. Vale conferir o que funcionou e o que ainda precisa mudar.","Você já consultou orientações sobre parte desses assuntos; compare o que mudou e o que continua precisando de atenção.","Parte dessas orientações já foi consultada. Quero que você verifique se houve mudança na execução.","Há orientações anteriores consultadas sobre esses assuntos. Confira o resultado e ajuste a próxima ação."]));
+ if(items.length===1&&!has("records"))paragraphs.push(items[0].action);
+ else{
+  const steps=[];
+  if(execution.length||planning.length)steps.push(voice(["Escolha uma prioridade viável, organize as próximas responsabilidades e monte o restante do plano em torno delas.","Comece pelo compromisso mais urgente e reserve espaço para os demais antes de ampliar o planejamento.","Quero que você resolva a próxima responsabilidade prioritária e organize os demais compromissos antes de ampliar o plano.","Defina a próxima prioridade, prepare a execução e só então amplie os compromissos."]));
+  if(study.length)steps.push(has("subject")?voice(["Separe um bloco para voltar às matérias que precisam de revisão.","Reserve a próxima sessão para retomar uma das matérias citadas.","Organize uma sessão de revisão para as matérias citadas e registre o progresso.","Prepare a revisão das matérias citadas. Execute um bloco viável."]):voice(["Ajuste o próximo bloco de estudo às suas condições e preserve as pausas necessárias.","Organize um próximo bloco de estudo viável e acompanhe a continuidade.","Defina o próximo bloco de estudo e preserve a recuperação necessária.","Prepare a próxima sessão viável. Preserve a recuperação necessária."]));
+  if(steps.length)paragraphs.push(steps.join(" "));
+ }
  return {lead,paragraphs:[...new Set(paragraphs.filter(Boolean))]};
 }
 function feedbackNarrativeMarkup(c,profile){
