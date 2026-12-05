@@ -65,6 +65,8 @@ try{
   await page.waitForSelector(".s4-feedback-center");
   assert.ok((await page.$$eval(".s4-feedback-tab",e=>e.length))<=4);
   assert.equal(await page.$('[data-s4="mentorFeedbackRead"]'),null);
+  await page.waitForSelector(".s4-feedback-scroll");assert.equal(await page.$(".s4-feedback-point"),null);
+  const geometry=await page.$eval(".s4-feedback-scroll",e=>{const h=e.clientHeight;e.insertAdjacentHTML("beforeend","<p>"+("Texto de teste para validar rolagem. ".repeat(150))+"</p>");e.scrollTop=100;return {h,after:e.clientHeight,scroll:e.scrollHeight,top:e.scrollTop,overflow:getComputedStyle(e).overflowY};});assert.equal(geometry.h,geometry.after);assert.ok(geometry.scroll>geometry.h&&geometry.top>0);assert.equal(geometry.overflow,"auto");
   await page.click(".s4-feedback-tab");
   await page.waitForFunction(()=>document.querySelector("[data-feedback-status]")?.textContent==="Consultada");
   assert.ok(await page.evaluate(()=>Object.keys(window.OrbitaStage4.inspect.model.mentor.feedbackRead).length>0));
