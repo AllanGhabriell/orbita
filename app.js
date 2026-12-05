@@ -257,6 +257,7 @@ function renderSettings(){
  if(!window.OrbitaStage4?.section||preferenceSection==="appearance")return header+'<section class="card pref-card"><div class="card-head"><h2>Aparência</h2></div>'+
  prefRow("Tema",prefSelect("setting-theme",[["dark","Escuro"],["light","Claro"],["system","Sistema"]],state.settings.theme||"dark","Tema"))+
  prefRow("Efeitos de movimento",prefSwitch("setting-motion","Efeitos de movimento",state.settings.motion!==false))+
+ prefDetails("Notificações",prefRow("Novidades dos Bastidores",prefSwitch("setting-backstage-notices","Novidades dos Bastidores",state.settings.backstageNotices!==false)),"pref-topic")+
  prefRow("Destacar tempo corrigido",prefSwitch("setting-corrected-time","Destacar tempo corrigido",state.settings.showCorrectedTime!==false))+
  (document.body?.dataset?.orbMobile==="true"?"":prefRow("Controles de visibilidade",prefSelect("setting-visibility-controls",[["hover","Ao passar o mouse"],["always","Sempre visíveis"]],state.settings.visibilityControls||"hover","Controles de visibilidade")))+
  prefRow("Início da semana",prefSelect("setting-weekstart",[[0,"Domingo"],[1,"Segunda"]],state.settings.weekStart||0,"Início da semana"))+
@@ -382,6 +383,7 @@ const t=event.target;
 if(t.name==="mode"){chooseMode(t.value);return;}
 if(t.id==="setting-theme"){state.settings.theme=t.value;save();render();return;}
 if(t.id==="setting-corrected-time"){state.settings.showCorrectedTime=t.checked;save();render();return;}
+ if(t.id==="setting-backstage-notices"){state.settings.backstageNotices=t.checked;save();render();const details=$("setting-backstage-notices")?.closest?.("details");if(details)details.open=true;return;}
  if(t.id==="setting-motion"){state.settings.motion=t.type==="checkbox"?t.checked:t.value==="yes";save();render();return;}
 if(t.id==="setting-visibility-controls"){if(!["hover","always"].includes(t.value))return;state.settings.visibilityControls=t.value;save();render();return;}
 if(t.id==="setting-weekstart"){state.settings.weekStart=Number(t.value);save();render();return;}
@@ -556,6 +558,6 @@ function handleCompactKey(ev){
 }
 window.matchMedia?.("(prefers-color-scheme: light)")?.addEventListener?.("change",()=>{if(state.settings.theme==="system")render();});
 window.addEventListener("resize",()=>{for(const root of document.querySelectorAll(".orb-menu-popup[data-orb-compact]")){const r=root.getBoundingClientRect(),opened=root.querySelector('.orb-menu-group-trigger[aria-expanded="true"]');if(opened){compactClose(root);opened.focus?.({preventScroll:true});}compactPosition(root,r.left,r.top);}});
-window.OrbitaCore={prefSwitch,prefRow,prefSelect,compactGroup,compactPosition,handleCompactKey,release:"20261205-v6-10-descanso-avaliacao",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dismissUndoToast,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
+window.OrbitaCore={prefSwitch,prefRow,prefSelect,compactGroup,compactPosition,handleCompactKey,release:"20261205-v6-11-orientacoes",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dismissUndoToast,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
 save();render();
 })();

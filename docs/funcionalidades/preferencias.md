@@ -10,3 +10,5 @@ Centralizar configuração; Dados é aba inicial, conta e status de sincronizaç
 - Código: app.js, stage4, stage5, stage7, stage10, stage11, mobile. Testes: browser-boss-personality, boss-personality, backstage, browser-light-theme, browser-sync-indicator.
 
 - Interface → Destacar tempo corrigido: alterna apenas a apresentação dos trechos corrigidos verificáveis na circunferência do cronômetro; não altera registros. Configuração funcional permanece no editor do cronômetro.
+
+- Interface → Notificações → Novidades dos Bastidores controla somente as bolinhas em Preferências e Sobre. A conversa continua disponível e a consulta é registrada quando uma mensagem se torna visível no conteúdo, não ao abrir a aba. Sobre permanece informativo. O histórico de leitura usa identificadores de conversa; o repertório e a seleção narrativa continuam no dispositivo.

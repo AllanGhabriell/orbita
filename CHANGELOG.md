@@ -1,5 +1,9 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.11 — Orientações e novidades discretas
+- Agrupamento de orientações por finalidade, consulta automática e acompanhamento silencioso.
+- Bolinhas em Perfil e evolução/Orientador e Preferências/Sobre; sinalização dos Bastidores configurável em Interface. Sem novos pop-ups ou sons.
+
 ## 6.10 — Descanso e avaliação
 - Classificação pela execução, descanso e ausência justificada; filtros nas estatísticas e reconhecimento da excelência.
 - Acompanhamento de descanso adicional e matérias ativas, com rigor por perfil e preservação das avaliações originais.
