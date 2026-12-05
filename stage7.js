@@ -113,6 +113,7 @@ function quickPlan(kind,minutes){
  editableRecord(a.sessionId,true);
  const totals=editorTotals(r,at);
  if(kind==="start"){const end=Date.parse(r.startedAt),start=end-amount;checkEarlierStart(a.sessionId,start);totals.study+=amount;return {totals,start,end,at,to:"study"};}
+ if(kind==="previousPause"){const p=[...r.pauses].reverse().find(q=>Number.isFinite(q.endedAt)&&q.endedAt>q.startedAt);if(!p||amount>p.endedAt-p.startedAt)throw Error("Confira o tempo da última pausa ou selecione um período em Avançado.");return {...rangePlan(p.endedAt-amount,p.endedAt,"study"),historical:true};}
  const from=a.phase==="running"?"study":a.phase==="paused"?"pause":"ignore",to=kind==="resume"?"study":kind==="pause"?"pause":kind==="ignore"?"ignore":null;
  if(!to||from===to)throw Error("Escolha um ajuste compatível com o período atual.");
  if(amount>at-a.since)throw Error("O tempo informado ultrapassa o período atual. Confira os horários em Avançado.");
@@ -130,6 +131,7 @@ function completeAdjustment(r,a,p,nextPhase){
 function quickAdjustment(kind,minutes,nextPhase){
  const a=timing.active,r=activeRecord(),p=quickPlan(kind,minutes);
  if(kind==="start")return editStart(a.sessionId,p.start);
+ if(p.historical)return reclassifyRange(p.start,p.end,"study",a.phase==="paused"?"paused":"running");
  if(!["running","paused"].includes(nextPhase))throw Error("Escolha como continuar.");
  const oldPause=p.from==="pause"?r.pauses.at(-1):null;
  if(p.from==="pause"&&(!oldPause||oldPause.endedAt!==null))throw Error("Pausa atual não encontrada.");
@@ -670,7 +672,8 @@ function changePause(kind){
 }
 function correction(timestamp){
  const a=timing.active,r=activeRecord(),at=Number(timestamp),now=timerNow();
- if(!a||!r||!Number.isFinite(at)||at<a.since||at>now)throw Error("Escolha um horário entre a última mudança e o momento atual.");
+ if(!a||!r||!["running","paused"].includes(a.phase)||!Number.isFinite(at)||at<a.since||at>now)throw Error("Escolha um horário entre a última mudança e o momento atual.");
+ editableRecord(a.sessionId,true);snapshotUndo([a.sessionId]);
  if(a.phase==="paused"){
   r.pauseMs+=at-a.since;
   const p=r.pauses.at(-1);
@@ -802,6 +805,7 @@ function correctModal(){
  const next=phase=>'<div class="field"><label>Depois da correção</label><select name="nextPhase"><option value="running" '+(phase!=="paused"?"selected":"")+'>Estudando</option><option value="paused" '+(phase==="paused"?"selected":"")+'>Pausado</option></select></div>';
  const rows=editorTimeline(r,at),editable=rows?.filter(q=>["study","pause","ignore"].includes(q.kind))||[],selected=editable.at(-1);
  const choices=current.phase==="paused"?[["resume","Esqueci de retomar"],["start","Esqueci de iniciar"],["ignore","Desconsiderar pausa"]]:current.phase==="running"?[["start","Esqueci de iniciar"],["pause","Esqueci de pausar"],["ignore","Desconsiderar período"]]:[["resume","Estudei durante a interrupção"],["start","Esqueci de iniciar"],["pause","Registrar pausa"]];
+ if(current.phase==="running"&&editable.some(q=>q.kind==="pause"))choices.splice(1,0,["previousPause","Corrigir última pausa"]);
  const start=Date.parse(r.startedAt),kind=choices[0][0],minutes=kind==="start"?5:Math.max(1,Math.min(5,Math.floor((at-current.since)/60000)));
  let initial=previewTotals(totals);try{const p=quickPlan(kind,minutes);initial=previewTotals(p.totals)+'<small>'+E(momentLabel(p.start)+" — "+momentLabel(p.end))+'</small>';}catch(e){initial=E(e.message);}
  C.openModal("Corrigir tempo do cronômetro",'<div class="section-stack" data-s7-editor>'+
@@ -811,7 +815,7 @@ function correctModal(){
  '<div class="s7-allocation-preview" data-s7-quick-preview role="status" aria-live="polite">'+initial+'</div><div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="submit" class="btn primary">Salvar correção</button></div></form>'+
  '<details class="pref-root"><summary>Configurações avançadas</summary><div class="section-stack">'+
  '<details><summary>Horário de início</summary><form id="s7-edit-start" class="section-stack"><input name="sessionId" type="hidden" value="'+A(a.sessionId)+'"><div class="field"><label>Início real</label><input name="start" type="datetime-local" step="1" value="'+A(localMoment(start))+'" required></div><button type="submit" class="btn primary">Salvar início</button></form></details>'+
- '<details><summary>Horário de '+(current.phase==="paused"?"retomada":"pausa")+'</summary><form id="s7-correction-form" class="section-stack"><div class="field"><label>Horário real</label><input name="moment" type="datetime-local" step="1" required min="'+A(localMoment(current.since))+'" max="'+A(localMoment(at))+'" value="'+A(localMoment(Math.max(current.since,at-60000)))+'"></div><button type="submit" class="btn primary">Salvar horário</button></form></details>'+
+ (current.phase==="idle"?"":'<details><summary>Horário de '+(current.phase==="paused"?"retomada":"pausa")+'</summary><form id="s7-correction-form" class="section-stack"><div class="field"><label>Horário real</label><input name="moment" type="datetime-local" step="1" required min="'+A(localMoment(current.since))+'" max="'+A(localMoment(at))+'" value="'+A(localMoment(Math.max(current.since,at-60000)))+'"></div><button type="submit" class="btn primary">Salvar horário</button></form></details>')+
  '<details><summary>Períodos da sessão</summary>'+(selected?'<form id="s7-range-form" class="section-stack">'+previewTimeline(rows)+'<div class="field"><label>Intervalo registrado</label><select name="interval">'+editable.map((q,i)=>'<option value="'+i+'" data-start="'+A(localMoment(q.start))+'" data-end="'+A(localMoment(q.end))+'" '+(q===selected?"selected":"")+'>'+E(editorLabels[q.kind]+" · "+momentLabel(q.start)+" — "+momentLabel(q.end))+'</option>').join("")+'</select></div><div class="form-grid"><div class="field"><label>De</label><input name="start" type="datetime-local" step="1" value="'+A(localMoment(selected.start))+'" required></div><div class="field"><label>Até</label><input name="end" type="datetime-local" step="1" value="'+A(localMoment(selected.end))+'" required></div></div><div class="field"><label>Classificar como</label><select name="kind">'+["study","pause","ignore"].map(k=>option(k,editorLabels[k],selected.kind==="study"?"pause":"study")).join("")+'</select></div>'+next(current.phase)+'<div class="s7-allocation-preview" data-s7-range-preview role="status">'+previewTotals(totals)+'</div><button type="submit" class="btn primary">Salvar período</button></form>':'<p class="note">Horários detalhados indisponíveis neste registro. Corrija os totais abaixo.</p>')+'</details>'+
  '<details><summary>Totais da sessão</summary><form id="s7-correct-totals" class="section-stack"><p class="note">Corrija os totais de toda a sessão quando os horários exatos não estiverem disponíveis.</p><input type="hidden" name="trackedMinutes" value="'+(tracked/60000)+'"><div class="form-grid"><div class="field"><label>Estudo (minutos)</label><input name="studyMinutes" type="number" inputmode="numeric" min="0" max="'+maxMinutes+'" step="1" value="'+Math.round(totals.study/60000)+'" required></div><div class="field"><label>Descanso (minutos)</label><input name="restMinutes" type="number" inputmode="numeric" min="0" max="'+maxMinutes+'" step="1" value="'+Math.round(totals.pause/60000)+'" required></div></div><div class="s7-allocation-preview" role="status">Tempo desconsiderado: <strong data-s7-total-left>'+Math.max(0,Math.round(totals.ignore/60000))+' min</strong></div>'+next(current.phase)+'<button class="btn primary" type="submit">Salvar totais</button></form></details>'+
  '<details><summary>Encerramento</summary><form id="s7-end-form" class="section-stack"><div class="field"><label>Horário real de encerramento</label><input name="end" type="datetime-local" step="1" min="'+A(localMoment(current.since))+'" max="'+A(localMoment(at))+'" value="'+A(localMoment(at))+'" required></div><div class="field"><label>Situação</label><select name="status"><option value="partial">Parcial</option><option value="done">Concluída</option></select></div><button type="submit" class="btn primary">Encerrar sessão</button></form></details>'+
