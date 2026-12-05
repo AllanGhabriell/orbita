@@ -10,3 +10,5 @@ Gráfico contínuo: null permanece sem registro nos dados e tooltip, mas desenha
 - Histórico de sessões, filtros e horários reais versus previstos: [cronômetro](cronometro.md).
 - Perspectivas e avaliação: [Orientador](../orientador.md); dicas de estudo são sugestões, não prova de aprendizado.
 - Código: stage4, stage11, stage6, stage7, stage9. Testes: profile-chart, browser-profile, browser-area-sections, mentor-longitudinal, correction-integration.
+
+Nas opções das estatísticas, Dias de descanso alterna exibição ou exclusão de dias de descanso na série e média diária. Dias com estudo efetivo permanecem incluídos; notas ausentes não viram zero ou cem. Registros e notas definitivas originais permanecem intactos.

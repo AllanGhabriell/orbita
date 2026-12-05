@@ -23,3 +23,5 @@ disponibilidade habitual com períodos temporários não sobrepostos nos mesmos 
 - Diário e mensagens futuras: [documento próprio](diario.md).
 
 Código: app.js, stage2, stage3, stage6, stage10. Testes: browser-schedule, browser-planning-boot, browser-area-sections, browser-study-folders, stage2, stage6, stage10, folder-integration.
+
+O atalho existente de descanso registra exceção na data selecionada, ou ausência por compromisso externo, com motivo opcional. Não apaga atividades nem modifica descanso recorrente. Estudo realizado em dia destinado ao descanso é classificado como dia útil nas análises.

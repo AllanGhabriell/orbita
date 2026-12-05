@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const s=readFileSync(new URL("../stage4.js",import.meta.url),"utf8");
-const src=s.slice(s.indexOf("function studyEvidence"),s.indexOf("function weightedScore"));
+const src="const ev={visitedDays:{}},today=()=>\"2026-12-03\";"+s.slice(s.indexOf("function recordedStudy("),s.indexOf("function contextForDay("))+s.slice(s.indexOf("function studyEvidence"),s.indexOf("function weightedScore"));
 const {studyEvidence,studyCredit,actualGoalLinked}=new Function("studyCapacity","clamp01",src+"return {studyEvidence,studyCredit,actualGoalLinked};")(s=>s.cap,x=>Math.min(1,Math.max(0,x)));
 const completed=Array.from({length:3},()=>({status:"done",actualMin:90,plannedMin:90,goalId:"main"}));
 const trend={baseline:{average:300}},base={cap:384,goal:{id:"main"},studies:completed};

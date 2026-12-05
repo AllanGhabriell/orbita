@@ -37,7 +37,7 @@ const periodEnd=(kind,date)=>{
  return date.slice(0,4)+"-12-31";
 };
 const statsKinds=["day","week","month","quarter","year","all","custom"],statsLengths={day:1,week:7,month:30,quarter:90,year:365};
-function statsPrefs(){const p=state.settings?.statistics||{};return {period:statsKinds.includes(p.period)?p.period:"week",mode:p.mode==="calendar"?"calendar":"rolling",from:p.from,to:p.to};}
+function statsPrefs(){const p=state.settings?.statistics||{};return {period:statsKinds.includes(p.period)?p.period:"week",mode:p.mode==="calendar"?"calendar":"rolling",from:p.from,to:p.to,includeRest:p.includeRest!==false};}
 function statsSave(patch){state.settings||={};state.settings.statistics={...state.settings.statistics,...patch};C.save();}
 let period=statsPrefs().period,referenceDate=today(),showDetails=false;
 function statsBounds(kind,date,mode="rolling",custom={}){
@@ -47,7 +47,7 @@ function statsBounds(kind,date,mode="rolling",custom={}){
  if(mode==="calendar"){const d=parse(anchor),from=kind==="quarter"?iso(new Date(d.getFullYear(),Math.floor(d.getMonth()/3)*3,1,12)):periodStart(kind,anchor),end=kind==="quarter"?iso(new Date(d.getFullYear(),Math.floor(d.getMonth()/3)*3+3,0,12)):periodEnd(kind,anchor);return {from,to:end>now?now:end};}
  return {from:add(anchor,1-(statsLengths[kind]||7)),to:anchor};
 }
-function statsData(kind,date){const prefs=statsPrefs(),b=statsBounds(kind,date,prefs.mode,prefs),x=periodData(kind,date,true,b);return {...x,from:b.from,to:b.to,mode:prefs.mode,stats:true};}
+function statsData(kind,date){const prefs=statsPrefs(),b=statsBounds(kind,date,prefs.mode,prefs),x=periodData(kind,date,true,b);return {...x,from:b.from,to:b.to,mode:prefs.mode,stats:true,includeRest:prefs.includeRest};}
 function statsShift(direction){
  if(period==="all"||period==="custom")return;
  const prefs=statsPrefs(),b=statsBounds(period,referenceDate,prefs.mode,prefs);let next;
@@ -173,7 +173,7 @@ function capture(date){
   };
  });
  const sessions=linkedStudy.map(x=>({
-  id:x.id,kind:x.kind,cycleId:x.cycleId,cycle:studies.cycles.find(c=>c.id===x.cycleId)?.title||"",goalId:studies.cycles.find(c=>c.id===x.cycleId)?.goalId||"",
+  id:x.id,kind:x.kind,subjectId:x.subjectId||"",cycleId:x.cycleId,cycle:studies.cycles.find(c=>c.id===x.cycleId)?.title||"",goalId:studies.cycles.find(c=>c.id===x.cycleId)?.goalId||"",
   area:x.area,discipline:x.discipline,topic:x.topic,purpose:x.purpose,
   method:studies.methods.find(m=>m.id===x.methodId)?.title||"",
   plannedMin:x.plannedMin??null,actualMin:x.actualMin??null,
@@ -185,9 +185,9 @@ function capture(date){
  const plannedOther=taskRows.filter(x=>!(x.type==="focus"&&attached.has(x.id))).reduce((a,x)=>a+Number(x.estimatedMin||0),0);
  const actualStudy=sessions.reduce((a,x)=>a+Number(x.actualMin||0),0);
  const otherActual=taskRows.filter(x=>!(x.type==="focus"&&attached.has(x.id))).reduce((a,x)=>a+Number(x.actualMin||0),0);
- const availability=dayAvailability(date);
- const pause=pauseInfo(date);
- return {date,createdAt:now(),availability,availableMin:C.availabilityMinutes(availability),pause,activities:taskRows,studies:sessions,taskContext:evaluationRows(date).filter(x=>x.type==="task").map(x=>({id:x.id,title:x.displayTitle||x.title,type:"task",sourceDate:x.sourceDate||x.date,priority:x.priority||"medium",dueDate:x.dueDate||"",status:x.status||"pending",recurrence:x.recurrence?.kind||"none",...(x.removedEvidence?{removedEvidence:true}:{})})),
+ const context=contextForDay(date),availability=date<today()&&context?clone(context.availability):dayAvailability(date);
+ const pause=p.dayPauses[date]?clone(p.dayPauses[date]):availability?.mode==="rest"?{kind:"planejado",reason:"Descanso habitual",registeredAt:null}:null;
+ return {date,createdAt:now(),availability,availableMin:C.availabilityMinutes(availability),dayContext:clone(contextForDay(date)),pause,activities:taskRows,studies:sessions,taskContext:evaluationRows(date).filter(x=>x.type==="task").map(x=>({id:x.id,title:x.displayTitle||x.title,type:"task",sourceDate:x.sourceDate||x.date,priority:x.priority||"medium",dueDate:x.dueDate||"",status:x.status||"pending",recurrence:x.recurrence?.kind||"none",...(x.removedEvidence?{removedEvidence:true}:{})})),
    plan:{studyMin:plannedStudy,otherMin:plannedOther,totalMin:plannedStudy+plannedOther},
    result:{actualStudyMin:actualStudy,actualOtherMin:otherActual,recordedStudies:sessions.filter(x=>x.actualMin!=null).length,
     recordedActivities:taskRows.filter(x=>x.actualMin!=null).length},
@@ -242,14 +242,14 @@ function studyEvidence(sessions){
 // Review confirmation is not the end of the calendar day.
 function assessmentEnded(snap,final=false){return final||snap.date<today();}
 function assumedMiss(snap,a,final=false){
- return assessmentEnded(snap,final)&&!snap.pause&&snap.availability?.mode!=="rest"&&["pending","progress"].includes(a.status);
+ return assessmentEnded(snap,final)&&!unscoredDay(snap,final)&&["pending","progress"].includes(a.status);
 }
 function focusAssessment(rows,final=false){
  const scored=rows.flatMap(snap=>{const ss=snap.studies||[];return (snap.activities||[]).filter(a=>a.type==="focus"&&(a.status==="done"||confirmedMiss(a)||assumedMiss(snap,a,final))&&(a.status!=="done"||!ss.some(q=>q.focusId===a.id&&q.status===a.status&&q.actualMin!=null)));});
  return scored.length?scored.filter(a=>a.status==="done").length/scored.length:null;
 }
 function studyCredit(snap,trend={},final=false){
- const sessions=snap.studies||[],e=studyEvidence(sessions),rest=!!snap.pause||snap.availability?.mode==="rest";
+ const sessions=snap.studies||[],e=studyEvidence(sessions),rest=unscoredDay(snap,final);
  const misses=sessions.filter(a=>["notdone","moved"].includes(a.status)||final&&!rest&&["pending","progress"].includes(a.status));
  // Compare actual effort and unfulfilled commitments, not the number of planned slots alone.
  // Completed sessions are not penalized for changes in their planned duration.
@@ -345,6 +345,60 @@ function patternText(p){
  if(confirmedMiss(p))return "Você não cumpriu "+title+" nesta data.";
  return "";
 }
+
+function recordedStudy(snap){return (snap.studies||[]).some(q=>!["notdone","moved"].includes(q.status)&&(Number(q.actualMin)>0||Number(q.timing?.studyMs)>0||q.status==="done"));}
+function dayClassification(snap,final=false){
+ if(recordedStudy(snap))return "work";
+ if(snap.pause?.kind==="compromisso")return "excused";
+ if(snap.pause||snap.availability?.mode==="rest")return "rest";
+ if((snap.activities||[]).length||(snap.studies||[]).length)return "work";
+ if((final||snap.date<today())&&(snap.dayContext||snap.confirmed||ev.visitedDays?.[snap.date]))return "rest";
+ return "unknown";
+}
+function restDay(snap){return dayClassification(snap,!!snap.confirmed)==="rest";}
+function unscoredDay(snap,final=false){return ["rest","excused"].includes(dayClassification(snap,final));}
+function contextForDay(date){return ev.dayContexts?.[date]||null;}
+function rememberDayContext(){
+ const date=today();if(isClosed(date)||!C.availabilityReady?.())return;
+ const availability=dayAvailability(date);if(!availability)return;
+ ev.dayContexts||={};
+ if(!ev.dayContexts[date]){ev.dayContexts[date]={availability,availableMin:C.availabilityMinutes(availability),at:now()};C.save();}
+}
+function extraRest(snap){
+ if(!restDay(snap))return false;
+ const original=snap.dayContext?.availability||snap.pause?.originalAvailability||snap.availability;
+ if(original?.mode==="rest")return false;
+ if(original&&Number(snap.dayContext?.availableMin??snap.availableMin)>0)return true;
+ return !!snap.pause&&snap.pause.kind!=="planejado";
+}
+function completeDay(snap,model,ended){
+ const study=studyEvidence(snap.studies||[]),a=snap.activities||[],ss=snap.studies||[];
+ if(!ended||!study.known||study.actual<=0||!ss.some(q=>q.status==="done")||ss.some(q=>q.status!=="done"))return false;
+ if(a.some(q=>q.status!=="done"&&(q.type!=="task"||confirmedMiss(q)||q.dueDate&&q.dueDate<=snap.date)))return false;
+ const planned=ss.reduce((n,q)=>n+Math.max(0,Number(q.plannedMin)||0),0);
+ const ratio=({gentle:.65,firm:.75,strict:.85,hard:.95})[mentorTone()]||.75;
+ if(planned>0&&study.actual<planned*ratio)return false;
+ return !model.tasks.issues.length;
+}
+function restMessage(snap,kind,profile){
+ const pick=lines=>lines[Math.max(0,["gentle","firm","strict","hard"].indexOf(profile))];
+ if(kind==="excused")return pick(["Cuide dos compromissos de hoje e organize uma retomada possível.","Outras responsabilidades também fazem parte da rotina. Prepare a próxima etapa.","Resolva suas responsabilidades e retome os estudos com organização.","Responsabilidades reconhecidas. Prepare a próxima missão viável."]);
+ if(extraRest(snap))return pick(["Aproveite a recuperação e prepare a próxima sessão. Não deixe seus objetivos perderem espaço.","Organize a retomada para não acumular compromissos.","O descanso de hoje não encerra suas responsabilidades. Prepare a próxima entrega.","Recupere-se. Seus compromissos continuam. Prepare a próxima execução."]);
+ return pick(["Aproveite o descanso e retome com disposição.","Respeite o descanso e prepare a próxima etapa.","Recupere as forças e preserve a regularidade.","Recuperação faz parte da missão. Retome no momento apropriado."]);
+}
+function excellenceMessage(profile){return ({gentle:"Seu esforço merece reconhecimento. Aproveite essa conquista e preserve o ritmo.",firm:"Execução excepcional. Planejamento e resultados caminharam juntos.",strict:"Desempenho excepcional. Você correspondeu aos compromissos; sustente esse padrão.",hard:"Missão cumprida. Excelência reconhecida. Sustente a disciplina."})[profile]||"Desempenho excepcional. Preserve o que funcionou.";}
+function neglectedSubjects(rows,end){
+ if(end!==today())return [];
+ const events=studies.events||[],active=(studies.subjects||[]).filter(q=>!q.archived&&!q.paused&&(studies.cycles||[]).some(c=>c.id===q.cycleId&&!c.archived&&!c.paused));
+ const recent=rows.filter(q=>q.date>=add(end,-29)&&q.date<=end);
+ return active.flatMap(q=>{
+  const changes=events.filter(e=>e.subjectId===q.id&&["subject_created","subject_restored","subject_resumed"].includes(e.kind)||e.cycleId===q.cycleId&&["cycle_restored","cycle_active"].includes(e.kind)).map(e=>dateOnly(e.at)).filter(validDate);
+  const start=[dateOnly(q.createdAt),...changes].filter(validDate).sort().at(-1);if(!start)return [];
+  const last=recent.filter(r=>r.date>=start&&(r.studies||[]).some(z=>(z.subjectId===q.id||!z.subjectId&&z.cycleId===q.cycleId&&z.discipline===q.title)&&recordedStudy({studies:[z]}))).at(-1)?.date||start;
+  const opportunities=recent.filter(r=>r.date>last&&r.date<end&&recordedStudy(r)).length;
+  return opportunities>=4&&last<=add(end,-10)?[{id:q.id,title:q.title,last}]:[];
+ }).sort((a,b)=>a.last.localeCompare(b.last));
+}
 function dailyModel(snap,final=false){
  const ended=assessmentEnded(snap,final),history=closedRows(add(snap.date,-90),add(snap.date,-1)),habits=habitContext([snap],history,ended),trend=studyTrend(snap,history,ended);
  const focus=(snap.activities||[]).filter(x=>x.type==="focus"),study=snap.studies||[];
@@ -352,11 +406,12 @@ function dailyModel(snap,final=false){
  const linkedGoal=actualGoalLinked(snap);
  const tasks=assessTasks(taskHistory(snap.date,false,snap),snap.date,snap.date,final||snap.date<today());
  const studyRate=studyCredit(snap,trend,ended);
- const noCommitments=!focus.length&&!study.length&&!habits.patterns.length;
- const resting=!!snap.pause||snap.availability?.mode==="rest";
+ const resting=unscoredDay(snap,final);
  const components=[[linkedGoal?55:48,studyRate],[30,focusRate],[habits.weight,habits.rate],[tasks.weight,tasks.rate]];
- const score=resting&&noCommitments&&tasks.rate===null?{rate:null,weight:0}:weightedScore(components);
- return {...score,habits,trend,tasks,studyRate,focusRate,linkedGoal};
+ const score=resting?{rate:null,weight:0}:weightedScore(components);
+ const model={...score,habits,trend,tasks,studyRate,focusRate,linkedGoal};
+ if(model.rate===100&&!completeDay(snap,model,ended))model.rate=recordedStudy(snap)?99:Math.round(100-10*(cfg().rigor||1));
+ return model;
 }
 
 const mentorNarratives={"forming":["Ainda estou conhecendo sua rotina. Vamos construir um ritmo que você consiga manter.","Precisamos de mais tempo para conhecer sua trajetória. Comece por compromissos claros.","Quero conhecer seu ritmo pelos resultados. Dê atenção ao próximo compromisso.","Menos planos no papel, mais passos concretos. Vamos começar."],"rest":["Hoje é dia de recuperar as energias. Retome seu caminho quando estiver pronto.","Respeite a pausa e organize sua próxima etapa.","Descanso também exige disciplina. Respeite seu tempo de recuperação.","Pausa autorizada. Recupere-se; a próxima missão fica para o momento certo."],"record":["Você foi além da sua melhor marca. Que tal descobrir o que ajudou você a chegar até aqui?","Você chegou mais longe do que antes. Preserve o método e encontre um ritmo sustentável.","Você elevou o próprio nível. Agora quero consistência, não uma disputa diária com o relógio.","O recorde impressiona. Agora faça a disciplina durar mais que a comemoração."],"dropAfterPeak":["Você vinha num bom ritmo, mas hoje desacelerou. Veja o que mudou e organize a retomada.","Depois de dias fortes, seu ritmo caiu. Vale rever sua rotina antes de seguir.","Você vinha avançando e hoje recuou. Não quero outro recorde; quero que recupere a constância.","O progresso estava interessante enquanto durou. Retome a direção, sem tentar compensar tudo de uma vez."],"drop":["Seu ritmo diminuiu. Pense no que mudou e encontre um bom caminho para retomar.","Você desacelerou em relação aos últimos dias. Reveja os obstáculos e ajuste sua rotina.","Você perdeu parte do ritmo que vinha construindo. Quero uma mudança concreta no próximo passo.","O ritmo caiu. Uma promessa bonita não o recupera; ajuste a próxima decisão."],"contextDrop":["Seu tempo de estudo mudou. Veja como encaixar a rotina nas condições de agora.","Seu ritmo variou. Antes de tirar conclusões, considere o que mudou na sua rotina.","Estudar menos nem sempre significa recuar. Organize seus compromissos de acordo com o tempo que tem.","O relógio não conhece sua agenda. Reveja as circunstâncias e cumpra o que for viável."],"repeatedDrop":["Você vem desacelerando. Talvez seja hora de reorganizar a rotina e retomar aos poucos.","A queda não parece isolada. Identifique o obstáculo e escolha uma direção para retomar.","Seu ritmo vem caindo. Quero que interrompa essa trajetória com uma mudança concreta.","Uma queda é um alerta. Uma sequência pede mudança de estratégia, não de discurso."],"growth":["Você está avançando. Preserve o que vem dando certo e siga no seu ritmo.","Sua trajetória está ganhando força. Faça desse avanço uma rotina.","Você começou a avançar. Quero ver essa evolução continuar.","Finalmente, estamos indo na direção certa. Não troque a estratégia pela euforia."],"sustained":["Você está encontrando seu ritmo. Continue assim e preserve seus momentos de descanso.","Sua rotina ganhou continuidade. Mantenha o que está funcionando.","Isso é constância. Quero que preserve esse ritmo e a qualidade do seu trabalho.","Sem fogos de artifício, sem discursos. Apenas uma rotina que começa a funcionar."],"stagnation":["Você permanece no mesmo ritmo há algum tempo. Talvez uma mudança na estratégia ajude.","Sua trajetória está pouco diferente da anterior. Reveja seu método antes de buscar mais horas.","Você está avançando ou apenas repetindo os mesmos passos? Reveja sua estratégia.","Uma esteira também produz movimento sem sair do lugar. Mude o que não está funcionando."],"recovery":["Você voltou a avançar depois de uma fase difícil. Continue construindo sua rotina aos poucos.","Sua trajetória voltou a ganhar direção. Preserve o que ajudou na retomada.","Você reagiu à queda. Agora quero que mantenha a direção conquistada.","Finalmente, uma resposta em forma de ação. Continue a retomada, sem exageros."],"inactivity":["O estudo ficou sem conclusão. Veja o que aconteceu e prepare uma próxima sessão viável.","O estudo previsto ficou para trás. Reveja a rotina e organize a próxima sessão.","Seu compromisso de estudo ficou sem conclusão. Confira o que aconteceu e prepare a retomada.","O plano ficou na tela. Confira o que aconteceu e organize a próxima missão."],"inactivityPattern":["Sua rotina de estudos perdeu continuidade. Comece a reconstruí-la com um compromisso possível.","Os estudos ficaram para trás em mais de uma ocasião. Organize uma retomada gradual.","Sua rotina foi interrompida. Quero uma estratégia de retomada, não uma lista maior de intenções.","Um plano parado na tela não constrói uma trajetória. Retome a próxima missão viável."],"priorities":["Você estudou, mas alguns focos ficaram para trás. Dê atenção ao mais importante primeiro.","Seu esforço precisa de direção. Reserve espaço para os compromissos prioritários.","Você dedicou tempo aos estudos, mas deixou focos para trás. Comece pelo compromisso que declarou prioritário.","Seu planejamento é um compromisso ou decoração na tela? Organize a ordem das prioridades."],"focusMiss":["Alguns focos ficaram para trás. Veja o que dificultou sua execução e prepare a próxima oportunidade.","Seus focos precisam de mais atenção. Reveja a ordem das atividades e o tempo disponível.","Você escolheu esses focos como prioridade. Quero que os coloque no centro da próxima etapa.","Prioridade no papel não é prioridade na prática. Proteja o próximo foco."],"repeatedHabit":["Essa rotina voltou a ficar para trás. Experimente um horário diferente.","A dificuldade se repetiu. Mude a maneira de encaixar essa rotina no dia.","Esse compromisso voltou a ficar para trás. Quero uma estratégia diferente para a próxima ocorrência.","A dificuldade já não é novidade. Em vez de colecionar pendências, mude a estratégia."],"habitRecovery":["Você voltou a cumprir uma rotina importante. Preserve a mudança que ajudou.","Essa rotina está ganhando continuidade novamente. Mantenha o que funcionou.","Você começou a corrigir uma dificuldade recorrente. Quero que preserve essa sequência.","A rotina finalmente voltou à rota. Mantenha-a lá."],"taskIssue":["Há uma pendência que merece atenção. Encontre espaço para resolvê-la sem esquecer os focos.","Organize suas responsabilidades. Comece pela pendência que precisa de atenção primeiro.","Reserve tempo para resolver a pendência mais importante. Quero um próximo passo concreto.","Uma pendência não se resolve por permanecer na lista. Encaminhe-a."],"fulfilled":["Você cumpriu o que se propôs a fazer. Preserve a organização que ajudou você.","Seu planejamento encontrou execução. Continue com o que funcionou.","Você assumiu responsabilidades e as cumpriu. Tem meu reconhecimento; mantenha a direção.","Missão cumprida. O planejamento finalmente falou por meio de ações."],"incomplete":["Parte do caminho ficou por percorrer. Veja o que dificultou a execução e ajuste a próxima etapa.","A execução ficou incompleta. Reveja seus compromissos e priorize o próximo passo.","Ainda há compromissos a corrigir. Comece pelo que ficou para trás.","O plano não terminou como deveria. Corrija a rota, em vez de apenas reescrever a lista."],"overload":["Seu ritmo merece cuidado. Preserve as pausas e encontre espaço para descansar.","Reveja a distribuição dos estudos para manter um ritmo saudável.","Disciplina também é saber distribuir o esforço. Preserve a recuperação.","Sobrecarga não é medalha. Organize a missão sem sacrificar a recuperação."],"improvingScore":["Você encontrou um ritmo melhor. Continue nessa direção.","Sua trajetória está ganhando força. Preserve o que vem funcionando.","Sua evolução está ficando evidente. Quero que mantenha esse progresso.","Finalmente, a trajetória aponta para a frente. Não perca a direção."],"decliningScore":["Você vem perdendo o ritmo que havia conquistado. Reorganize a rotina e retome aos poucos.","Sua trajetória vem desacelerando. Identifique o que mudou e prepare uma retomada.","Você estava avançando e agora está recuando. Quero que corrija essa direção.","A rota mudou para pior. Corrija o rumo; o próximo passo precisa ser concreto."],"missing":["Algumas informações ficaram incompletas. Confira o que aconteceu.","Há registros que precisam de revisão. Complete o que souber.","Quero que os registros reflitam o que realmente aconteceu. Confira as informações.","Sem informação suficiente, não vou inventar resultados. Confira os registros."],"steady":["Você está mantendo seu ritmo. Observe o que pode melhorar sem perder a regularidade.","Sua trajetória segue estável. Preserve o que funciona e reveja os próximos passos.","O ritmo está estável. Quero que mantenha os compromissos e continue aperfeiçoando sua rotina.","A rota está estável. Não confunda permanecer no rumo com chegar ao destino."]};
@@ -403,7 +458,7 @@ function narrativePace(current,history,ended=true){
  return null;
 }
 function dailyMentorEvent(snap,model,ended){
- const n=dailyCounts(snap),rest=!!snap.pause||snap.availability?.mode==="rest",history=closedRows(first(),add(snap.date,-1));
+ const n=dailyCounts(snap),rest=unscoredDay(snap,ended),history=closedRows(first(),add(snap.date,-1));
  const activities=snap.activities||[],sessions=snap.studies||[],current=studyDay(snap),habits=model.habits.latest||[];
  const misses=activities.filter(a=>a.type==="focus"&&(confirmedMiss(a)||assumedMiss(snap,a,ended))).length;
  if(rest&&!misses&&!activities.some(confirmedMiss)&&!sessions.some(confirmedMiss))return "rest";
@@ -593,13 +648,13 @@ function coachingDetails(snap){
 }
 
 function reviewTone(snap,final=false){
- const n=dailyCounts(snap),ended=assessmentEnded(snap,final),rest=!!snap.pause||snap.availability?.mode==="rest",activities=snap.activities||[],sessions=snap.studies||[];
+ const n=dailyCounts(snap),ended=assessmentEnded(snap,final),classification=dayClassification(snap,final),rest=classification==="rest",activities=snap.activities||[],sessions=snap.studies||[];
  const provisionalFocus=activities.filter(a=>a.type==="focus"&&assumedMiss(snap,a,final)).length,provisionalHabits=activities.filter(a=>a.type==="habit"&&assumedMiss(snap,a,final)).length,unresolvedStudies=sessions.filter(a=>assumedMiss(snap,a,final)).length;
  const due=activities.filter(a=>a.type==="task"&&a.dueDate&&a.dueDate<=snap.date);
  const habits=activities.filter(a=>a.type==="habit"),habitMiss=habits.filter(a=>["notdone","moved"].includes(a.status)).length;
  const dueDone=due.filter(a=>a.status==="done").length;
  const model=dailyModel(snap,final),rate=model.rate;
- if(rate===null)return {kind:rest?"rest":"unknown",label:rest?"Descanso registrado":"Sem dados suficientes",description:rest?"Respeite seu descanso. Retome seus compromissos quando estiver disponível.":"Ainda não tenho compromissos registrados para avaliar este dia.",rate:null,narrative:narrativeFor(rest?"rest":"forming",mentorTone(),snap.date),narrativeEvent:rest?"rest":"forming",quote:selectQuote(rest?"rest":"forming",mentorTone(),snap.date)};
+ if(rate===null){const excused=classification==="excused",pause=rest||excused;return {kind:pause?"rest":"unknown",label:excused?"Ausência justificada":rest?"Descanso":"Sem dados suficientes",description:pause?"Registro do dia preservado.":"Ainda não tenho registros suficientes para avaliar este dia.",rate:null,narrative:pause?restMessage(snap,classification,mentorTone()):narrativeFor("forming",mentorTone(),snap.date),narrativeEvent:pause?"rest":"forming",quote:selectQuote(pause?"rest":"forming",mentorTone(),snap.date)};}
  const kind=rate>=80?"good":rate>=60?"mid":"bad",label=rate>=90?"Excelente desempenho":rate>=80?"Muito bom":rate>=70?"Bom desempenho, com ajustes":rate>=60?"Cumprimento parcial":"Abaixo do planejado";
  const sections=[],focusGap=n.foci-n.doneFocus,habitGap=n.habitCount-n.habitDone;
  const addSection=(title,tone,items)=>{const unique=[...new Set(items.filter(Boolean))];if(unique.length)sections.push({title,tone,items:unique});};
@@ -655,10 +710,10 @@ function reviewTone(snap,final=false){
  const ranked=rate<80&&(ended||confirmedFailure)?{key:focusGap?"focus":trend.kind==="drop"||n.studiesNotDone||unresolvedStudies?"study":habitGap?"habits":"tasks",action:"Retome os compromissos pendentes."}:null;
  const communication=mentorCommunication(rate,model.trend.kind,null,mentorTone(),ranked,snap.date),quote=communication.quote;
  const narrativeEvent=dailyMentorEvent(snap,model,ended),coaching=ended?chooseCoaching([...closedRows(add(snap.date,-20),add(snap.date,-1)),snap],snap.date,narrativeEvent,"daily",mentorTone()):null;
-  return {kind,label:mentorTone()==="hard"?communication.heading:label,description:sections.flatMap(section=>section.items).join(" "),sections,rate,quote,model,narrativeEvent,narrative:coaching?.text||coachingFallback(narrativeEvent,[snap],snap.date,"daily",mentorTone()),coaching};
+  return {kind,label:mentorTone()==="hard"?communication.heading:label,description:sections.flatMap(section=>section.items).join(" "),sections,rate,quote,model,narrativeEvent,narrative:rate===100?excellenceMessage(mentorTone()):coaching?.text||coachingFallback(narrativeEvent,[snap],snap.date,"daily",mentorTone()),coaching:rate===100?null:coaching};
 }
 function visualSummary(snap,final=false){
- const n=dailyCounts(snap),rating={...displayRating(snap,final)};if(final&&snap.reviewRating?.narrative&&rating.profile===snap.reviewRating.profile)rating.narrative=snap.reviewRating.narrative;if(final&&snap.reviewRating?.quote&&rating.profile===snap.reviewRating.profile)rating.quote=snap.reviewRating.quote;if(!final&&rating.quote&&snap.date<=today())rememberQuote(rating.quote,snap.date,"daily",rating.quote.group);
+ const n=dailyCounts(snap),rating={...displayRating(snap,final)};if(final&&snap.reviewRating?.narrative&&rating.profile===snap.reviewRating.profile&&rating.rate===snap.reviewRating.rate&&rating.kind===snap.reviewRating.kind)rating.narrative=snap.reviewRating.narrative;if(final&&snap.reviewRating?.quote&&rating.profile===snap.reviewRating.profile&&rating.kind===snap.reviewRating.kind)rating.quote=snap.reviewRating.quote;if(!final&&rating.quote&&snap.date<=today())rememberQuote(rating.quote,snap.date,"daily",rating.quote.group);
  const totalActivities=n.foci+n.tasks+n.habitCount,doneActivities=n.doneFocus+n.tasksDone+n.habitDone;
  const missing=snap.activities.filter(a=>["pending","progress"].includes(a.status)&&(a.type!=="task"||a.dueDate&&a.dueDate<=snap.date)).length+snap.studies.filter(a=>["pending","progress"].includes(a.status)).length;
  const title=final?"Balanço definitivo":"Balanço provisório";
@@ -687,7 +742,7 @@ function visualSummary(snap,final=false){
  return '<section class="evo-finish-hero '+rating.kind+'"><details class="evo-analysis-toggle"><summary class="evo-analysis-header"><span class="evo-analysis-chevron" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span><span class="evo-finish-eyebrow">'+(final?"DIA FINALIZADO":"REVISÃO PROVISÓRIA")+'</span>'+
  '<span class="evo-analysis-title">'+E(title)+'</span><span class="evo-analysis-subtitle">'+E(subtitle)+'</span><span class="evo-finish-rating"><span>'+E(rating.label)+'</span>'+(rating.rate!==null?'<strong>'+rating.rate+'%</strong>':"")+'</span>'+
  (rating.rate!==null?'<span class="evo-finish-progress"><i style="width:'+rating.rate+'%"></i></span>':"")+
- '</summary><div class="evo-analysis-content">'+analysis+(final?originalComparison(snap,rating):rating.profile?'<p class="note s4-boss-attribution">Avaliado por '+E(bossNames[rating.profile]||"Orientador")+'</p>':"")+'</div></details>'+(rating.narrative?'<p class="evo-daily-narrative">'+E(presentMentorNarrative(rating.narrative))+'</p>':"")+(final&&!snap.reviewRating?'<p class="note">Avaliação retrospectiva: a nota original não foi armazenada nesta versão do registro.</p>':"")+(rating.quote?'<figure class="evo-daily-quote"><blockquote>'+E(rating.quote.quote)+'</blockquote><figcaption>'+(rating.quote.url?'<a href="'+A(rating.quote.url)+'" target="_blank" rel="noopener noreferrer">'+E(rating.quote.author)+'</a>':E(rating.quote.author))+(rating.quote.translation?" · tradução livre":"")+'</figcaption></figure>':"")+'</section>'+
+ '</summary><div class="evo-analysis-content">'+analysis+(final?originalComparison(snap,rating):rating.profile?'<p class="note s4-boss-attribution">Avaliado por '+E(bossNames[rating.profile]||"Orientador")+'</p>':"")+'</div></details>'+(rating.narrative?'<p class="evo-daily-narrative">'+(rating.rate===100&&snap.reviewRating?.criteriaVersion==="6.10"?bossIdentity(rating.profile)+" ":"")+E(presentMentorNarrative(rating.narrative))+'</p>':"")+(final&&!snap.reviewRating?'<p class="note">Avaliação retrospectiva: a nota original não foi armazenada nesta versão do registro.</p>':"")+(rating.quote?'<figure class="evo-daily-quote"><blockquote>'+E(rating.quote.quote)+'</blockquote><figcaption>'+(rating.quote.url?'<a href="'+A(rating.quote.url)+'" target="_blank" rel="noopener noreferrer">'+E(rating.quote.author)+'</a>':E(rating.quote.author))+(rating.quote.translation?" · tradução livre":"")+'</figcaption></figure>':"")+'</section>'+
  '<div class="evo-finish-grid">'+
  '<div><small>Focos</small><strong>'+n.doneFocus+'/'+n.foci+'</strong></div>'+
  '<div><small>Tarefas</small><strong>'+n.tasksDone+'/'+n.tasks+'</strong></div>'+
@@ -699,7 +754,7 @@ function visualSummary(snap,final=false){
  '<div><small>Registros ainda pendentes</small><strong>'+missing+'</strong></div></div>'+
  '<div class="evo-finish-notes"><div><strong>✓ Avanços registrados</strong><p>'+E(positive.join(" · ")||"Nenhuma conclusão explicitamente registrada.")+'</p></div>'+
  '<div><strong>◇ Pontos para conferir</strong><p>'+E(pending.join(" · ")||"Não há pendências identificadas nesta visão.")+'</p></div></div>'+
- (snap.pause?'<p class="note">Descanso registrado: '+E(snap.pause.kind||"informado")+(snap.pause.reason?" · "+E(snap.pause.reason):"")+'</p>':"");
+ (snap.pause?'<p class="note">'+E(recordedStudy(snap)?"Programação original: pausa":snap.pause.kind==="compromisso"?"Ausência justificada":"Descanso registrado")+(snap.pause.reason?" · "+E(snap.pause.reason):"")+'</p>':"");
 }
 function dayDetailInBatch(date){
  if(!pendingDates().includes(date))throw Error("Esta data já foi finalizada ou não está pendente.");
@@ -774,14 +829,14 @@ function finalize(date){
  if(older.length)throw Error("Finalize primeiro "+older.length+" dia(s) anterior(es) pendente(s), começando em "+older[0].split("-").reverse().join("/")+".");
  const snap=capture(date);
  snap.confirmed=now();
- const rating=datedRating(correctedSnapshot(snap),true); if(rating.quote)rememberQuote(rating.quote,date,"daily",rating.quote.group);snap.reviewRating=clone({profile:rating.profile,criteriaVersion:"6.03",kind:rating.kind,label:rating.label,description:rating.description,sections:rating.sections||[],rate:rating.rate,quote:rating.quote,narrative:rating.narrative,narrativeEvent:rating.narrativeEvent,coaching:rating.coaching||null});
+ const rating=datedRating(correctedSnapshot(snap),true); if(rating.quote)rememberQuote(rating.quote,date,"daily",rating.quote.group);snap.reviewRating=clone({profile:rating.profile,criteriaVersion:"6.10",kind:rating.kind,label:rating.label,description:rating.description,sections:rating.sections||[],rate:rating.rate,quote:rating.quote,narrative:rating.narrative,narrativeEvent:rating.narrativeEvent,coaching:rating.coaching||null});
  ev.closed[date]=clone(snap);
  if(!p.closedDays.includes(date))p.closedDays.push(date);
  ev.events||=[];ev.events.push({kind:"day_closed",date,at:snap.confirmed});
  awardMilestones();if(hardActive())awardCommandReward();
  const weekStart=periodStart("week",date),weekEnd=periodEnd("week",date);
  if(weekEnd<today()&&!pendingDates(add(weekEnd,1)).length&&!ev.weekRatings?.[weekStart]){
-  const profile=profileForDate(weekEnd)||mentorTone();const w=withProfile(profile,()=>mentorWeek(date,null,false,false));if(w.score!=null){ev.weekRatings||={};ev.weekRatings[weekStart]={score:w.score,profile,provisional:w.provisional,through:w.through,criteriaVersion:"6.03",confirmed:now()};}
+  const profile=profileForDate(weekEnd)||mentorTone();const w=withProfile(profile,()=>mentorWeek(date,null,false,false));if(w.score!=null){ev.weekRatings||={};ev.weekRatings[weekStart]={score:w.score,profile,provisional:w.provisional,through:w.through,criteriaVersion:"6.10",confirmed:now()};}
  }
  C.save();return snap;
 }
@@ -795,6 +850,7 @@ function periodData(kind,date,preview=true,range=null){
   else if(d<=today()){
    pastDays++;
    if(hasCommitment(d)){open++;if(preview)rows.push(correctedSnapshot(capture(d),corrections));}
+   else if(preview&&(d<today()&&contextForDay(d)||d===today()&&C.resolveAvailability(d)?.mode==="rest")){const snap=capture(d);if(d<today()){snap.availability=snap.dayContext?.availability||null;snap.availableMin=snap.dayContext?.availableMin??null;snap.pause=null;}rows.push(correctedSnapshot(snap,corrections));}
    else unobserved++;
   }
  }
@@ -817,11 +873,8 @@ function periodData(kind,date,preview=true,range=null){
   count.missingStudyTimes+=n.missingStudyTimes;
   count.missingActivityTimes+=snap.activities.filter(x=>x.actualMin==null).length;
   if(snap.studies.length&&snap.studies.some(x=>x.actualMin!=null))count.daysWithStudy++;
-  if(snap.activities.length||snap.studies.length)count.workDays++;
-  if(snap.pause){
-   if(snap.pause.kind==="planejado")count.rest++;
-   else{count.unplannedPauses++;if(snap.pause.declaredSameDay)count.lateRest++;}
-  }else if(snap.availability?.mode==="rest")count.rest++;
+  if(dayClassification(snap)==="work")count.workDays++;
+  if(restDay(snap)){if(extraRest(snap)){count.unplannedPauses++;if(snap.pause?.declaredSameDay)count.lateRest++;}else count.rest++;}
   for(const ss of snap.studies){
    if(Number.isInteger(ss.evidence?.questions)&&ss.evidence.questions>0&&Number.isInteger(ss.evidence?.correct)){
     count.questions+=ss.evidence.questions;count.correct+=ss.evidence.correct;count.questionSessions++;
@@ -832,8 +885,8 @@ function periodData(kind,date,preview=true,range=null){
     const name=key||"Não informado";group[name]=(group[name]||0)+Number(ss.actualMin);
    }
   }
-  daily.push({date:snap.date,closed:!!snap.confirmed,studyMin:snap.result.actualStudyMin||0,studyKnown:(snap.result.recordedStudies||0)>0||snap.studies.some(v=>v.actualMin!=null),studyPlannedMin:snap.studies.length?(snap.plan.studyMin??snap.studies.reduce((n,v)=>n+Number(v.plannedMin||0),0)):null,
-   focus:n.foci,doneFocus:n.doneFocus,rest:!!snap.pause||snap.availability?.mode==="rest",paused:snap.pause?.kind||"",plannedMin:snap.plan.totalMin||0});
+  daily.push({date:snap.date,closed:!!snap.confirmed,studyMin:snap.result.actualStudyMin||0,studyKnown:restDay(snap)||(snap.result.recordedStudies||0)>0||snap.studies.some(v=>v.actualMin!=null),studyPlannedMin:snap.studies.length?(snap.plan.studyMin??snap.studies.reduce((n,v)=>n+Number(v.plannedMin||0),0)):null,
+   focus:n.foci,doneFocus:n.doneFocus,rest:restDay(snap),paused:snap.pause?.kind||"",plannedMin:snap.plan.totalMin||0});
  }
  let changes=0;
  for(const x of (window.OrbitaUndo?.effectiveEvents(p.events)||p.events||[])){
@@ -1492,7 +1545,7 @@ function actualStudy(snap){return Math.max(0,Number(correctedSnapshot(snap)?.res
 function studyCapacity(snap){
  if(!snap.availability||snap.availableMin==null||!Number.isFinite(Number(snap.availableMin)))return null;
  const available=Math.max(0,Number(snap.availableMin)),other=Math.max(0,Number(snap.plan?.otherMin)||0,Number(snap.result?.actualOtherMin)||0);
- if(snap.pause||snap.availability.mode==="rest")return 0;
+ if(unscoredDay(snap)||snap.availability.mode==="rest")return 0;
  // Reserve space for transitions, meals and breaks; avoid recommending the entire free interval.
  return Math.max(0,available*.8-other);
 }
@@ -1650,12 +1703,13 @@ function mentorWeek(date,cutoff=null,preview=false,reinterpret=evaluationMode()=
   if(snap.activities.length||snap.studies.length){rows.push(snap);live=true;}
  }
  const last=rows.at(-1)?.date||end;
- const x=executionAssessment(rows,live?end:null),load=loadAssessment(last),tasks=taskAssessment(from,last,live);
- const {weight,rate}=weightedScore([[x.goalLinked?50:43,x.studyRate],[28,x.focusRate],[x.contextualHabits.weight,x.contextualHabits.rate],[8,load.rate],[tasks.weight,tasks.rate]]);
+ const x=executionAssessment(rows.filter(s=>!unscoredDay(s)),live?end:null),load=loadAssessment(last),tasks=taskAssessment(from,last,live);
+ const rest=restContext(rows,new Set(rows.filter(s=>!s.confirmed).map(s=>s.date)),last);
+ const {weight,rate}=weightedScore([[x.goalLinked?50:43,x.studyRate],[28,x.focusRate],[x.contextualHabits.weight,x.contextualHabits.rate],[8,load.rate],[tasks.weight,tasks.rate],[12,rest.rate]]);
  const provisional=live||unreviewed.length>0||rows.length<5||x.h.unknown>0||x.f.unknown>0||x.st.missing>0||weight<70||load.rate===null||end<to;
- let score=rows.length&&weight?rate:null;
+ let score=rows.some(s=>!unscoredDay(s))&&weight?rate:null;
  if(score!==null&&provisional&&score>=96)score=95;
- if(score!==null&&score===100&&(x.h.miss||x.f.miss||tasks.issues.length))score=99;
+ if(score!==null&&score===100&&(!rows.some(recordedStudy)||x.h.miss||x.f.miss||x.h.unknown||x.f.unknown||x.st.unknown||x.st.missing||tasks.issues.length))score=99;
  const saved=!reinterpret&&!cutoff&&to<today()?ev.weekRatings?.[from]:null;if(saved&&typeof saved.score==="number")score=saved.score;else if(!reinterpret&&!ratingProfile){const historical=rows.filter(s=>!!s.confirmed).map(s=>originalRating(s,true).rate).filter(Number.isFinite);if(historical.length)score=Math.round(historical.reduce((a,b)=>a+b,0)/historical.length);}
  return {from,to,through:last,days:closedDays,live,score,profile:saved?saved.profile||null:!reinterpret&&!ratingProfile?null:mentorTone(),rate:score,provisional:saved?saved.provisional:provisional,focus:x.f.total,doneFocus:x.f.done,study:x.st.total,studiesDone:x.st.done,studyMin:rows.reduce((n,s)=>n+actualStudy(s),0),plannedStudyMin:rows.reduce((n,s)=>n+(Number(s.plan?.studyMin)||0),0),tasks:tasks.rows.length,tasksDone:tasks.rows.filter(t=>t.completed).length,habits:x.h.total,habitsDone:x.h.done,habitsMiss:x.h.miss,execution:x,load,tasksAssessment:tasks};
 }
@@ -1916,7 +1970,7 @@ function studyDay(snap,provisional=false){
  snap=correctedSnapshot(snap);
  const sessions=snap.studies||[],done=sessions.filter(x=>x.status==="done").length;
  const known=studyEvidence(sessions).known;
- return {date:snap.date,provisional,rest:!!snap.pause||snap.availability?.mode==="rest",capacity:studyCapacity(snap),done,planned:sessions.length,plannedMin:Math.max(0,Number(snap.plan?.studyMin)||0),actual:actualStudy(snap),known};
+ return {date:snap.date,provisional,rest:unscoredDay(snap),capacity:studyCapacity(snap),done,planned:sessions.length,plannedMin:Math.max(0,Number(snap.plan?.studyMin)||0),actual:actualStudy(snap),known};
 }
 function weeklyStudyInsights(from,end=today(),preview=true){
  const history=closedRows(first(),end).map(s=>studyDay(s));
@@ -2018,6 +2072,7 @@ function mentorRows(from=first(),end=today()){
  for(let d=from;d<=end&&d<today();d=add(d,1))if(!isClosed(d)&&hasCommitment(d))dates.add(d);
  for(const key of Object.keys(p.records||{})){const d=key.slice(-10);if(validDate(d)&&d>=from&&d<=end)dates.add(d);}
  for(const d of Object.keys(p.dayPauses||{}))if(validDate(d)&&d>=from&&d<=end)dates.add(d);
+ for(const d of Object.keys(ev.dayContexts||{}))if(validDate(d)&&d>=from&&d<today()&&d<=end)dates.add(d);
  const rows=[],open=new Set();
  for(const d of [...dates].sort()){
   if(ev.closed[d]){rows.push(correctedSnapshot(ev.closed[d]));continue;}
@@ -2028,9 +2083,9 @@ function mentorRows(from=first(),end=today()){
    snap.studies=snap.studies.filter(a=>a.actualMin!=null||["done","notdone","moved","progress"].includes(a.status));
   }
   // Do not infer historical availability or goal from current settings.
-  if(d<today()){snap.availability=null;snap.availableMin=null;snap.goal=null;snap.pause=p.dayPauses[d]?clone(p.dayPauses[d]):null;}
+  if(d<today()){const observed=contextForDay(d);snap.availability=observed?.availability||null;snap.availableMin=observed?.availableMin??null;snap.goal=null;snap.pause=p.dayPauses[d]?clone(p.dayPauses[d]):null;}
   snap.result.actualStudyMin=studyEvidence(snap.studies).actual;
-  if(snap.activities.length||snap.studies.length||snap.pause){rows.push(snap);open.add(d);}
+  if(snap.activities.length||snap.studies.length||snap.pause||snap.dayContext){rows.push(snap);open.add(d);}
  }
  return {rows,open};
 }
@@ -2042,10 +2097,10 @@ function restContext(rows,open,end){
  const observed=rows.filter(s=>!open.has(s.date)||s.date<today());
  const recent=observed.filter(s=>s.date>=add(end,-13)),prior=observed.filter(s=>s.date>=add(end,-41)&&s.date<add(end,-13));
  const summarise=list=>{
-  const rest=list.filter(s=>s.pause||s.availability?.mode==="rest"),extra=rest.filter(s=>s.pause&&s.pause.kind!=="planejado"),noReason=extra.filter(s=>!String(s.pause.reason||"").trim());
-  const known=list.filter(s=>studyEvidence(s.studies).known||s.pause||s.availability?.mode==="rest");
-  const active=list.filter(s=>!s.pause&&s.availability?.mode!=="rest"&&s.availableMin!=null&&Number.isFinite(Number(s.availableMin)));
-  const misses=rest.reduce((n,s)=>n+(s.activities||[]).filter(a=>a.type==="focus"&&confirmedMiss(a)).length,0);
+  const rest=list.filter(restDay),extra=rest.filter(extraRest),noReason=extra.filter(s=>!String(s.pause?.reason||"").trim());
+  const known=list.filter(s=>studyEvidence(s.studies).known||restDay(s));
+  const active=list.filter(s=>!unscoredDay(s)&&s.availability?.mode!=="rest"&&s.availableMin!=null&&Number.isFinite(Number(s.availableMin)));
+  const misses=rest.reduce((n,s)=>n+(s.activities||[]).filter(a=>(a.type==="focus"||a.type==="habit")&&confirmedMiss(a)||a.type==="task"&&a.status!=="done"&&a.dueDate&&a.dueDate<=s.date).length+(s.studies||[]).filter(confirmedMiss).length,0);
   return {days:list.length,rest:rest.length,extra:extra.length,noReason:noReason.length,misses,ratio:list.length?rest.length/list.length:0,mean:known.length?known.reduce((n,s)=>n+actualStudy(s),0)/known.length:null,known:known.length,capacity:active.length?active.reduce((n,s)=>n+Number(s.availableMin),0)/active.length:null,records:rest};
  };
  const all=summarise(rows),r=summarise(recent),q=summarise(prior);
@@ -2053,10 +2108,12 @@ function restContext(rows,open,end){
  const changed=q.days>=5&&r.ratio>=q.ratio+.2;
  const comparable=r.capacity!=null&&q.capacity>0&&r.capacity>=q.capacity*.8;
  const falling=comparable&&r.known>=4&&q.known>=4&&q.mean>0&&r.mean<q.mean*.75;
- const impact=frequent&&(r.misses>=2||changed&&falling);
+ const adjacent=r.records.some(s=>extraRest(s)&&r.records.some(q=>q.date===add(s.date,1)||q.date===add(s.date,-1)));
+ const repeatedExtra=r.extra>=2&&r.noReason>=2&&(adjacent||r.extra>=3);
+ const impact=frequent&&(r.misses>=2||changed&&falling)||repeatedExtra;
  const longPattern=all.days>=14&&(all.extra>=5||all.ratio>=.5&&all.rest>=7),longImpact=longPattern&&all.misses>=3;
  const recentRate=impact?clamp01(1-Math.min(.6,.12+r.misses*.07+(falling?.18:0))):null,historyRate=longImpact?clamp01(1-Math.min(.4,.1+all.misses/all.days)):null;
- return {all,recent:r,prior:q,frequent,changed,falling,impact,longPattern,longImpact,rate:recentRate==null?historyRate==null?null:historyRate*.4+.6:historyRate==null?recentRate:historyRate*.4+recentRate*.6};
+ return {all,recent:r,prior:q,frequent:frequent||repeatedExtra,changed,falling,impact,longPattern,longImpact,rate:recentRate==null?historyRate==null?null:historyRate*.4+.6:historyRate==null?recentRate:historyRate*.4+recentRate*.6};
 }
 function mentorOverall(end=today(),from=first()){
  end=end>today()?today():end;from=from<first()?first():from;
@@ -2065,15 +2122,17 @@ function mentorOverall(end=today(),from=first()){
  const mix=(a,b)=>a==null?b:b==null?a:a*.4+b*.6;
  const studyRate=mix(x.studyRate,recent.studyRate),focusRate=mix(x.focusRate,recent.focusRate),habitRate=mix(x.contextualHabits.rate,recent.contextualHabits.rate);
  const {rate,weight}=weightedScore([[x.goalLinked?50:43,studyRate],[28,focusRate],[recent.contextualHabits.weight,habitRate],[8,load.rate],[recentTasks.weight,mix(tasks.rate,recentTasks.rate)],[12,rest.rate]]);
- const evidence=x.focusRate!==null||x.studyRate!==null||x.contextualHabits.rate!==null||tasks.rate!==null;
+ const evidence=x.focusRate!==null||x.studyRate!==null||x.contextualHabits.rate!==null||tasks.rate!==null||rest.rate!==null;
  const historicalGrades=evaluationMode()==="historical"?rows.filter(s=>!open.has(s.date)).map(s=>originalRating(s,true).rate).filter(Number.isFinite):[];
- const baseScore=evidence&&weight?rate:null,trajectory=evaluationMode()==="historical"?{score:baseScore,event:null}:trajectoryGrade(baseScore,load,cfg());
+ const incomplete=rows.some(s=>!unscoredDay(s)&&((s.activities||[]).some(a=>a.type!=="task"&&a.status!=="done")||(s.studies||[]).some(a=>a.status!=="done"||a.actualMin==null)));
+ const baseScore=evidence&&weight?(rate===100&&(!rows.some(recordedStudy)||incomplete)?99:rate):null,trajectory=evaluationMode()==="historical"?{score:baseScore,event:null}:trajectoryGrade(baseScore,load,cfg());
   const score=evaluationMode()==="historical"&&rows.some(s=>!open.has(s.date))?(historicalGrades.length?Math.round(historicalGrades.reduce((a,b)=>a+b,0)/historicalGrades.length):null):evaluationMode()==="historical"?trajectory.score:rhythmGrade(trajectory.score,rows.filter(s=>!open.has(s.date)),last,cfg());
  return {from,to:end,through:last,rows,open,days:rows.length-open.size,live:open.size>0,score,trajectory,provisional:open.size>0||rows.length<5||x.st.missing>0,execution:x,recent,load,rest,tasksAssessment:recentTasks,allTasksAssessment:tasks,focus:x.f.total,doneFocus:x.f.done,study:x.st.total,studiesDone:x.st.done,studyMin:rows.reduce((n,s)=>n+actualStudy(s),0),habits:x.h.total,habitsDone:x.h.done};
 }
 function longitudinalIssues(current){
  const issues=mentorIssues(current),rest=current.rest,r=rest.recent,x=current.execution,rx=current.recent;
  const addIssue=(key,score,tone,title,body,evidence,action)=>issues.push({key,score,tone,title,body,evidence,action});
+ for(const q of neglectedSubjects(current.rows,current.to).slice(0,3))addIssue("subject-gap-"+q.id,78,"attention","Matéria a retomar","«"+q.title+"» precisa voltar à rotina de estudos.","","Reserve a próxima sessão para revisar essa matéria.");
  if(rest.frequent)addIssue("rest-pattern",rest.impact?89:72,rest.impact?"warning":"attention","Frequência de descansos e pausas",r.rest+" descansos em "+r.days+" dias observados recentemente, incluindo "+r.extra+" pausas excepcionais"+(r.noReason?", "+r.noReason+" sem motivo informado":"")+". "+(rest.impact?"Há também "+(r.misses>=2?r.misses+" focos não realizados nesses dias":"redução de estudo em condições comparáveis")+".":"Observe como as pausas se encaixam na sua rotina."),r.rest+" descansos","Confira a distribuição dos compromissos e a necessidade das pausas; preserve a recuperação necessária.");
  else if(rest.longPattern||rest.all.extra)addIssue("rest-history",rest.longImpact?74:45,rest.longImpact?"attention":"neutral","Pausas no histórico",rest.all.rest+" descansos em "+rest.all.days+" dias observados, incluindo "+rest.all.extra+" pausas excepcionais e "+rest.all.noReason+" sem motivo informado. "+(rest.longImpact?"Há focos não realizados em dias de pausa; confira o contexto e a recuperação.":"Respeite a recuperação necessária e reveja a organização da rotina."),rest.all.rest+" descansos","Observe a recorrência e o impacto na rotina.");
  if(rx.h.total>=3&&rx.h.miss===0&&x.h.miss>0&&rx.h.done>=3)addIssue("habit-trajectory",85,"good","Recuperação nas rotinas","Houve falhas no histórico, mas as ocorrências recentes confirmadas foram cumpridas.",rx.h.done+" recentes","Sustente a regularidade.");
@@ -2271,7 +2330,8 @@ function overallFeedback(d,profile,day=today(),events=[]){
  else if(load==="rapid")addCard("pace","attention","Consolide o novo ritmo",voice4(["Você está avançando em um novo ritmo. Não precisa transformar cada bom dia em obrigação.","Seu ritmo aumentou. Confira se consegue sustentá-lo.","O novo ritmo precisa de continuidade, não de mais pressão.","O avanço é bem-vindo. Consolide a execução sem sacrificar recuperação."]),"Mantenha uma rotina sustentável.","rapid");
  const rhythm=attention.find(v=>v.title==="Ritmo por matéria")||attention.find(v=>v.title==="Organização das sessões");
  if(rhythm)addCard("rhythm","attention","Melhore a condução das sessões",voice4(["Algumas sessões têm apresentado interrupções. Observe se o conteúdo ou o ambiente está dificultando sua concentração.","Há interrupções ou encerramentos parciais que merecem atenção. Procure entender o contexto.","Revise como conduz as sessões. Se a matéria estiver dificultando o avanço, adapte a estratégia.","Sessões interrompidas repetidamente merecem revisão. Identifique o obstáculo e reorganize a próxima etapa."]),rhythm.title==="Ritmo por matéria"?"Divida o assunto em etapas menores e revise os fundamentos, se necessário.":"Prepare o ambiente e faça pausas quando precisar.",rhythm.title);
- if(has("rest-pattern",[...problems,...attention]))addCard("rest","attention","Organize estudo e recuperação",voice4(["Observe como seus compromissos e descansos se encaixam na rotina.","Reveja a distribuição dos compromissos e das pausas.","Organize os compromissos com antecedência e preserve a recuperação.","Distribua os compromissos com clareza. Descanso necessário faz parte da operação."]),"Ajuste os horários às condições reais; não reduza descanso necessário.");
+ if(has("rest-pattern",[...problems,...attention]))addCard("rest",x.rest?.impact?"improve":"attention","Organize estudo e recuperação",voice4(["Seu descanso merece espaço, mas alguns compromissos estão perdendo continuidade. Vamos organizar a retomada.","A regularidade da rotina precisa de atenção. Preserve a recuperação e retome as responsabilidades.","Não adie continuamente os compromissos que assumiu. Reorganize a execução.","Compromissos não se resolvem por adiamento. Prepare a próxima missão viável e execute."]),"Organize a próxima etapa sem abrir mão da recuperação necessária.");
+ const subject=[...problems,...attention].find(v=>v.key?.startsWith("subject-gap-"));if(subject)addCard("subject","attention","Retome uma matéria",subject.body,voice4(["Reserve um momento para revisar.","Inclua a matéria na próxima sessão.","Organize a retomada e registre o progresso.","Prepare a revisão e execute o próximo bloco viável."]),subject.key);
  if(has("missing",[...problems,...more])||has("habitRecords",more))addCard("records","attention","Cuide dos seus registros",voice4(["Alguns registros ficaram incompletos. Confira o que realmente realizou.","Há registros que precisam de confirmação. Mantenha suas informações atualizadas.","Seja preciso ao registrar a execução. Confira os compromissos antes de finalizar.","Registre o que ocorreu. Não deixe a execução sem confirmação."]),"Confira o próximo registro antes de finalizar.");
  if(has("near",attention)&&!task)addCard("tasks","attention","Prepare os próximos prazos",voice4(["Há tarefas que merecem atenção. Organize o próximo passo.","Confira as tarefas próximas do prazo.","Antecipe-se às responsabilidades que se aproximam.","Prepare a próxima entrega antes que o prazo se torne um problema."]),"Reserve tempo para a próxima tarefa.");
  const recovered=positive.find(v=>/^(recovery-|habit-recovery-|habit-trajectory|task-trajectory|study-trajectory)/.test(v.key||""));
@@ -2426,11 +2486,11 @@ function mentorActivitySummary(x){
  '<p class="note">Acompanhe o que você entregou e o que ainda precisa resolver.</p></section>';
 }
 function timeSeries(x){
- const map=new Map(x.days.map(d=>[d.date,d])),points=[],end=x.to>today()?today():x.to;if(x.from>end)return points;
+ const selected=x.includeRest===false?x.days.filter(d=>!d.rest):x.days,map=new Map(selected.map(d=>[d.date,d])),restDates=new Set(x.includeRest===false?x.days.filter(d=>d.rest).map(d=>d.date):[]),points=[],end=x.to>today()?today():x.to;if(x.from>end)return points;
  const monthly=x.kind==="year"||((x.kind==="all"||x.kind==="custom")&&(new Date(end+"T12:00:00Z")-new Date(x.from+"T12:00:00Z"))/86400000>92);
- if(monthly){const buckets=new Map();for(const row of x.days){if(row.date<x.from||row.date>end)continue;const key=row.date.slice(0,7);if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(row);}
+ if(monthly){const buckets=new Map();for(const row of selected){if(row.date<x.from||row.date>end)continue;const key=row.date.slice(0,7);if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(row);}
  let key=x.from.slice(0,7);while(key<=end.slice(0,7)){const rows=buckets.get(key)||[],known=rows.filter(d=>d.studyKnown);points.push({label:key.slice(5)+"/"+key.slice(0,4),value:known.length?known.reduce((a,d)=>a+d.studyMin,0)/60:null,planned:rows.some(d=>d.studyPlannedMin!=null)?rows.reduce((a,d)=>a+Number(d.studyPlannedMin||0),0)/60:null});const y=Number(key.slice(0,4)),m=Number(key.slice(5));key=(m===12?y+1:y)+"-"+String(m===12?1:m+1).padStart(2,"0");}
- }else for(let d=x.from;d<=end;d=add(d,1)){const v=map.get(d);points.push({label:d.slice(8)+"/"+d.slice(5,7),value:v?.studyKnown?v.studyMin/60:null,planned:v?.studyPlannedMin==null?null:v.studyPlannedMin/60});}return points;
+ }else for(let d=x.from;d<=end;d=add(d,1)){if(restDates.has(d))continue;const v=map.get(d);points.push({label:d.slice(8)+"/"+d.slice(5,7),value:v?.studyKnown?v.studyMin/60:null,planned:v?.studyPlannedMin==null?null:v.studyPlannedMin/60,rest:!!v?.rest});}return points;
 }
 // Shape-preserving cubic interpolation for display only. No values are added to the series.
 function studyCurvePaths(pts,key,xpos,ypos){
@@ -2472,7 +2532,7 @@ function studyTrendChart(x,comparison=false){
  const span=pts.length>1?(right-left)/(pts.length-1):right-left;
  pts.forEach((p,i)=>{
   const px=xpos(i),start=pts.length===1?left:Math.max(left,px-span/2),end=pts.length===1?right:Math.min(right,px+span/2),tx=Math.max(left,Math.min(right-185,px-92));
-  const desc=p.label+" · Realizado: "+labelHours(p.value)+(comparison?" · Planejado: "+labelHours(p.planned):"");
+  const desc=p.label+(p.rest?" · Descanso":"")+" · Realizado: "+labelHours(p.value)+(comparison?" · Planejado: "+labelHours(p.planned):"");
   svg+='<g class="orb-chart-hit" tabindex="0" role="img" aria-label="'+E(desc)+'"><rect class="orb-chart-hitbox" x="'+start+'" y="'+top+'" width="'+Math.max(1,end-start)+'" height="'+(bottom-top)+'"/><g class="orb-chart-tooltip" pointer-events="none"><line x1="'+px+'" x2="'+px+'" y1="'+top+'" y2="'+bottom+'" class="orb-chart-crosshair"/><rect x="'+tx+'" y="24" width="185" height="64" rx="8"/><text x="'+(tx+10)+'" y="40">'+E(p.label)+'</text><text class="actual" x="'+(tx+10)+'" y="59">Realizado: '+E(labelHours(p.value))+'</text>'+(comparison?'<text class="planned" x="'+(tx+10)+'" y="77">Planejado: '+E(labelHours(p.planned))+'</text>':"")+'</g></g>';
  });
  return '<div class="orb-chart-legend"><span class="actual">Realizado</span>'+(comparison?'<span class="planned">Planejado</span>':"")+'</div>'+svg+'</svg><p class="note">'+(!known?"Ainda não há tempo de estudo registrado. ":"")+'Períodos sem registro aparecem na linha de base.</p>';
@@ -2494,7 +2554,7 @@ function overviewPeriod(x){
 
  html+='<details class="card evo-extra"><summary>Mais indicadores</summary><div class="evo-rows">'+
  reportRow("Sessões concluídas",String(n.studiesDone))+
- reportRow("Média por dia com tempo registrado",n.daysWithStudy?minutes(n.studyActualMin/n.daysWithStudy):"—")+
+ reportRow("Média por dia",(()=>{const days=x.days.filter(d=>d.studyKnown&&(x.includeRest!==false||!d.rest));return days.length?minutes(days.reduce((sum,d)=>sum+d.studyMin,0)/days.length):"—";})())+
  reportRow("Horas previstas de outras atividades",minutes(Math.max(0,n.plannedMin-x.days.reduce((sum,d)=>sum+Number(d.studyPlannedMin||0),0))))+
  reportRow("Rotinas concluídas",n.habitDone+" / "+n.habits)+
  reportRow("Pontualidade registrada",n.habitRecordedTimes?n.habitOnTime+"/"+n.habitRecordedTimes:"Não avaliada")+
@@ -2528,7 +2588,7 @@ function viewEvolution(){
  if(evolutionSection==="mentor")return heading+mentorPanel().replace("nas preferências abaixo.","em Preferências → Orientador.");
  if(evolutionSection==="timing")return heading;
  const current=statsData(period,referenceDate),prefs=statsPrefs(),fixed=period==="all"||period==="custom",range=statsBounds("custom",today(),prefs.mode,prefs);
- const options='<details class="evo-stats-options"><summary aria-label="Configurar intervalo" title="Configurar intervalo">⚙</summary><div class="evo-stats-options-body">'+C.prefRow("Período",C.prefSelect("s4-stats-mode",[["rolling","Últimos dias"],["calendar","Calendário"]],prefs.mode,"Período"))+'<form id="s4-stats-range"><label>De<input type="date" name="from" min="'+A(first())+'" max="'+A(today())+'" value="'+A(range.from)+'" required></label><label>Até<input type="date" name="to" min="'+A(first())+'" max="'+A(today())+'" value="'+A(range.to)+'" required></label><button class="btn small" type="submit">Aplicar intervalo</button></form></div></details>';
+ const options='<details class="evo-stats-options"><summary aria-label="Configurar intervalo" title="Configurar intervalo">⚙</summary><div class="evo-stats-options-body">'+C.prefRow("Período",C.prefSelect("s4-stats-mode",[["rolling","Últimos dias"],["calendar","Calendário"]],prefs.mode,"Período"))+C.prefRow("Dias de descanso",C.prefSelect("s4-stats-rest",[["include","Exibir"],["exclude","Ignorar"]],prefs.includeRest?"include":"exclude","Dias de descanso"))+'<form id="s4-stats-range"><label>De<input type="date" name="from" min="'+A(first())+'" max="'+A(today())+'" value="'+A(range.from)+'" required></label><label>Até<input type="date" name="to" min="'+A(first())+'" max="'+A(today())+'" value="'+A(range.to)+'" required></label><button class="btn small" type="submit">Aplicar intervalo</button></form></div></details>';
  return heading+'<section class="card evo-boss-stat-panel" id="evo-boss-statistics"><div class="evo-statistics-area">'+
  '<div class="evo-toolbar"><div class="tab-line">'+[["day","Dia"],["week","Semana"],["month","Mês"],["quarter","Trimestre"],["year","Ano"],["all","Geral"],...(period==="custom"?[["custom","Personalizado"]]:[])].map(([key,label])=>'<button class="tab '+(period===key?"active":"")+'" data-s4="period" data-period="'+key+'">'+label+'</button>').join("")+'</div><div class="row"><button class="btn small ghost" data-s4="prevPeriod"'+(fixed||referenceDate<=first()?' disabled':'')+' aria-label="Período anterior">‹</button><button class="btn small" data-s4="currentPeriod">Atual</button><button class="btn small ghost" data-s4="nextPeriod"'+(fixed||referenceDate>=today()?' disabled':'')+' aria-label="Próximo período">›</button>'+options+'</div></div>'+
  overviewPeriod(current)+'</div></section>';
@@ -2718,6 +2778,7 @@ document.addEventListener("change",event=>{
  const hk=event.target?.dataset?.s4HistoryFilter;if(hk&&Object.hasOwn(historyFilters,hk)){historyFilters[hk]=event.target.value;correctionPage=0;refreshCorrections();return;}
  if(event.target.id==="s4-correction-filter"){correctionFilter=event.target.value;correctionPage=0;refreshCorrections();return;}
  if(event.target.id==="s4-correction-reason"){const el=$("s4-correction-duration"),hidden=event.target.value==="unknown";if(el){el.hidden=hidden;for(const field of el.querySelectorAll("input")){field.disabled=hidden;field.required=!hidden;}}return;}
+ if(event.target.id==="s4-stats-rest"){statsSave({includeRest:event.target.value!=="exclude"});C.render();const details=document.querySelector?.(".evo-stats-options");if(details)details.open=true;return;}
  if(event.target.id==="s4-stats-mode"){statsSave({mode:event.target.value==="calendar"?"calendar":"rolling"});C.render();const details=document.querySelector?.(".evo-stats-options");if(details)details.open=true;return;}
  const occasionId=event.target.id?.match(/^s4-occasion-(enabled|labels|theme|effects|decorations|voices|hard|zoom)$/);
  if(occasionId&&seasonalEditingKey&&seasonalSettingsOpen()&&event.target.closest?.("#modal-host")){const id=occasionId[1];if(id==="hard"&&!hardActive())return;const key=seasonalEditingKey,label=seasonalEditingLabel;if(!label)return;seasonalWrite("label",label,key);if(seasonalEditingTheme)seasonalWrite("previewTheme",seasonalEditingTheme,key);seasonalWrite(id,id==="zoom"?Number(event.target.value):event.target.checked,key);C.render();seasonalKeepOpen();const preview=document.querySelector?.("#modal-host .s4-seasonal-preview");if(preview)preview.outerHTML=seasonalPreview(label,seasonalOptions({id:key}),seasonalEditingTheme);return;}
@@ -2735,7 +2796,7 @@ document.addEventListener("change",event=>{
  if(event.target.id==="s4-reminders"){ev.settings.reminders=event.target.checked;C.save();C.render();}
 });
 window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(route){
- bossAppearance();seasonalHome(route);startBackstagePlayback(route);
+ rememberDayContext();bossAppearance();seasonalHome(route);startBackstagePlayback(route);
  if(route==="configuracoes"&&C.preferenceSection==="mentor"){
   const current=weeklyBackstage(),m=backstageState(),tab=document.querySelector?.('[data-pref-section="about"]');
   if(tab&&m.seenWeek!==current.week&&(!m.seenWeek||current.index%3===0)){
@@ -2752,7 +2813,7 @@ window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(route){
   if(!previous&&node.insertAdjacentHTML)node.insertAdjacentHTML("beforeend",'<span class="evo-mentor-badge" title="Consultar o Orientador" aria-label="Consultar o Orientador">'+unread+'</span>');
   else if(previous){previous.textContent=String(unread);previous.title="Consultar o Orientador";}
  }
-},inspect:{get model(){return ev},seasonal:{dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,home:seasonalHome,label:seasonalLabelMarkup,resetStory,storyEncounter},backstage:{library:backstageLibrary,visits:backstageVisits,rare:backstageRare,seasonal:seasonalScenes,picker:backstagePicker,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,admission:backstageAdmission,intro:bossIntro,choose:chooseBackstage,weekly:weeklyBackstage,visit:backstageVisit,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,sessionRhythm,rhythmRows,coachingObservation,chooseCoaching,rememberCoaching,rhythmGrade,narrativePace,narrativeFor,dailyMentorEvent,overallMentorEvent,trajectoryGrade,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,correctionIndex,studyCorrection,effectiveStudy,correctedSnapshot,writeStudyCorrection,correctionRows,correctionPanel,historyQuery,historyTimes,historyDetail,openHistoryDetail,statsBounds,statsData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
+},inspect:{get model(){return ev},dayClassification,recordedStudy,extraRest,rememberDayContext,neglectedSubjects,seasonal:{dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,home:seasonalHome,label:seasonalLabelMarkup,resetStory,storyEncounter},backstage:{library:backstageLibrary,visits:backstageVisits,rare:backstageRare,seasonal:seasonalScenes,picker:backstagePicker,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,admission:backstageAdmission,intro:bossIntro,choose:chooseBackstage,weekly:weeklyBackstage,visit:backstageVisit,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,sessionRhythm,rhythmRows,coachingObservation,chooseCoaching,rememberCoaching,rhythmGrade,narrativePace,narrativeFor,dailyMentorEvent,overallMentorEvent,trajectoryGrade,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,correctionIndex,studyCorrection,effectiveStudy,correctedSnapshot,writeStudyCorrection,correctionRows,correctionPanel,historyQuery,historyTimes,historyDetail,openHistoryDetail,statsBounds,statsData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
 finishBossOperation();
 C.render();
 })();
