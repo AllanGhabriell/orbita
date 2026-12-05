@@ -37,7 +37,7 @@ const periodEnd=(kind,date)=>{
  return date.slice(0,4)+"-12-31";
 };
 const statsKinds=["day","week","month","quarter","year","all","custom"],statsLengths={day:1,week:7,month:30,quarter:90,year:365};
-function statsPrefs(){const p=state.settings?.statistics||{};return {period:statsKinds.includes(p.period)?p.period:"week",mode:p.mode==="calendar"?"calendar":"rolling",from:p.from,to:p.to};}
+function statsPrefs(){const p=state.settings?.statistics||{};return {period:statsKinds.includes(p.period)?p.period:"week",mode:p.mode==="calendar"?"calendar":"rolling",from:p.from,to:p.to,includeRest:p.includeRest!==false};}
 function statsSave(patch){state.settings||={};state.settings.statistics={...state.settings.statistics,...patch};C.save();}
 let period=statsPrefs().period,referenceDate=today(),showDetails=false;
 function statsBounds(kind,date,mode="rolling",custom={}){
@@ -47,7 +47,7 @@ function statsBounds(kind,date,mode="rolling",custom={}){
  if(mode==="calendar"){const d=parse(anchor),from=kind==="quarter"?iso(new Date(d.getFullYear(),Math.floor(d.getMonth()/3)*3,1,12)):periodStart(kind,anchor),end=kind==="quarter"?iso(new Date(d.getFullYear(),Math.floor(d.getMonth()/3)*3+3,0,12)):periodEnd(kind,anchor);return {from,to:end>now?now:end};}
  return {from:add(anchor,1-(statsLengths[kind]||7)),to:anchor};
 }
-function statsData(kind,date){const prefs=statsPrefs(),b=statsBounds(kind,date,prefs.mode,prefs),x=periodData(kind,date,true,b);return {...x,from:b.from,to:b.to,mode:prefs.mode,stats:true};}
+function statsData(kind,date){const prefs=statsPrefs(),b=statsBounds(kind,date,prefs.mode,prefs),x=periodData(kind,date,true,b);return {...x,from:b.from,to:b.to,mode:prefs.mode,stats:true,includeRest:prefs.includeRest};}
 function statsShift(direction){
  if(period==="all"||period==="custom")return;
  const prefs=statsPrefs(),b=statsBounds(period,referenceDate,prefs.mode,prefs);let next;
@@ -407,7 +407,7 @@ function dailyModel(snap,final=false){
  const components=[[linkedGoal?55:48,studyRate],[30,focusRate],[habits.weight,habits.rate],[tasks.weight,tasks.rate]];
  const score=resting?{rate:null,weight:0}:weightedScore(components);
  const model={...score,habits,trend,tasks,studyRate,focusRate,linkedGoal};
- if(model.rate===100&&!completeDay(snap,model,ended))model.rate=99;
+ if(model.rate===100&&!completeDay(snap,model,ended))model.rate=recordedStudy(snap)?99:Math.round(100-10*(cfg().rigor||1));
  return model;
 }
 
@@ -847,6 +847,7 @@ function periodData(kind,date,preview=true,range=null){
   else if(d<=today()){
    pastDays++;
    if(hasCommitment(d)){open++;if(preview)rows.push(correctedSnapshot(capture(d),corrections));}
+   else if(preview&&(contextForDay(d)||d===today()&&C.resolveAvailability(d)?.mode==="rest")){const snap=capture(d);if(d<today()){snap.availability=snap.dayContext?.availability||null;snap.availableMin=snap.dayContext?.availableMin??null;snap.pause=null;}rows.push(correctedSnapshot(snap,corrections));}
    else unobserved++;
   }
  }
@@ -869,11 +870,8 @@ function periodData(kind,date,preview=true,range=null){
   count.missingStudyTimes+=n.missingStudyTimes;
   count.missingActivityTimes+=snap.activities.filter(x=>x.actualMin==null).length;
   if(snap.studies.length&&snap.studies.some(x=>x.actualMin!=null))count.daysWithStudy++;
-  if(snap.activities.length||snap.studies.length)count.workDays++;
-  if(snap.pause){
-   if(snap.pause.kind==="planejado")count.rest++;
-   else{count.unplannedPauses++;if(snap.pause.declaredSameDay)count.lateRest++;}
-  }else if(snap.availability?.mode==="rest")count.rest++;
+  if(dayClassification(snap)==="work")count.workDays++;
+  if(restDay(snap)){if(extraRest(snap)){count.unplannedPauses++;if(snap.pause?.declaredSameDay)count.lateRest++;}else count.rest++;}
   for(const ss of snap.studies){
    if(Number.isInteger(ss.evidence?.questions)&&ss.evidence.questions>0&&Number.isInteger(ss.evidence?.correct)){
     count.questions+=ss.evidence.questions;count.correct+=ss.evidence.correct;count.questionSessions++;
@@ -884,8 +882,8 @@ function periodData(kind,date,preview=true,range=null){
     const name=key||"Não informado";group[name]=(group[name]||0)+Number(ss.actualMin);
    }
   }
-  daily.push({date:snap.date,closed:!!snap.confirmed,studyMin:snap.result.actualStudyMin||0,studyKnown:(snap.result.recordedStudies||0)>0||snap.studies.some(v=>v.actualMin!=null),studyPlannedMin:snap.studies.length?(snap.plan.studyMin??snap.studies.reduce((n,v)=>n+Number(v.plannedMin||0),0)):null,
-   focus:n.foci,doneFocus:n.doneFocus,rest:!!snap.pause||snap.availability?.mode==="rest",paused:snap.pause?.kind||"",plannedMin:snap.plan.totalMin||0});
+  daily.push({date:snap.date,closed:!!snap.confirmed,studyMin:snap.result.actualStudyMin||0,studyKnown:restDay(snap)||(snap.result.recordedStudies||0)>0||snap.studies.some(v=>v.actualMin!=null),studyPlannedMin:snap.studies.length?(snap.plan.studyMin??snap.studies.reduce((n,v)=>n+Number(v.plannedMin||0),0)):null,
+   focus:n.foci,doneFocus:n.doneFocus,rest:restDay(snap),paused:snap.pause?.kind||"",plannedMin:snap.plan.totalMin||0});
  }
  let changes=0;
  for(const x of (window.OrbitaUndo?.effectiveEvents(p.events)||p.events||[])){
@@ -1703,11 +1701,12 @@ function mentorWeek(date,cutoff=null,preview=false,reinterpret=evaluationMode()=
  }
  const last=rows.at(-1)?.date||end;
  const x=executionAssessment(rows,live?end:null),load=loadAssessment(last),tasks=taskAssessment(from,last,live);
- const {weight,rate}=weightedScore([[x.goalLinked?50:43,x.studyRate],[28,x.focusRate],[x.contextualHabits.weight,x.contextualHabits.rate],[8,load.rate],[tasks.weight,tasks.rate]]);
+ const rest=restContext(rows,new Set(rows.filter(s=>!s.confirmed).map(s=>s.date)),last);
+ const {weight,rate}=weightedScore([[x.goalLinked?50:43,x.studyRate],[28,x.focusRate],[x.contextualHabits.weight,x.contextualHabits.rate],[8,load.rate],[tasks.weight,tasks.rate],[12,rest.rate]]);
  const provisional=live||unreviewed.length>0||rows.length<5||x.h.unknown>0||x.f.unknown>0||x.st.missing>0||weight<70||load.rate===null||end<to;
  let score=rows.length&&weight?rate:null;
  if(score!==null&&provisional&&score>=96)score=95;
- if(score!==null&&score===100&&(x.h.miss||x.f.miss||tasks.issues.length))score=99;
+ if(score!==null&&score===100&&(!rows.some(recordedStudy)||x.h.miss||x.f.miss||x.h.unknown||x.f.unknown||x.st.unknown||x.st.missing||tasks.issues.length))score=99;
  const saved=!reinterpret&&!cutoff&&to<today()?ev.weekRatings?.[from]:null;if(saved&&typeof saved.score==="number")score=saved.score;else if(!reinterpret&&!ratingProfile){const historical=rows.filter(s=>!!s.confirmed).map(s=>originalRating(s,true).rate).filter(Number.isFinite);if(historical.length)score=Math.round(historical.reduce((a,b)=>a+b,0)/historical.length);}
  return {from,to,through:last,days:closedDays,live,score,profile:saved?saved.profile||null:!reinterpret&&!ratingProfile?null:mentorTone(),rate:score,provisional:saved?saved.provisional:provisional,focus:x.f.total,doneFocus:x.f.done,study:x.st.total,studiesDone:x.st.done,studyMin:rows.reduce((n,s)=>n+actualStudy(s),0),plannedStudyMin:rows.reduce((n,s)=>n+(Number(s.plan?.studyMin)||0),0),tasks:tasks.rows.length,tasksDone:tasks.rows.filter(t=>t.completed).length,habits:x.h.total,habitsDone:x.h.done,habitsMiss:x.h.miss,execution:x,load,tasksAssessment:tasks};
 }
@@ -2484,11 +2483,11 @@ function mentorActivitySummary(x){
  '<p class="note">Acompanhe o que você entregou e o que ainda precisa resolver.</p></section>';
 }
 function timeSeries(x){
- const map=new Map(x.days.map(d=>[d.date,d])),points=[],end=x.to>today()?today():x.to;if(x.from>end)return points;
+ const selected=x.includeRest===false?x.days.filter(d=>!d.rest):x.days,map=new Map(selected.map(d=>[d.date,d])),restDates=new Set(x.includeRest===false?x.days.filter(d=>d.rest).map(d=>d.date):[]),points=[],end=x.to>today()?today():x.to;if(x.from>end)return points;
  const monthly=x.kind==="year"||((x.kind==="all"||x.kind==="custom")&&(new Date(end+"T12:00:00Z")-new Date(x.from+"T12:00:00Z"))/86400000>92);
- if(monthly){const buckets=new Map();for(const row of x.days){if(row.date<x.from||row.date>end)continue;const key=row.date.slice(0,7);if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(row);}
+ if(monthly){const buckets=new Map();for(const row of selected){if(row.date<x.from||row.date>end)continue;const key=row.date.slice(0,7);if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(row);}
  let key=x.from.slice(0,7);while(key<=end.slice(0,7)){const rows=buckets.get(key)||[],known=rows.filter(d=>d.studyKnown);points.push({label:key.slice(5)+"/"+key.slice(0,4),value:known.length?known.reduce((a,d)=>a+d.studyMin,0)/60:null,planned:rows.some(d=>d.studyPlannedMin!=null)?rows.reduce((a,d)=>a+Number(d.studyPlannedMin||0),0)/60:null});const y=Number(key.slice(0,4)),m=Number(key.slice(5));key=(m===12?y+1:y)+"-"+String(m===12?1:m+1).padStart(2,"0");}
- }else for(let d=x.from;d<=end;d=add(d,1)){const v=map.get(d);points.push({label:d.slice(8)+"/"+d.slice(5,7),value:v?.studyKnown?v.studyMin/60:null,planned:v?.studyPlannedMin==null?null:v.studyPlannedMin/60});}return points;
+ }else for(let d=x.from;d<=end;d=add(d,1)){if(restDates.has(d))continue;const v=map.get(d);points.push({label:d.slice(8)+"/"+d.slice(5,7),value:v?.studyKnown?v.studyMin/60:null,planned:v?.studyPlannedMin==null?null:v.studyPlannedMin/60,rest:!!v?.rest});}return points;
 }
 // Shape-preserving cubic interpolation for display only. No values are added to the series.
 function studyCurvePaths(pts,key,xpos,ypos){
@@ -2530,7 +2529,7 @@ function studyTrendChart(x,comparison=false){
  const span=pts.length>1?(right-left)/(pts.length-1):right-left;
  pts.forEach((p,i)=>{
   const px=xpos(i),start=pts.length===1?left:Math.max(left,px-span/2),end=pts.length===1?right:Math.min(right,px+span/2),tx=Math.max(left,Math.min(right-185,px-92));
-  const desc=p.label+" · Realizado: "+labelHours(p.value)+(comparison?" · Planejado: "+labelHours(p.planned):"");
+  const desc=p.label+(p.rest?" · Descanso":"")+" · Realizado: "+labelHours(p.value)+(comparison?" · Planejado: "+labelHours(p.planned):"");
   svg+='<g class="orb-chart-hit" tabindex="0" role="img" aria-label="'+E(desc)+'"><rect class="orb-chart-hitbox" x="'+start+'" y="'+top+'" width="'+Math.max(1,end-start)+'" height="'+(bottom-top)+'"/><g class="orb-chart-tooltip" pointer-events="none"><line x1="'+px+'" x2="'+px+'" y1="'+top+'" y2="'+bottom+'" class="orb-chart-crosshair"/><rect x="'+tx+'" y="24" width="185" height="64" rx="8"/><text x="'+(tx+10)+'" y="40">'+E(p.label)+'</text><text class="actual" x="'+(tx+10)+'" y="59">Realizado: '+E(labelHours(p.value))+'</text>'+(comparison?'<text class="planned" x="'+(tx+10)+'" y="77">Planejado: '+E(labelHours(p.planned))+'</text>':"")+'</g></g>';
  });
  return '<div class="orb-chart-legend"><span class="actual">Realizado</span>'+(comparison?'<span class="planned">Planejado</span>':"")+'</div>'+svg+'</svg><p class="note">'+(!known?"Ainda não há tempo de estudo registrado. ":"")+'Períodos sem registro aparecem na linha de base.</p>';
@@ -2552,7 +2551,7 @@ function overviewPeriod(x){
 
  html+='<details class="card evo-extra"><summary>Mais indicadores</summary><div class="evo-rows">'+
  reportRow("Sessões concluídas",String(n.studiesDone))+
- reportRow("Média por dia com tempo registrado",n.daysWithStudy?minutes(n.studyActualMin/n.daysWithStudy):"—")+
+ reportRow("Média por dia",(()=>{const days=x.days.filter(d=>d.studyKnown&&(x.includeRest!==false||!d.rest));return days.length?minutes(days.reduce((sum,d)=>sum+d.studyMin,0)/days.length):"—";})())+
  reportRow("Horas previstas de outras atividades",minutes(Math.max(0,n.plannedMin-x.days.reduce((sum,d)=>sum+Number(d.studyPlannedMin||0),0))))+
  reportRow("Rotinas concluídas",n.habitDone+" / "+n.habits)+
  reportRow("Pontualidade registrada",n.habitRecordedTimes?n.habitOnTime+"/"+n.habitRecordedTimes:"Não avaliada")+
@@ -2586,7 +2585,7 @@ function viewEvolution(){
  if(evolutionSection==="mentor")return heading+mentorPanel().replace("nas preferências abaixo.","em Preferências → Orientador.");
  if(evolutionSection==="timing")return heading;
  const current=statsData(period,referenceDate),prefs=statsPrefs(),fixed=period==="all"||period==="custom",range=statsBounds("custom",today(),prefs.mode,prefs);
- const options='<details class="evo-stats-options"><summary aria-label="Configurar intervalo" title="Configurar intervalo">⚙</summary><div class="evo-stats-options-body">'+C.prefRow("Período",C.prefSelect("s4-stats-mode",[["rolling","Últimos dias"],["calendar","Calendário"]],prefs.mode,"Período"))+'<form id="s4-stats-range"><label>De<input type="date" name="from" min="'+A(first())+'" max="'+A(today())+'" value="'+A(range.from)+'" required></label><label>Até<input type="date" name="to" min="'+A(first())+'" max="'+A(today())+'" value="'+A(range.to)+'" required></label><button class="btn small" type="submit">Aplicar intervalo</button></form></div></details>';
+ const options='<details class="evo-stats-options"><summary aria-label="Configurar intervalo" title="Configurar intervalo">⚙</summary><div class="evo-stats-options-body">'+C.prefRow("Período",C.prefSelect("s4-stats-mode",[["rolling","Últimos dias"],["calendar","Calendário"]],prefs.mode,"Período"))+C.prefRow("Dias de descanso",C.prefSelect("s4-stats-rest",[["include","Exibir"],["exclude","Ignorar"]],prefs.includeRest?"include":"exclude","Dias de descanso"))+'<form id="s4-stats-range"><label>De<input type="date" name="from" min="'+A(first())+'" max="'+A(today())+'" value="'+A(range.from)+'" required></label><label>Até<input type="date" name="to" min="'+A(first())+'" max="'+A(today())+'" value="'+A(range.to)+'" required></label><button class="btn small" type="submit">Aplicar intervalo</button></form></div></details>';
  return heading+'<section class="card evo-boss-stat-panel" id="evo-boss-statistics"><div class="evo-statistics-area">'+
  '<div class="evo-toolbar"><div class="tab-line">'+[["day","Dia"],["week","Semana"],["month","Mês"],["quarter","Trimestre"],["year","Ano"],["all","Geral"],...(period==="custom"?[["custom","Personalizado"]]:[])].map(([key,label])=>'<button class="tab '+(period===key?"active":"")+'" data-s4="period" data-period="'+key+'">'+label+'</button>').join("")+'</div><div class="row"><button class="btn small ghost" data-s4="prevPeriod"'+(fixed||referenceDate<=first()?' disabled':'')+' aria-label="Período anterior">‹</button><button class="btn small" data-s4="currentPeriod">Atual</button><button class="btn small ghost" data-s4="nextPeriod"'+(fixed||referenceDate>=today()?' disabled':'')+' aria-label="Próximo período">›</button>'+options+'</div></div>'+
  overviewPeriod(current)+'</div></section>';
@@ -2776,6 +2775,7 @@ document.addEventListener("change",event=>{
  const hk=event.target?.dataset?.s4HistoryFilter;if(hk&&Object.hasOwn(historyFilters,hk)){historyFilters[hk]=event.target.value;correctionPage=0;refreshCorrections();return;}
  if(event.target.id==="s4-correction-filter"){correctionFilter=event.target.value;correctionPage=0;refreshCorrections();return;}
  if(event.target.id==="s4-correction-reason"){const el=$("s4-correction-duration"),hidden=event.target.value==="unknown";if(el){el.hidden=hidden;for(const field of el.querySelectorAll("input")){field.disabled=hidden;field.required=!hidden;}}return;}
+ if(event.target.id==="s4-stats-rest"){statsSave({includeRest:event.target.value!=="exclude"});C.render();const details=document.querySelector?.(".evo-stats-options");if(details)details.open=true;return;}
  if(event.target.id==="s4-stats-mode"){statsSave({mode:event.target.value==="calendar"?"calendar":"rolling"});C.render();const details=document.querySelector?.(".evo-stats-options");if(details)details.open=true;return;}
  const occasionId=event.target.id?.match(/^s4-occasion-(enabled|labels|theme|effects|decorations|voices|hard|zoom)$/);
  if(occasionId&&seasonalEditingKey&&seasonalSettingsOpen()&&event.target.closest?.("#modal-host")){const id=occasionId[1];if(id==="hard"&&!hardActive())return;const key=seasonalEditingKey,label=seasonalEditingLabel;if(!label)return;seasonalWrite("label",label,key);if(seasonalEditingTheme)seasonalWrite("previewTheme",seasonalEditingTheme,key);seasonalWrite(id,id==="zoom"?Number(event.target.value):event.target.checked,key);C.render();seasonalKeepOpen();const preview=document.querySelector?.("#modal-host .s4-seasonal-preview");if(preview)preview.outerHTML=seasonalPreview(label,seasonalOptions({id:key}),seasonalEditingTheme);return;}
