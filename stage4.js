@@ -185,8 +185,8 @@ function capture(date){
  const plannedOther=taskRows.filter(x=>!(x.type==="focus"&&attached.has(x.id))).reduce((a,x)=>a+Number(x.estimatedMin||0),0);
  const actualStudy=sessions.reduce((a,x)=>a+Number(x.actualMin||0),0);
  const otherActual=taskRows.filter(x=>!(x.type==="focus"&&attached.has(x.id))).reduce((a,x)=>a+Number(x.actualMin||0),0);
- const availability=dayAvailability(date);
- const pause=pauseInfo(date);
+ const context=contextForDay(date),availability=date<today()&&context?clone(context.availability):dayAvailability(date);
+ const pause=p.dayPauses[date]?clone(p.dayPauses[date]):availability?.mode==="rest"?{kind:"planejado",reason:"Descanso habitual",registeredAt:null}:null;
  return {date,createdAt:now(),availability,availableMin:C.availabilityMinutes(availability),dayContext:clone(contextForDay(date)),pause,activities:taskRows,studies:sessions,taskContext:evaluationRows(date).filter(x=>x.type==="task").map(x=>({id:x.id,title:x.displayTitle||x.title,type:"task",sourceDate:x.sourceDate||x.date,priority:x.priority||"medium",dueDate:x.dueDate||"",status:x.status||"pending",recurrence:x.recurrence?.kind||"none",...(x.removedEvidence?{removedEvidence:true}:{})})),
    plan:{studyMin:plannedStudy,otherMin:plannedOther,totalMin:plannedStudy+plannedOther},
    result:{actualStudyMin:actualStudy,actualOtherMin:otherActual,recordedStudies:sessions.filter(x=>x.actualMin!=null).length,
@@ -350,7 +350,7 @@ function recordedStudy(snap){return (snap.studies||[]).some(q=>!["notdone","move
 function dayClassification(snap,final=false){
  if(recordedStudy(snap))return "work";
  if(snap.pause?.kind==="compromisso")return "excused";
- if(snap.pause||snap.availability?.mode==="rest"||snap.dayContext?.availability?.mode==="rest")return "rest";
+ if(snap.pause||snap.availability?.mode==="rest")return "rest";
  if((snap.activities||[]).length||(snap.studies||[]).length)return "work";
  if((final||snap.date<today())&&(snap.dayContext||snap.confirmed||ev.visitedDays?.[snap.date]))return "rest";
  return "unknown";
@@ -710,7 +710,7 @@ function reviewTone(snap,final=false){
   return {kind,label:mentorTone()==="hard"?communication.heading:label,description:sections.flatMap(section=>section.items).join(" "),sections,rate,quote,model,narrativeEvent,narrative:rate===100?excellenceMessage(mentorTone()):coaching?.text||coachingFallback(narrativeEvent,[snap],snap.date,"daily",mentorTone()),coaching:rate===100?null:coaching};
 }
 function visualSummary(snap,final=false){
- const n=dailyCounts(snap),rating={...displayRating(snap,final)};if(final&&snap.reviewRating?.narrative&&rating.profile===snap.reviewRating.profile)rating.narrative=snap.reviewRating.narrative;if(final&&snap.reviewRating?.quote&&rating.profile===snap.reviewRating.profile)rating.quote=snap.reviewRating.quote;if(!final&&rating.quote&&snap.date<=today())rememberQuote(rating.quote,snap.date,"daily",rating.quote.group);
+ const n=dailyCounts(snap),rating={...displayRating(snap,final)};if(final&&snap.reviewRating?.narrative&&rating.profile===snap.reviewRating.profile&&rating.rate===snap.reviewRating.rate&&rating.kind===snap.reviewRating.kind)rating.narrative=snap.reviewRating.narrative;if(final&&snap.reviewRating?.quote&&rating.profile===snap.reviewRating.profile&&rating.kind===snap.reviewRating.kind)rating.quote=snap.reviewRating.quote;if(!final&&rating.quote&&snap.date<=today())rememberQuote(rating.quote,snap.date,"daily",rating.quote.group);
  const totalActivities=n.foci+n.tasks+n.habitCount,doneActivities=n.doneFocus+n.tasksDone+n.habitDone;
  const missing=snap.activities.filter(a=>["pending","progress"].includes(a.status)&&(a.type!=="task"||a.dueDate&&a.dueDate<=snap.date)).length+snap.studies.filter(a=>["pending","progress"].includes(a.status)).length;
  const title=final?"Balanço definitivo":"Balanço provisório";
@@ -751,7 +751,7 @@ function visualSummary(snap,final=false){
  '<div><small>Registros ainda pendentes</small><strong>'+missing+'</strong></div></div>'+
  '<div class="evo-finish-notes"><div><strong>✓ Avanços registrados</strong><p>'+E(positive.join(" · ")||"Nenhuma conclusão explicitamente registrada.")+'</p></div>'+
  '<div><strong>◇ Pontos para conferir</strong><p>'+E(pending.join(" · ")||"Não há pendências identificadas nesta visão.")+'</p></div></div>'+
- (snap.pause?'<p class="note">Descanso registrado: '+E(snap.pause.kind||"informado")+(snap.pause.reason?" · "+E(snap.pause.reason):"")+'</p>':"");
+ (snap.pause?'<p class="note">'+E(recordedStudy(snap)?"Programação original: pausa":snap.pause.kind==="compromisso"?"Ausência justificada":"Descanso registrado")+(snap.pause.reason?" · "+E(snap.pause.reason):"")+'</p>':"");
 }
 function dayDetailInBatch(date){
  if(!pendingDates().includes(date))throw Error("Esta data já foi finalizada ou não está pendente.");
@@ -1700,11 +1700,11 @@ function mentorWeek(date,cutoff=null,preview=false,reinterpret=evaluationMode()=
   if(snap.activities.length||snap.studies.length){rows.push(snap);live=true;}
  }
  const last=rows.at(-1)?.date||end;
- const x=executionAssessment(rows,live?end:null),load=loadAssessment(last),tasks=taskAssessment(from,last,live);
+ const x=executionAssessment(rows.filter(s=>!unscoredDay(s)),live?end:null),load=loadAssessment(last),tasks=taskAssessment(from,last,live);
  const rest=restContext(rows,new Set(rows.filter(s=>!s.confirmed).map(s=>s.date)),last);
  const {weight,rate}=weightedScore([[x.goalLinked?50:43,x.studyRate],[28,x.focusRate],[x.contextualHabits.weight,x.contextualHabits.rate],[8,load.rate],[tasks.weight,tasks.rate],[12,rest.rate]]);
  const provisional=live||unreviewed.length>0||rows.length<5||x.h.unknown>0||x.f.unknown>0||x.st.missing>0||weight<70||load.rate===null||end<to;
- let score=rows.length&&weight?rate:null;
+ let score=rows.some(s=>!unscoredDay(s))&&weight?rate:null;
  if(score!==null&&provisional&&score>=96)score=95;
  if(score!==null&&score===100&&(!rows.some(recordedStudy)||x.h.miss||x.f.miss||x.h.unknown||x.f.unknown||x.st.unknown||x.st.missing||tasks.issues.length))score=99;
  const saved=!reinterpret&&!cutoff&&to<today()?ev.weekRatings?.[from]:null;if(saved&&typeof saved.score==="number")score=saved.score;else if(!reinterpret&&!ratingProfile){const historical=rows.filter(s=>!!s.confirmed).map(s=>originalRating(s,true).rate).filter(Number.isFinite);if(historical.length)score=Math.round(historical.reduce((a,b)=>a+b,0)/historical.length);}
@@ -2097,7 +2097,7 @@ function restContext(rows,open,end){
   const rest=list.filter(restDay),extra=rest.filter(extraRest),noReason=extra.filter(s=>!String(s.pause?.reason||"").trim());
   const known=list.filter(s=>studyEvidence(s.studies).known||restDay(s));
   const active=list.filter(s=>!unscoredDay(s)&&s.availability?.mode!=="rest"&&s.availableMin!=null&&Number.isFinite(Number(s.availableMin)));
-  const misses=rest.reduce((n,s)=>n+(s.activities||[]).filter(a=>a.type==="focus"&&confirmedMiss(a)).length,0);
+  const misses=rest.reduce((n,s)=>n+(s.activities||[]).filter(a=>(a.type==="focus"||a.type==="habit")&&confirmedMiss(a)||a.type==="task"&&a.status!=="done"&&a.dueDate&&a.dueDate<=s.date).length+(s.studies||[]).filter(confirmedMiss).length,0);
   return {days:list.length,rest:rest.length,extra:extra.length,noReason:noReason.length,misses,ratio:list.length?rest.length/list.length:0,mean:known.length?known.reduce((n,s)=>n+actualStudy(s),0)/known.length:null,known:known.length,capacity:active.length?active.reduce((n,s)=>n+Number(s.availableMin),0)/active.length:null,records:rest};
  };
  const all=summarise(rows),r=summarise(recent),q=summarise(prior);
