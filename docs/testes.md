@@ -19,7 +19,7 @@ Usar node --check nos scripts efetivamente alterados. Asserção simulada não s
 | Cronômetro/retificação | stage7, browser-timer, study-correction, correction-integration, browser-study-correction, session-history |
 | Perfil/estatísticas | profile-chart, browser-profile, browser-area-sections |
 | Orientador | stage4, mentor-live, mentor-longitudinal, boss-personality, browser-boss-personality, backstage |
-| Mural | stage8, browser-reminder-anchor, browser-reminder-images, browser-mural-shortcuts |
+| Mural | stage8, browser-reminder-anchor, browser-reminder-images, browser-reminder-conversion-date, browser-mural-shortcuts |
 | Organizar/menus | stage11, browser-organize, browser-compact-menus |
 | Mobile/tema | mobile-adaptive, mobile-layout, browser-mobile-adaptive, browser-mobile-light, browser-light-theme |
 | Dados/conta | stage5, sync-devices, auth-redirect, browser-sync-indicator |
