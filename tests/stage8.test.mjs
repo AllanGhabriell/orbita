@@ -9,7 +9,7 @@ const entries=[];const sessions=[{id:"math-1",discipline:"Matemática",cycleId:"
 let saved=0,markup="",lastModal="",lastNotification="";
 const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const C={state,esc,attr:esc,today:()=>"2026-11-11",iso:d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),parse:v=>{const x=v.split("-").map(Number);return new Date(x[0],x[1]-1,x[2],12)},availabilityReady:()=>true,save(){saved++},render(){markup=window.OrbitaStage8?.decorate("inicio","")||""},openModal(_title,html){lastModal=html},closeModal(){lastModal=""},notify(s){lastNotification=s}};
-const S2={model:{entries,closedDays:[],records:{}},submission(_name,data){entries.push({type:data.get("type"),title:data.get("title"),date:data.get("date"),priority:data.get("priority")})}};
+const S2={model:{entries,closedDays:[],records:{}},submission(_name,data){entries.push({type:data.get("type"),title:data.get("title"),date:data.get("date"),priority:data.get("priority"),createdAt:new Date().toISOString()})}};
 const window={OrbitaCore:C,OrbitaStage2:{inspect:S2},OrbitaStage3:{inspect:{model:{sessions,cycles:[{id:"enem",title:"ENEM",archived:false}]}}},confirm:()=>true,innerWidth:400,innerHeight:780,addEventListener(){}};
 const context={window,document,console,Date,Math,URL,crypto:{randomUUID:()=>String(++saved)}};
 vm.createContext(context);vm.runInContext(read("stage8.js"),context,{filename:"stage8.js"});
@@ -23,14 +23,27 @@ assert.equal(R.notes[0].priority,"high");
 assert.equal(R.notes[0].description,"Conferir empresas");
 assert.ok(saved>0,"lembrete é salvo no documento");
 const noteId=R.notes[0].id;
+R.notes[0].createdAt="2026-10-15T12:00:00.000Z";
+const conversionStart=Date.now();
 R.convertSubmit(form({id:noteId,type:"task",title:"Buscar vagas",date:"2026-11-11",priority:"high",estimatedMin:"30"}));
 assert.equal(entries.length,1);
 assert.equal(entries[0].type,"task");
 assert.equal(entries[0].priority,"high");
+assert.ok(Date.parse(entries[0].createdAt)>=conversionStart,"a tarefa nasce na conversão");
+assert.equal(entries[0].reminderSourceId,noteId);
+assert.equal(entries[0].reminderDescription,"Conferir empresas");
 assert.equal(R.notes.length,0,"o lembrete sai apenas após a criação da atividade");
 R.saveNote(form({title:"Planejar estudos",priority:"medium"}));
 assert.throws(()=>R.convertSubmit(form({id:R.notes[0].id,type:"focus",title:"Foco",date:"2026-10-30",priority:"medium"})),/Data inválida/);
 assert.equal(R.notes.length,1,"conversão inválida mantém lembrete");
+// A mesma regra vale para o foco, inclusive agendado para o futuro.
+R.saveNote(form({title:"Foco futuro",priority:"medium"}));
+const oldFocusNote=R.notes.at(-1);oldFocusNote.createdAt="2026-10-15T12:00:00.000Z";
+const focusStart=Date.now();
+R.convertSubmit(form({id:oldFocusNote.id,type:"focus",title:"Foco futuro",date:"2026-11-20",priority:"medium"}));
+assert.ok(Date.parse(entries.at(-1).createdAt)>=focusStart);
+assert.equal(entries.at(-1).date,"2026-11-20");
+assert.equal(entries.at(-1).reminderSourceId,oldFocusNote.id);
 // Arraste livre, ajuste da janela e trava de personalização.
 const dragTarget=action=>({dataset:{s8:action}});
 const event=(kind,id,x,y)=>({pointerId:id,clientX:x,clientY:y,button:0,preventDefault(){},target:{closest(){return dragTarget(kind)}}});

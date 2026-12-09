@@ -1,5 +1,9 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.13 — Data de criação nas conversões de lembretes
+- Focos e secundárias criados a partir de lembretes usam a data/hora da conversão, não a idade do lembrete.
+- Corrige o contador das atividades abertas legadas quando o evento de criação está disponível, sem reescrever registros históricos. Mantém observação, vínculo, agendamento e regra de alternância entre atividades.
+
 ## 6.12 — Narrativa integrada do Orientador
 - Orientações em texto contextual, com assuntos conectados, fatos observados, memória de consulta e recomendações coerentes por personalidade.
 - Quadro de leitura com rolagem interna, categorias variáveis e ausência de elogios artificiais; preservação das avaliações e notificações.

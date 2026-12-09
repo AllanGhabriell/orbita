@@ -154,6 +154,30 @@ for(const mode of ["masonry","uniform","list"]){
  });
  assert.deepEqual(positions,{x:40,y:100,panelX:150,panelY:110});
  assert.equal(await page.$eval("#s8-floating-root",el=>Math.round(el.getBoundingClientRect().left)),40);
+ // Lembretes antigos convertidos não devem exibir idade herdada.
+ const ages=await page.evaluate(()=>{
+  const C=window.OrbitaCore,R=window.OrbitaStage8.inspect,S=window.OrbitaStage2.inspect;
+  const form=v=>({get:k=>v[k]??null});
+  const old=C.addDays(C.today(),-27)+"T12:00:00";
+  const title="Regressão data da conversão";
+  R.saveNote(form({title,description:"Observação preservada",priority:"high"}));
+  const note=R.notes.at(-1);note.createdAt=old;
+  R.convertSubmit(form({id:note.id,type:"task",title,date:C.today(),priority:"high"}));
+  const entry=S.model.entries.at(-1);
+  const event=S.model.events.find(e=>e.kind==="entry_created"&&e.id===entry.id);
+  const actual=entry.createdAt;
+  R.closePanel();C.render();
+  const row=()=>[...document.querySelectorAll(".task-row")].find(e=>e.textContent.includes(title));
+  const freshChip=row()?.querySelector(".age-chip")?.textContent??null;
+  // Simula um registro gravado pela versão anterior, sem alterar o evento.
+  entry.createdAt=old;C.render();
+  const legacyChip=row()?.querySelector(".age-chip")?.textContent??null;
+  const age=S.dueAge(entry,C.today());
+  return {actual,eventAt:event?.at,old,freshChip,legacyChip,age,found:!!row(),description:entry.reminderDescription};
+ });
+ assert.equal(ages.actual,ages.eventAt);assert.notEqual(ages.actual,ages.old);
+ assert.equal(ages.found,true);assert.equal(ages.freshChip,null);assert.equal(ages.legacyChip,null);
+ assert.equal(ages.age,0);assert.equal(ages.description,"Observação preservada");
  assert.equal(errors.length,0,errors.join("; "));
  console.log("Chromium: anexos, carrossel sem variação de tamanho, zoom, fechamento e persistência.");
 }finally{
