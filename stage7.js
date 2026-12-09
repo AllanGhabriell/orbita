@@ -689,6 +689,7 @@ function correction(timestamp){
  if(timing.alarm?.which==="pause"&&timing.active?.phase==="running")dismissAlarm();
  persist();C.closeModal();C.render();tick();C.notify("Horário corrigido. A alteração ficou registrada no histórico.");
 }
+function partialAvailable(r,at=timerNow()){return !!r&&studyMs(r,at)<Math.max(1,Number(r.goalMin)||90)*60000;}
 function finish(done,correctedEnd=null){
  const a=timing.active,r=activeRecord(),x=a&&session(a.sessionId);
  if(!a||!r||!x)throw Error("Sessão ativa não encontrada.");
@@ -698,6 +699,7 @@ function finish(done,correctedEnd=null){
  const at=correctedEnd===null?timerNow():Number(correctedEnd);
  if(!Number.isFinite(at)||at<current.since||at>timerNow())throw Error("Escolha um horário de encerramento no período atual.");
  const studied=studyMs(r,at),paused=pauseMs(r,at);
+ if(!done&&!partialAvailable(r,at))throw Error("Meta atingida. Conclua a sessão.");
  if(studied<1000&&!window.confirm("Menos de um segundo de estudo registrado. Encerrar mesmo assim?"))return;
  stopPauseReminder();pauseReminderSilenced=false;
  // A etapa do ciclo somente avança após conclusão confirmada.
@@ -818,7 +820,7 @@ function correctModal(){
  (current.phase==="idle"?"":'<details><summary>Horário de '+(current.phase==="paused"?"retomada":"pausa")+'</summary><form id="s7-correction-form" class="section-stack"><div class="field"><label>Horário real</label><input name="moment" type="datetime-local" step="1" required min="'+A(localMoment(current.since))+'" max="'+A(localMoment(at))+'" value="'+A(localMoment(Math.max(current.since,at-60000)))+'"></div><button type="submit" class="btn primary">Salvar horário</button></form></details>')+
  '<details><summary>Períodos da sessão</summary>'+(selected?'<form id="s7-range-form" class="section-stack">'+previewTimeline(rows)+'<div class="field"><label>Intervalo registrado</label><select name="interval">'+editable.map((q,i)=>'<option value="'+i+'" data-start="'+A(localMoment(q.start))+'" data-end="'+A(localMoment(q.end))+'" '+(q===selected?"selected":"")+'>'+E(editorLabels[q.kind]+" · "+momentLabel(q.start)+" — "+momentLabel(q.end))+'</option>').join("")+'</select></div><div class="form-grid"><div class="field"><label>De</label><input name="start" type="datetime-local" step="1" value="'+A(localMoment(selected.start))+'" required></div><div class="field"><label>Até</label><input name="end" type="datetime-local" step="1" value="'+A(localMoment(selected.end))+'" required></div></div><div class="field"><label>Classificar como</label><select name="kind">'+["study","pause","ignore"].map(k=>option(k,editorLabels[k],selected.kind==="study"?"pause":"study")).join("")+'</select></div>'+next(current.phase)+'<div class="s7-allocation-preview" data-s7-range-preview role="status">'+previewTotals(totals)+'</div><button type="submit" class="btn primary">Salvar período</button></form>':'<p class="note">Horários detalhados indisponíveis neste registro. Corrija os totais abaixo.</p>')+'</details>'+
  '<details><summary>Totais da sessão</summary><form id="s7-correct-totals" class="section-stack"><p class="note">Corrija os totais de toda a sessão quando os horários exatos não estiverem disponíveis.</p><input type="hidden" name="trackedMinutes" value="'+(tracked/60000)+'"><div class="form-grid"><div class="field"><label>Estudo (minutos)</label><input name="studyMinutes" type="number" inputmode="numeric" min="0" max="'+maxMinutes+'" step="1" value="'+Math.round(totals.study/60000)+'" required></div><div class="field"><label>Descanso (minutos)</label><input name="restMinutes" type="number" inputmode="numeric" min="0" max="'+maxMinutes+'" step="1" value="'+Math.round(totals.pause/60000)+'" required></div></div><div class="s7-allocation-preview" role="status">Tempo desconsiderado: <strong data-s7-total-left>'+Math.max(0,Math.round(totals.ignore/60000))+' min</strong></div>'+next(current.phase)+'<button class="btn primary" type="submit">Salvar totais</button></form></details>'+
- '<details><summary>Encerramento</summary><form id="s7-end-form" class="section-stack"><div class="field"><label>Horário real de encerramento</label><input name="end" type="datetime-local" step="1" min="'+A(localMoment(current.since))+'" max="'+A(localMoment(at))+'" value="'+A(localMoment(at))+'" required></div><div class="field"><label>Situação</label><select name="status"><option value="partial">Parcial</option><option value="done">Concluída</option></select></div><button type="submit" class="btn primary">Encerrar sessão</button></form></details>'+
+ '<details><summary>Encerramento</summary><form id="s7-end-form" class="section-stack"><div class="field"><label>Horário real de encerramento</label><input name="end" type="datetime-local" step="1" min="'+A(localMoment(current.since))+'" max="'+A(localMoment(at))+'" value="'+A(localMoment(at))+'" required></div><div class="field"><label>Situação</label><select name="status">'+(partialAvailable(r)?'<option value="partial">Parcial</option>':"")+'<option value="done">Concluída</option></select></div><button type="submit" class="btn primary">Encerrar sessão</button></form></details>'+
  (lastUndoAvailable(a.sessionId)?'<button type="button" class="btn small ghost" data-s7="undo">Desfazer última correção</button>':"")+'</div></details></div>');
  updateQuick($("s7-quick-form"));updateRange($("s7-range-form"));
 }
@@ -847,16 +849,17 @@ function finishAsNotDone(){
 }
 function finishChoices(){
  const a=timing.active;if(!a)return;
- const r=activeRecord(),x=session(a.sessionId);
+ const r=activeRecord(),x=session(a.sessionId),allowPartial=partialAvailable(r);
  C.openModal("Finalizar sessão",'<div class="section-stack"><p class="note">'+E(x?.discipline||"Estudo")+' · '+E(duration(r?studyMs(r):0))+' de estudo registrado.</p>'+
- '<p class="note">Concluir avança o ciclo quando aplicável; encerrar parcial registra somente o tempo realizado.</p>'+
+ '<p class="note" data-s7-partial-note>'+ (allowPartial?"Concluir avança o ciclo quando aplicável; encerrar parcial registra somente o tempo realizado.":"Concluir avança o ciclo quando aplicável.")+'</p>'+
  '<div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button>'+
  (r&&studyMs(r)<1000?'<button type="button" class="btn ghost" data-s7="finishNotDone">Não realizada</button>':"")+
- '<button type="button" class="btn ghost" data-s7="partial">Encerrar parcial</button>'+
+ (allowPartial?'<button type="button" class="btn ghost" data-s7="partial">Encerrar parcial</button>':"")+
  '<button type="button" class="btn primary" data-s7="finish">Concluir sessão</button></div></div>');
 }
 function askFinish(done){
  const a=timing.active;if(!a)return;
+ if(!done&&!partialAvailable(activeRecord()))return finishChoices();
  if(!window.confirm(done?"Concluir a sessão e avançar o ciclo, quando aplicável?":"Encerrar e salvar o tempo parcial sem avançar o ciclo?"))return;
  finish(done);
 }
@@ -1179,7 +1182,7 @@ function timerMenus(){
  '<button type="button" class="btn small ghost s7-sound-toggle'+(soundOn?' is-on':'')+'" data-s7="togglePauseSound" aria-pressed="'+soundOn+'"><span aria-hidden="true">'+(soundOn?'♫':'♩')+'</span> Som durante a pausa: <strong>'+(soundOn?'Ligado':'Desligado')+'</strong></button>')+
  panel("more",'<button type="button" class="orb-menu-action" data-s7="correct">Corrigir tempo</button><button type="button" class="orb-menu-action" data-s7="manage" data-id="'+A(a.sessionId)+'">Gerenciar cronometragem</button>'+
  (lastUndoAvailable(a.sessionId)?'<button type="button" class="orb-menu-action" data-s7="undo">Desfazer última correção</button>':"")+
- '<button type="button" class="orb-menu-action" data-s7="partial">Encerrar parcial</button>');
+ (partialAvailable(r)?'<button type="button" class="orb-menu-action" data-s7="partial">Encerrar parcial</button>':""));
 }
 function ring(){
  const a=timing.active,r=activeRecord();
@@ -1324,6 +1327,7 @@ function tick(){
  if(pEl)pEl.textContent=fmtMs(paused);
  const pauseLeft=document.querySelector('[data-s7-el="pauseLeft"]'),currentPause=r.pauses.at(-1);
  if(pauseLeft&&a.phase==="paused"&&currentPause?.plannedMinutes)pauseLeft.textContent=fmtMs(Math.max(0,currentPause.plannedMinutes*60000-pausedElapsed(a)));
+ if(studied>=goal){for(const b of document.querySelectorAll?.('[data-s7="partial"]')||[])b.remove();const note=document.querySelector('[data-s7-partial-note]');if(note)note.textContent="Concluir avança o ciclo quando aplicável.";}
  if(a.phase==="idle"||heldAt()!==null)return;
  if(!r.goalNotified&&studied>=goal){r.goalNotified=true;persist();alertUser("Você alcançou a meta de estudo. Pode continuar ou finalizar a sessão.","finish");}
  if(a.phase==="running"&&!inactivityPrompt&&Number(settings().inactivityWarningMinutes)>0&&clock()-activityAt>=Number(settings().inactivityWarningMinutes)*60000){
