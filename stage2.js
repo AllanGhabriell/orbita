@@ -95,7 +95,23 @@ function overlapsFor(date){const items=allOn(date).filter(x=>x.startTime&&x.esti
 function hoursFor(date){const rows=allOn(date);const seen=new Set();return rows.reduce((total,x)=>{const k=x.id; if(seen.has(k))return total;seen.add(k);if(x.type==="task"&&x.date!==date)return total;return total+Number(x.estimatedMin||0)},0)}
 function availabilityStatus(date){const val=C.resolveAvailability(date);return val?(val.mode==="rest"?"Descanso":C.hoursLabel(C.availabilityMinutes(val)/60)+" livres"):"Sem disponibilidade definida"}
 function restInfo(date){const x=p.dayPauses[date];if(x)return x;const av=C.resolveAvailability(date);return av?.mode==="rest"?{kind:"planejado",reason:"Disponibilidade definida como descanso"}:null}
-function dueAge(entry,date){const start=entry.createdAt?.slice(0,10)||entry.date;const diff=Math.round((C.parse(date)-C.parse(start))/86400000);return Math.max(0,diff)}
+// Para conversões antigas, o evento registra o nascimento real da atividade.
+function activityCreatedAt(entry){
+ if(!entry.reminderSourceId)return entry.createdAt;
+ let source=entry;const visited=new Set();
+ while(source&&!visited.has(source.id)){
+  visited.add(source.id);
+  const event=p.events.find(e=>e.kind==="entry_created"&&e.id===source.id&&typeof e.at==="string"&&Number.isFinite(Date.parse(e.at)));
+  if(event)return event.at;
+  source=source.origin?.type==="converted"?find(source.origin.fromId):null;
+ }
+ return entry.createdAt;
+}
+function dueAge(entry,date){
+ const created=locked(date)?entry.createdAt:activityCreatedAt(entry);
+ const start=entry.reminderSourceId&&created&&Number.isFinite(Date.parse(created))?iso(new Date(created)):created?.slice(0,10)||entry.date;
+ const diff=Math.round((C.parse(date)-C.parse(start))/86400000);return Math.max(0,diff);
+}
 function itemRow(o,date,compact=false){
  const key=uidKey(o.id,date);const rec=p.records[key]||o.record;
  const st=rec?.status||o.status||"pending";
@@ -321,7 +337,7 @@ function convertEntry(id,sourceDate,targetDate,priority,dueDate){
  if(x.type==="focus"&&(s.studies?.sessions||[]).some(z=>!z.archived&&z.focusId===id&&z.date===sourceDate))throw Error("Este foco está vinculado a uma sessão de estudo. Desvincule a sessão antes de converter.");
  const recurring=x.recurrence?.kind&&x.recurrence.kind!=="none",key=uidKey(id,sourceDate),oldRecord=p.records[key];
  const next=baseEntry({...o,type,date:targetDate,priority:type==="task"?priority:o.priority,dueDate:type==="task"?dueDate:o.dueDate,recurrence:{kind:"none"},origin:{type:"converted",fromId:id,fromDate:sourceDate}});
- next.createdAt=x.createdAt||next.createdAt;
+ next.createdAt=activityCreatedAt(x)||next.createdAt;
  for(const field of ["reminderDescription","reminderSourceId","description","notes"])if(o[field]!==undefined)next[field]=clone(o[field]);
  if(recurring)p.overrides[key]={removed:true};else x.archivedAt=sourceDate;
  if(oldRecord){p.records[uidKey(next.id,targetDate)]=clone(oldRecord);delete p.records[key];}
@@ -609,6 +625,6 @@ window.OrbitaStage2={openEntry(type){entryModal(type);},dismissOverlay(){if(!$('
  if(route==="planejamento")return decoratePlan();
  if(route==="organizar")return decorateOrganize();
  return base;
-},inspect:{get model(){return p},occurrence,allOn,kindOn,hoursFor,copyPlanDraft,performCopy,quickRecord,quickStatusMenu,updateEntry,deleteEntry,convertEntry,copyToDate,submission}};
+},inspect:{get model(){return p},occurrence,allOn,kindOn,hoursFor,copyPlanDraft,performCopy,quickRecord,quickStatusMenu,updateEntry,deleteEntry,convertEntry,copyToDate,submission,dueAge}};
 render();
 })();

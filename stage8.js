@@ -823,7 +823,7 @@ function convertSubmit(data){
  if(S2.model.entries.length!==previous+1)throw Error("Não foi possível criar a atividade; o lembrete foi preservado.");
  const created=S2.model.entries.at(-1);
  if(n.description)created.reminderDescription=n.description;
- if(n.createdAt)created.createdAt=n.createdAt;
+ // A atividade nasce na conversão; preserve o createdAt atribuído pelo planejamento.
  created.reminderSourceId=n.id;
  notes.splice(notes.indexOf(n),1);
  C.save();redraw();C.notify("Lembrete transformado em "+(type==="focus"?"foco do dia.":"tarefa secundária."));

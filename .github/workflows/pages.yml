@@ -25,5 +25,7 @@ jobs:
         run: node --check smart-date.js && node --check app.js && node --check stage2.js && node --check stage3.js && node --check stage4.js && node --check boot.js && node --check stage5.js && node --check stage6.js && node --check stage7.js && node --check stage8.js && node --check stage9.js && node --check stage10.js && node --check stage11.js && node --check mobile.js && node --check undo.js && node --check sw.js
       - name: Dependências de teste do navegador
         run: npm install --no-save --no-package-lock puppeteer-core@24
+      - name: Pré-validação da release e regressão de conversão de lembretes
+        run: node scripts/release.mjs --check && node --test --test-concurrency=1 tests/release-preflight.test.mjs tests/release-cache.test.mjs tests/stage2.test.mjs tests/browser-reminder-conversion-date.test.mjs
       - name: Testes das etapas 1 a 7 e do formulário no Chromium
         run: node --test tests/*.test.mjs

@@ -302,6 +302,6 @@ window.addEventListener("blur",()=>{clearDrag();cancelGesture();stopNavHold();})
 window.addEventListener("pagehide",()=>stopNavHold());
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopNavHold();});
 window.addEventListener("resize",()=>{const old=mobile;if(applyMode()!==old){clearDrag();cancelGesture();C.render();}});
-window.OrbitaMobile={release:"20261205-v6-12-narrativa",afterRender,inspect:{classify,calendarColumns,get active(){return mobile}}};
+window.OrbitaMobile={release:"20261209-v6-13-data-conversao",afterRender,inspect:{classify,calendarColumns,get active(){return mobile}}};
 applyMode();
 })();

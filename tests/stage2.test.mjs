@@ -205,3 +205,18 @@ console.log("Etapa 2: verificações de tarefas, focos, conclusão, blocos, reco
  const next=S.convertEntry(id,open,open,"high","");assert.equal(next.type,"focus");assert.equal(S.allOn(open).some(x=>x.id===id),false);
  const back=S.convertEntry(next.id,open,open,"low","");assert.equal(back.type,"task");assert.equal(back.createdAt,old+"T12:00:00");assert.equal(S.model.closedDays.includes(old),true);
 }
+
+// Conversões legadas: recuperar a data real apenas com evidência do evento.
+{
+ const old=C.addDays(today,-27),open=C.addDays(today,30),convertedAt=open+"T12:00:00";
+ const entry={id:"legacy-reminder-age",type:"task",title:"Lembrete convertido",date:open,createdAt:old+"T12:00:00",reminderSourceId:"old-reminder",priority:"high",recurrence:{kind:"none"}};
+ S.model.entries.push(entry);S.model.events.push({kind:"entry_created",id:entry.id,date:open,at:convertedAt});
+ assert.equal(S.dueAge(entry,open),0);
+ assert.equal(S.dueAge(entry,C.addDays(open,4)),4);
+ assert.equal(entry.createdAt,old+"T12:00:00","consulta não reescreve registros antigos");
+ assert.equal(S.dueAge({...entry,id:"no-event"},open),57,"sem evidência, manter data existente");
+ const focus=S.convertEntry(entry.id,open,open,"high","");
+ assert.equal(focus.createdAt,convertedAt,"conversão posterior preserva o nascimento da atividade");
+ const task=S.convertEntry(focus.id,open,open,"high","");
+ assert.equal(S.dueAge(task,open),0);
+}
