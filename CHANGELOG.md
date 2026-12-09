@@ -1,6 +1,7 @@
 # 6.05 — memória comportamental do Orientador
 
-## 6.14 — Encerramento após atingir a meta
+## 6.14 — Encerramento após atingir a meta e rótulo de revisão
+- O rótulo existente da sessão pendente distingue Estudo previsto de Revisão prevista, sem novos elementos ou mudanças na execução.
 - Encerrar parcial fica indisponível a partir da meta efetiva; conclusão preserva todo o tempo registrado e o avanço aplicável do ciclo.
 - Validação também no comando de encerramento, sem alterar pausas comuns, duração ou histórico.
 

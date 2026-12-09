@@ -697,7 +697,7 @@ function homePanel(){
  const entries=daily.map(x=>{
    const number=sessionOrdinal(x),label=plannerLabel(x),inTimer=active?.sessionId===x.id;
    const phase=inTimer?active.phase:x.status==="done"?"done":x.status==="notdone"?"notdone":x.status==="progress"?"partial":"pending";
-   const names={running:"Em estudo",paused:"Pausado",idle:"Interrompido",done:"Concluída",notdone:"Não realizada",partial:"Parcial",pending:"Pendente"};
+   const names={running:"Em estudo",paused:"Pausado",idle:"Interrompido",done:"Concluída",notdone:"Não realizada",partial:"Parcial",pending:String(method(x.methodId)?.title||"").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()==="revisao"?"Revisão prevista":"Estudo previsto"};
    const symbols={running:"▶",paused:"Ⅱ",idle:"!",done:"✓",notdone:"×",partial:"◐",pending:String(number)};
    const registered=x.actualMin!=null&&Number.isFinite(Number(x.actualMin)),finished=["done","notdone","partial"].includes(phase);
    const timeLabel=finished?(registered?minuteLabel(x.actualMin):""):(x.plannedMin!=null?minuteLabel(x.plannedMin):"");

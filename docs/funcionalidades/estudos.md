@@ -1,6 +1,7 @@
 # Estudos, ciclos e pastas
 
 ## Contratos
+- No rótulo de situação já existente na fila diária, sessão pendente de modalidade Revisão mostra “Revisão prevista”; as demais mostram “Estudo previsto”. Não adicionar controles, etiquetas ou alterar disciplina, duração, avanço, estatísticas ou avaliação; demais estados preservados.
 - Ciclos independentes podem ter objetivo, matérias e repetições. Vagas rotativas seguem a previsão, resolvida na execução. Reforços e registros parciais não adiantam etapas indevidamente.
 
 - Fila diária única; cartões pendentes arrastáveis com mouse, sem botões adicionais. Ao iniciar fora de ordem, a sessão ocupa a primeira posição pendente. Sessões executadas não são arrastáveis. Preservar IDs, horários e registros.
