@@ -263,6 +263,16 @@ assert.match(homeVisual,/Concluir<\/button>/,"ação de conclusão permanece exp
 assert.match(homeVisual,/Registrar<\/button>/,"ação de registro permanece explícita");
 for(const label of ["Planejadas","Concluídas","Parciais","Não realizadas","Registrado"])assert.ok(homeVisual.includes(label),"resumo mantém "+label);
 assert.match(homeVisual,/study-session-status/,"estado da sessão é legível sem hover");
+const reviewMethod=T.saveMethod({title:"Revisão",description:""});
+const studyMethod=T.saveMethod({title:"Estudo",description:""});
+const previousMethods=visualDay.map(x=>x.methodId);
+visualDay[0].methodId=reviewMethod.id;visualDay[1].methodId=studyMethod.id;
+C.render();
+const labelVisual=element("view").innerHTML;
+assert.match(labelVisual,/study-session-status is-pending[^>]*><span[^>]*>·<\/span> Revisão prevista/);
+assert.match(labelVisual,/study-session-status is-pending[^>]*><span[^>]*>·<\/span> Estudo previsto/);
+assert.equal(visualDay[0].plannedMin,45);assert.equal(visualDay[0].status,"pending");
+visualDay.forEach((x,i)=>x.methodId=previousMethods[i]);C.render();
 C.go("estudos");
 T.actions.openPlanner();
 const plannerVisual=element("view").innerHTML;

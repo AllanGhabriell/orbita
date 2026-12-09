@@ -1,5 +1,10 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.14 — Encerramento após atingir a meta e rótulo de revisão
+- O rótulo existente da sessão pendente distingue Estudo previsto de Revisão prevista, sem novos elementos ou mudanças na execução.
+- Encerrar parcial fica indisponível a partir da meta efetiva; conclusão preserva todo o tempo registrado e o avanço aplicável do ciclo.
+- Validação também no comando de encerramento, sem alterar pausas comuns, duração ou histórico.
+
 ## 6.13 — Data de criação nas conversões de lembretes
 - Focos e secundárias criados a partir de lembretes usam a data/hora da conversão, não a idade do lembrete.
 - Corrige o contador das atividades abertas legadas quando o evento de criação está disponível, sem reescrever registros históricos. Mantém observação, vínculo, agendamento e regra de alternância entre atividades.

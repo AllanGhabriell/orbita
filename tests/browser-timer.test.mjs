@@ -148,9 +148,14 @@ test("cronômetro integrado: iniciar, pausar, recuperar da atualização e final
   assert.equal(await page.evaluate(()=>window.OrbitaCore.state.timing.alarm),null);
   assert.equal(await page.evaluate(()=>window.OrbitaCore.state.timing.active.sessionId),"alarm-case");
   await page.click('#s7-trigger-more');
+  assert.equal(await page.$('.s7-timer [data-s7="partial"]'),null);
+  await page.click('#s7-trigger-more');
+  await page.click('.s7-timer [data-s7="finishChoices"]');
+  assert.equal(await page.$('#modal-host [data-s7="partial"]'),null);
   page.once("dialog",dialog=>dialog.accept());
-  await page.click('.s7-timer [data-s7="partial"]');
+  await page.click('#modal-host [data-s7="finish"]');
   await page.waitForFunction(()=>window.OrbitaCore.state.timing.active===null);
+  assert.equal(await page.evaluate(()=>window.OrbitaCore.state.studies.sessions.find(x=>x.id==="alarm-case").status),"done");
   await page.waitForFunction(()=>window.OrbitaCore.state.studies.sessions.find(x=>x.id==="manual-study").status==="done");
   assert.deepEqual(await page.evaluate(()=>{
    const s=window.OrbitaCore.state;

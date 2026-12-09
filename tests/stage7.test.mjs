@@ -80,7 +80,8 @@ test("correção principal usa totais da sessão mesmo com pausa atual de dois s
  assert.ok(r.unaccountedMs>300*60000,"horas excedentes não viram descanso");
  assert.equal(h.state.timing.active.phase,"paused");
  assert.equal(r.corrections.at(-1).type,"session_totals_corrected");
- h.stage.finish(false);
+ assert.throws(()=>h.stage.finish(false),/Meta atingida/);
+ h.stage.finish(true);
  assert.equal(h.item.actualMin,90,"tempo total corrigido é salvo na sessão");
 });
 test("correção de totais em estudo ativo preserva tempos e permite desfazer",()=>{
@@ -585,4 +586,15 @@ test("configuração durante pausa não retoma estudo nem aumenta descanso",()=>
  const r=h.stage.model.records["math-1"];
  assert.equal(h.stage.studyMs(r),5*60000);assert.equal(h.stage.pauseMs(r),5*60000);
  assert.equal(h.stage.model.active.phase,"paused");assert.equal(r.administrativeIntervals.length,1);
+});
+
+ test("encerramento parcial indisponível a partir da meta efetiva",()=>{
+ for(const minutes of [89,90,91]){
+  const h=harness();h.stage.start("math-1");h.setTime(minutes*60000);
+  const html=h.decorate("inicio","<!--s7-study-timer-->");h.stage.finishChoices();
+  assert.equal(html.includes('data-s7="partial"'),minutes<90);
+  assert.equal(h.modal.includes('data-s7="partial"'),minutes<90);
+  if(minutes<90){h.stage.finish(false);assert.equal(h.item.status,"progress");}
+  else{assert.throws(()=>h.stage.finish(false),/Meta atingida/);assert.equal(h.state.timing.active.sessionId,"math-1");h.stage.finish(true);assert.equal(h.item.status,"done");assert.equal(h.item.actualMin,minutes);}
+ }
 });
