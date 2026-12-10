@@ -356,3 +356,10 @@ assert.equal(R.contrastColor("#f5eecb"),"#000000");
 assert.equal(R.borderWidth({imageBorder:false,imageBorderWidth:8}),0);
 assert.equal(R.borderWidth({imageBorder:true,imageBorderWidth:99}),8);
 assert.equal(R.cleanFormat("alterado",{source:"antigo",runs:[[0,6,1]]}).flags.every(x=>x===0),true);
+
+R.saveNote(form({title:"Marcação interna",description:ftext}),undefined,undefined,fmt);
+const richNote=R.notes.at(-1);R.toggleInlineCheck(richNote.id,8);
+assert.equal(richNote.observationFormat.lines[0][2],1);
+assert.match(R.observationMarkup(richNote),/s8-checked-line/);
+R.toggleInlineCheck(richNote.id,8);assert.equal(richNote.observationFormat.lines[0][2],0);
+assert.equal(richNote.description,ftext);
