@@ -15,6 +15,6 @@ Planejador pessoal e acadêmico para organizar compromissos, estudos e acompanha
 - Tema claro/escuro, interface responsiva e instalação como PWA.
 - Acesso local e sincronização com conta, quando configurada.
 
-Versão atual: **6.18**. Consulte [AGENTS.md](AGENTS.md) para manutenção e contribuições. Consulte o [índice da documentação](docs/indice.md), o [changelog](CHANGELOG.md) e o [histórico](docs/historico/README.md).
+Versão atual: **6.19**. Consulte [AGENTS.md](AGENTS.md) para manutenção e contribuições. Consulte o [índice da documentação](docs/indice.md), o [changelog](CHANGELOG.md) e o [histórico](docs/historico/README.md).
 
 O armazenamento local não substitui um backup. Notificações e alarmes dependem das permissões e limitações do navegador e do dispositivo.
