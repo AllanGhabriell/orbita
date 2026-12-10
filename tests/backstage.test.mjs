@@ -6,7 +6,7 @@ assert.ok(block.includes("function weeklyBackstage"));
 let currentDay="2026-12-01";
 const storage=new Map(),C={state:{settings:{}},preferenceSection:"about"},today=()=>currentDay,parse=d=>new Date(d+"T12:00:00"),add=(d,n)=>{const v=parse(d);v.setDate(v.getDate()+n);return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0")},esc=v=>String(v).replaceAll("<","&lt;");
 const rendered=[],header={insertAdjacentHTML:(p,s)=>rendered.push(s)},view={dataset:{},querySelector:()=>header};
-const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {library:backstageLibrary,visits:backstageVisits,picker:backstagePicker,admission:backstageAdmission,weekly:weeklyBackstage,choose:chooseBackstage,visit:backstageVisit,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,rare:backstageRare,festivals:seasonalScenes,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup,occasions:seasonalOccasions,current:currentBackstage,unread:backstageUnread,rememberRead:rememberBackstageRead,about:aboutBackstage};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
+const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {library:backstageLibrary,visits:backstageVisits,picker:backstagePicker,admission:backstageAdmission,weekly:weeklyBackstage,choose:chooseBackstage,visit:backstageVisit,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,rare:backstageRare,festivals:seasonalScenes,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup,occasions:seasonalOccasions,daily:dailyBackstage,narrative:narrativeEpisodes,narrativeRare,narrativeFestivals,cleanDaily:cleanDailyNarrative,current:currentBackstage,unread:backstageUnread,rememberRead:rememberBackstageRead,about:aboutBackstage};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
 const t=make(),all=[...t.library,...t.visits,...t.picker,...t.admission];
 assert.ok(all.length>=60);
 for(const scene of all)assert.ok(scene.length>=3&&scene.every(([p,v])=>["gentle","firm","strict","hard"].includes(p)&&v.length>0));
@@ -101,3 +101,46 @@ rendered.length=0;C.state.date=currentDay;t.home("fechamento");assert.ok(!render
 console.log("6.00: personalização exclusiva em Preferências, datas alcançadas e configurações salvas.");
 
 const notice=make();currentDay="2026-12-01";C.state.settings={motion:false};const story=notice.current();assert.equal(notice.unread(),true);notice.about();assert.equal(notice.unread(),true,"renderizar Sobre não confirma leitura");assert.equal(notice.rememberRead(story.id),true);assert.equal(notice.unread(),false);assert.equal(notice.rememberRead(story.id),false);C.state.settings.backstageNotices=false;currentDay="2026-12-08";assert.equal(notice.unread(),false);C.state.settings.backstageNotices=true;assert.equal(notice.unread(),true);console.log("6.11: sinalização independente da renderização, consulta e preferência.");
+
+
+// 6.18 — new narrative is separate from the legacy library and academic data.
+const fresh=make();fresh.reset();C.state.settings={motion:false};C.preferenceSection="about";
+assert.equal(fresh.narrative.length,33);
+assert.equal(fresh.narrativeRare.size,6);
+assert.equal(Object.keys(fresh.narrativeFestivals).length,17);
+assert.equal(new Set(fresh.narrative.map(x=>x.id)).size,33);
+for(const scene of fresh.narrative){assert.ok(scene.lines.length>=15&&scene.lines.length<=80,scene.title);assert.ok(scene.lines.every(([p,v])=>["gentle","firm","strict","hard"].includes(p)&&v.trim()));}
+assert.ok(fresh.narrative.some(x=>x.lines.length>=30));
+assert.ok(fresh.narrative.some(x=>new Set(x.lines.map(y=>y[0])).size===2));
+assert.ok(fresh.narrative.some(x=>new Set(x.lines.map(y=>y[0])).size===3));
+assert.ok(fresh.narrative.some(x=>x.lines.some(y=>y[1].split(/\s+/).length>35)));
+assert.ok(fresh.narrative.some(x=>x.lines.some(y=>y[1].includes("\n\n"))));
+const firstDate="2026-12-01";
+const firstStory=fresh.daily(firstDate,()=>0);
+assert.equal(fresh.daily(firstDate,()=>.99).id,firstStory.id,"sem rerrolar na mesma data");
+assert.equal(make().daily(firstDate,()=>.99).id,firstStory.id,"persistência na recarga");
+const nextStory=fresh.daily("2026-12-02",()=>0);
+assert.notEqual(nextStory.id,firstStory.id);
+for(let n=3;n<=7;n++)fresh.daily("2026-12-0"+n,()=>0);
+assert.ok(fresh.narrativeRare.has(fresh.memory().daily.id),"evento raro temporal, sem visitas");
+fresh.reset();
+const opening=fresh.narrative.filter(x=>!["conselho2","misterio2"].includes(x.id)&&!fresh.narrativeRare.has(x.id));
+const index=opening.findIndex(x=>x.id==="conselho");
+assert.equal(fresh.daily(firstDate,()=> (index+.1)/opening.length).id,"conselho");
+const id="daily-"+firstDate+"-conselho";
+fresh.record(id,fresh.narrative.find(x=>x.id==="conselho").lines,"A eleição — parte 1");fresh.reveal(id,4);
+assert.equal(fresh.daily("2026-12-02",()=>0).id,"conselho2");
+assert.equal(make().memory().stories[id].shown,4);
+assert.ok(fresh.history("daily-other").includes(id));
+const grouped=fresh.chat([["gentle","Primeira"],["gentle","Segunda"],["hard","Terceira"]],"test");
+assert.ok(grouped.includes("s4-backstage-grouped"));
+fresh.reset();currentDay="2026-12-10";C.state.settings={motion:true};const nowStory=fresh.current();
+assert.match(nowStory.id,/^daily-2026-12-10-/);
+assert.ok(fresh.about().includes("backstageRevealAll"));
+assert.equal(fresh.rememberRead(nowStory.id),true);
+assert.equal(fresh.unread(),false);
+currentDay="2026-12-11";assert.equal(fresh.unread(),true);
+currentDay="2026-12-25";assert.equal(fresh.current().caption,"Amigo secreto dos Bastidores");
+assert.equal(fresh.current().id,"festival-2026-12-25-christmas");
+C.state.settings.seasonal={voices:false};assert.match(fresh.current().id,/^daily-/);
+console.log("6.18: repertório autoral, renovação diária, raros, sequência, memória e comemorações.");
