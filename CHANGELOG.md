@@ -1,5 +1,10 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.23 — A órbita silenciosa (beta)
+- Especial cinematográfico de Bleach: 190 entradas em seis atos, quatro capitães, 21 marcações audiovisuais, duas janelas de trilha de 60 segundos, avatares caracterizados e narração.
+- Acesso temporário em Sobre > Especial experimental · beta, reprodução, pausa, retomada, releitura, volume e trilhas selecionadas localmente (não distribuídas no site).
+- Histórico integral do especial, preservação de dados e movimento reduzido; nenhuma mudança acadêmica. Desbloqueio definitivo e cosplay adiados.
+
 ## 6.22 — Referências culturais e Dia do Anime
 - Especial de 78 falas sobre Naruto, One Piece, Bleach e Dragon Ball, com opiniões, críticas e humor dos quatro orientadores, em 15 de abril.
 - Seis referências culturais pontuais em episódios existentes; nenhum reset de memória e nenhuma alteração de índices, notas ou rotina.
