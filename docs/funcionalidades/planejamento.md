@@ -25,3 +25,5 @@ disponibilidade habitual com períodos temporários não sobrepostos nos mesmos 
 Código: app.js, stage2, stage3, stage6, stage10. Testes: browser-schedule, browser-planning-boot, browser-area-sections, browser-study-folders, stage2, stage6, stage10, folder-integration.
 
 O atalho existente de descanso registra exceção na data selecionada, ou ausência por compromisso externo, com motivo opcional. Não apaga atividades nem modifica descanso recorrente. Estudo realizado em dia destinado ao descanso é classificado como dia útil nas análises.
+
+- Datas futuras permitem planejamento e consulta, mas não registro de execução de foco, tarefa secundária ou rotina. Bloquear situação e duração real tanto na interface de Início como na gravação; datas anteriores abertas mantêm o fluxo de revisão e datas fechadas permanecem protegidas. Remanejamento e edição futura permanecem permitidos.

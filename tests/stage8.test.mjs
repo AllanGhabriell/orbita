@@ -346,3 +346,20 @@ R.settingsMenu();assert.match(lastModal,/id="s8-appearance-preview"/);assert.mat
 
 // Preview can be collapsed without writing or resetting preferences.
 R.settingsMenu();assert.match(lastModal,/id="s8-preview-toggle"[^>]*aria-expanded="true"/);const previewBefore=JSON.stringify(R.layout),savesBeforePreview=saved;R.toggleSettingsPreview();R.settingsMenu();assert.match(lastModal,/id="s8-preview-toggle"[^>]*aria-expanded="false"/);assert.match(lastModal,/id="s8-preview-scene" class="s8-preview-scene" hidden>/);assert.equal(JSON.stringify(R.layout),previewBefore);assert.equal(saved,savesBeforePreview);R.setAppearance("opacity",63);R.toggleSettingsPreview();R.settingsMenu();assert.match(lastModal,/id="s8-preview-toggle"[^>]*aria-expanded="true"/);assert.doesNotMatch(lastModal,/id="s8-preview-scene"[^>]* hidden>/);assert.equal(R.appearanceVars()["--s8-opacity"],"63%");
+
+const ftext="Negrito\nItem";
+const fmt=R.cleanFormat(ftext,{source:ftext,runs:[[0,7,1]],lines:[[8,"left",0]]});
+assert.match(R.observationMarkup({id:"safe",description:ftext,observationFormat:R.packFormat(fmt)}),/<strong>Negrito<\/strong>/);
+assert.match(R.observationMarkup({id:"safe",description:ftext,observationFormat:R.packFormat(fmt)}),/aria-checked="false"/);
+assert.equal(R.contrastColor("#142449"),"#ffffff");
+assert.equal(R.contrastColor("#f5eecb"),"#000000");
+assert.equal(R.borderWidth({imageBorder:false,imageBorderWidth:8}),0);
+assert.equal(R.borderWidth({imageBorder:true,imageBorderWidth:99}),8);
+assert.equal(R.cleanFormat("alterado",{source:"antigo",runs:[[0,6,1]]}).flags.every(x=>x===0),true);
+
+R.saveNote(form({title:"Marcação interna",description:ftext}),undefined,undefined,fmt);
+const richNote=R.notes.at(-1);R.toggleInlineCheck(richNote.id,8);
+assert.equal(richNote.observationFormat.lines[0][2],1);
+assert.match(R.observationMarkup(richNote),/s8-checked-line/);
+R.toggleInlineCheck(richNote.id,8);assert.equal(richNote.observationFormat.lines[0][2],0);
+assert.equal(richNote.description,ftext);

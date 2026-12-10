@@ -338,3 +338,25 @@ body:has(.s8-image-viewer){overflow:hidden}
 .s8-preview-panel[data-preview-cols="1"] .s8-preview-grid{grid-template-columns:1fr}
 .s8-preview-panel[data-preview-cols="2"] .s8-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .s8-settings-preview .s8-preview-panel{max-height:220px;overflow:auto}
+
+
+/* Formatação de observações, contraste e marcações opcionais. */
+.s8-note .s8-note-title,.s8-note .s8-observation,.s8-note .s8-note-link{color:var(--s8-note-fg)!important;opacity:1}
+.s8-note .s8-gallery{border:0;box-shadow:inset 0 0 0 var(--s8-image-border,0px) var(--s8-note-fg)}
+.s8-note .s8-image-preview{padding:var(--s8-image-border,0px)}
+.s8-rich-line{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:pre-wrap}
+.s8-rich-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.s8-checked-line .s8-rich-text{text-decoration:line-through}
+.s8-inline-check{display:inline-grid;place-items:center;flex:none;width:1.25em;height:1.25em;min-width:0;min-height:0;padding:0;border:1px solid currentColor;border-radius:50%;color:inherit;background:transparent;cursor:pointer;font-size:inherit;line-height:1;touch-action:manipulation}
+.s8-inline-check[aria-checked=true]{font-weight:700}
+.s8-inline-check:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.s8-format-tools{display:flex;flex-wrap:wrap;gap:3px;padding:3px 0}
+.s8-format-tools button{border:1px solid var(--border);border-radius:5px;background:transparent;color:var(--text);min-width:30px;height:30px;padding:2px 6px;cursor:pointer}
+.s8-format-bold{font-weight:800}.s8-format-italic{font-style:italic}.s8-format-underline{text-decoration:underline}.s8-format-strike{text-decoration:line-through}
+.s8-format-tools .s8-format-left{text-align:left}.s8-format-tools .s8-format-center{text-align:center}.s8-format-tools .s8-format-right{text-align:right}
+.s8-format-preview{padding:6px 8px;border:1px solid var(--border);border-radius:6px;color:var(--text)}
+.s8-format-preview .s8-observation{border:0;padding:0;margin:0!important;opacity:1}
+.s8-border-settings{border:1px solid var(--border);border-radius:7px;padding:6px 10px}
+.s8-border-settings legend{font-size:12px;color:var(--muted)}
+.s8-border-width{display:flex;align-items:center;gap:8px;font-size:12px}.s8-border-width input{flex:1;min-width:0}
+@media(pointer:coarse){.s8-inline-check{width:22px;height:22px}.s8-format-tools button{min-width:34px;height:34px}}
