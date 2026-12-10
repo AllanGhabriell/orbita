@@ -1296,7 +1296,7 @@ function backstageState(){
  if(backstageMemory)return backstageMemory;
  let data={};try{data=JSON.parse(localStorage.getItem(backstageKey)||"{}")||{};}catch{}
  if(!data||typeof data!=="object"||Array.isArray(data))data={};
- backstageMemory={seenProfiles:Array.isArray(data.seenProfiles)?[...new Set(data.seenProfiles.filter(p=>Object.hasOwn(bossNames,p)))]:[],hardSeen:data.hardSeen===true,week:typeof data.week==="string"?data.week:"",index:Number.isInteger(data.index)?data.index:-1,recent:Array.isArray(data.recent)?data.recent.filter(n=>Number.isInteger(n)&&n>=0&&n<backstageLibrary.length).slice(-backstageLibrary.length):[],visitDay:typeof data.visitDay==="string"?data.visitDay:"",visits:Math.max(0,Math.min(30,Number(data.visits)||0)),pickerVisits:Math.max(0,Math.min(30,Number(data.pickerVisits)||0)),lastVisitEvent:Number(data.lastVisitEvent)||0,lastPickerEvent:Number(data.lastPickerEvent)||0,visitRecent:Array.isArray(data.visitRecent)?data.visitRecent.filter(n=>Number.isInteger(n)&&n>=0&&n<backstageVisits.length).slice(-(backstageVisits.length-1)):[],pickerRecent:Array.isArray(data.pickerRecent)?data.pickerRecent.slice(-4):[],visitIndex:Number.isInteger(data.visitIndex)?data.visitIndex:-1,pickerIndex:Number.isInteger(data.pickerIndex)?data.pickerIndex:-1,seenWeek:typeof data.seenWeek==="string"?data.seenWeek:"",stories:cleanStoryHistory(data.stories)};
+ backstageMemory={seenProfiles:Array.isArray(data.seenProfiles)?[...new Set(data.seenProfiles.filter(p=>Object.hasOwn(bossNames,p)))]:[],hardSeen:data.hardSeen===true,week:typeof data.week==="string"?data.week:"",index:Number.isInteger(data.index)?data.index:-1,recent:Array.isArray(data.recent)?data.recent.filter(n=>Number.isInteger(n)&&n>=0&&n<backstageLibrary.length).slice(-backstageLibrary.length):[],visitDay:typeof data.visitDay==="string"?data.visitDay:"",visits:Math.max(0,Math.min(30,Number(data.visits)||0)),pickerVisits:Math.max(0,Math.min(30,Number(data.pickerVisits)||0)),lastVisitEvent:Number(data.lastVisitEvent)||0,lastPickerEvent:Number(data.lastPickerEvent)||0,visitRecent:Array.isArray(data.visitRecent)?data.visitRecent.filter(n=>Number.isInteger(n)&&n>=0&&n<backstageVisits.length).slice(-(backstageVisits.length-1)):[],pickerRecent:Array.isArray(data.pickerRecent)?data.pickerRecent.slice(-4):[],visitIndex:Number.isInteger(data.visitIndex)?data.visitIndex:-1,pickerIndex:Number.isInteger(data.pickerIndex)?data.pickerIndex:-1,seenWeek:typeof data.seenWeek==="string"?data.seenWeek:"",stories:cleanStoryHistory(data.stories),daily:cleanDailyNarrative(data.daily)};
  try{localStorage.setItem(backstageKey,JSON.stringify(backstageMemory));}catch{}
  return backstageMemory;
 }
@@ -1327,12 +1327,31 @@ function pickLine(lines){return lines[Math.floor(Math.random()*lines.length)]||l
 function transitionBackstage(old,next,returning){
  return [[old,pickLine(backstageFarewell[old])],[next,pickLine(returning?backstageReturn[next]:backstageWelcome[next])]];
 }
-const STORY_LIMIT=60;
+function cleanDailyNarrative(raw){
+ const valid=new Set(narrativeEpisodes.map(x=>x.id)),d=raw&&typeof raw==="object"?raw:{};
+ return {date:/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")?d.date:"",id:valid.has(d.id)?d.id:"",next:valid.has(d.next)&&narrativeParts.has(d.next)?d.next:"",recent:Array.isArray(d.recent)?[...new Set(d.recent.filter(x=>valid.has(x)))].slice(-narrativeEpisodes.length):[],count:Math.max(0,Math.min(1000000,Math.floor(Number(d.count)||0)))};
+}
+function dailyBackstage(day=today(),random=Math.random){
+ const m=backstageState(),d=m.daily||(m.daily=cleanDailyNarrative(null));
+ let current=narrativeEpisodes.find(x=>x.id===d.id);
+ if(d.date===day&&current)return current;
+ const prior=current&&m.stories?.["daily-"+d.date+"-"+current.id];
+ const next=prior&&prior.shown>0&&d.next?narrativeEpisodes.find(x=>x.id===d.next):null;
+ const rare=(d.count+1)%7===0;
+ const pool=narrativeEpisodes.filter(x=>!narrativeParts.has(x.id)&&narrativeRare.has(x.id)===rare);
+ const alternatives=pool.filter(x=>!d.recent.includes(x.id));
+ const eligible=alternatives.length?alternatives:pool.filter(x=>x.id!==d.id);
+ current=next||eligible[Math.min(eligible.length-1,Math.max(0,Math.floor(random()*eligible.length)))]||pool[0];
+ if(!next&&!alternatives.length)d.recent=d.recent.filter(id=>!pool.some(x=>x.id===id));
+ d.date=day;d.id=current.id;d.next=narrativeContinuation[current.id]||"";d.count++;d.recent=[...d.recent.filter(x=>x!==current.id),current.id].slice(-narrativeEpisodes.length);
+ saveBackstage();return current;
+}
+const STORY_LIMIT=120;
 function cleanStoryHistory(raw){
  const out={};if(!raw||typeof raw!=="object"||Array.isArray(raw))return out;
  for(const [id,r] of Object.entries(raw).slice(-STORY_LIMIT)){
-  if(!/^(week|visit|festival)-[\w-]{1,90}$/.test(id)||!r||!Array.isArray(r.lines))continue;
-  const lines=r.lines.slice(0,40).filter(a=>Array.isArray(a)&&Object.hasOwn(bossNames,a[0])&&typeof a[1]==="string").map(a=>[a[0],a[1].slice(0,1000)]);
+  if(!/^(week|visit|festival|daily)-[\w-]{1,90}$/.test(id)||!r||!Array.isArray(r.lines))continue;
+  const lines=r.lines.slice(0,80).filter(a=>Array.isArray(a)&&Object.hasOwn(bossNames,a[0])&&typeof a[1]==="string").map(a=>[a[0],a[1].slice(0,1000)]);
   if(!lines.length)continue;
   out[id]={lines,shown:Math.max(0,Math.min(lines.length,Math.floor(Number(r.shown)||0))),caption:typeof r.caption==="string"?r.caption.slice(0,150):"Bastidores",at:Number(r.at)||0};
  }
@@ -1354,15 +1373,15 @@ function storyReveal(id,n){
 function storyDelay(p,text){
  const tempo={gentle:15,firm:24,strict:29,hard:32}[p]||23;
  const base={gentle:350,firm:480,strict:520,hard:710}[p]||450;
- return Math.max(550,Math.min(2700,base+Math.min(String(text).length,100)*tempo));
+ return Math.max(350,Math.min(2200,base+Math.sqrt(String(text).length)*tempo*3));
 }
 function storyMotion(){return C.state.settings?.motion!==false&&!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;}
-function backstageMessage(p,t,i,hidden=false){return '<div class="s4-backstage-message" data-story-index="'+i+'" style="--speaker:'+bossColors[p]+';--message-order:'+i+'"'+(hidden?' hidden':'')+'>'+bossRobot(p)+'<div class="s4-backstage-bubble"><strong>'+E(bossNames[p])+'</strong><p>'+E(t)+'</p></div></div>';}
+function backstageMessage(p,t,i,hidden=false,grouped=false){return '<div class="s4-backstage-message'+(grouped?' s4-backstage-grouped':'')+'" data-story-index="'+i+'" style="--speaker:'+bossColors[p]+';--message-order:'+i+'"'+(hidden?' hidden':'')+'>'+bossRobot(p)+'<div class="s4-backstage-bubble">'+(grouped?'':'<strong>'+E(bossNames[p])+'</strong>')+'<p>'+E(t)+'</p></div></div>';}
 function backstageChat(lines,id,{animate=false,caption="Bastidores",play=false}={}){
  if(!lines?.length)return "";
  let shown=lines.length,motion=animate&&storyMotion();
  if(play){const r=storyRecord(id,lines,caption);lines=r.lines;caption=r.caption;if(!storyMotion())storyReveal(id,lines.length);shown=r.shown;motion=false;}
- return '<section class="s4-backstage-chat'+(motion?' s4-backstage-motion':'')+(play?' s4-backstage-live':'')+'" data-backstage="'+A(id)+'" aria-label="'+A(caption)+'"><div class="s4-backstage-head"><strong>'+E(caption)+'</strong><small>Conversa entre orientadores</small></div><div class="s4-backstage-thread" role="region" aria-label="Mensagens" tabindex="0">'+lines.map(([p,t],i)=>backstageMessage(p,t,i,i>=shown)).join("")+(play?'<div class="s4-backstage-typing" role="status" aria-live="polite" hidden></div>':'')+'</div></section>';
+ return '<section class="s4-backstage-chat'+(motion?' s4-backstage-motion':'')+(play?' s4-backstage-live':'')+'" data-backstage="'+A(id)+'" aria-label="'+A(caption)+'"><div class="s4-backstage-head"><strong>'+E(caption)+'</strong><small>Conversa entre orientadores</small></div><div class="s4-backstage-thread" role="region" aria-label="Mensagens" tabindex="0">'+lines.map(([p,t],i)=>backstageMessage(p,t,i,i>=shown,i>0&&lines[i-1][0]===p)).join("")+(play?'<div class="s4-backstage-typing" role="status" aria-live="polite" hidden></div>':'')+'</div></section>';
 }
 let backstagePlayback=null,backstageScrolls=new Map();
 function stopBackstagePlayback(){
@@ -1383,11 +1402,12 @@ function startBackstagePlayback(route){
  thread.addEventListener("scroll",()=>{if(backstagePlayback===p)p.follow=thread.scrollHeight-thread.scrollTop-thread.clientHeight<28;},{passive:true});
  function follow(){if(p.follow)thread.scrollTop=thread.scrollHeight;}
  function valid(){return backstagePlayback===p&&box.isConnected&&!document.hidden&&C.preferenceSection==="about";}
- function finish(){typing.hidden=true;typing.innerHTML="";for(const n of messages)n.hidden=false;storyReveal(id,r.lines.length);follow();}
+ function finish(){if(p.timer!=null)window.clearTimeout?.(p.timer);p.timer=null;typing.hidden=true;typing.innerHTML="";for(const n of messages)n.hidden=false;storyReveal(id,r.lines.length);box.closest?.(".s4-backstage-panel")?.querySelector?.("[data-s4=backstageRevealAll]")?.setAttribute("hidden","");follow();}
+ p.finish=finish;
  function step(){
   if(!valid())return;
   if(!storyMotion()){finish();return;}
-  if(r.shown>=r.lines.length){typing.hidden=true;typing.innerHTML="";return;}
+  if(r.shown>=r.lines.length){finish();return;}
   const index=r.shown,[profile,text]=r.lines[index];
   typing.style.setProperty("--speaker",bossColors[profile]);
   typing.innerHTML=bossRobot(profile)+'<div><span>'+E(bossNames[profile])+' está digitando</span><span class="s4-typing-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>';
@@ -1406,30 +1426,31 @@ function backstageSection(route){
  const next=route==="configuracoes"&&["mentor","about"].includes(C.preferenceSection)?C.preferenceSection:"";
  if(next!==backstageRoute){
   backstageRoute=next;
-  if(next==="about"&&Date.now()-backstageVisitAt>=1500){backstageVisitAt=Date.now();weeklyBackstage();backstageVisit("about");}
+  if(next==="about"&&Date.now()-backstageVisitAt>=1500){backstageVisitAt=Date.now();}
   if(next==="mentor"&&ev.settings.mentorEnabled!==false&&Date.now()-backstagePickerAt>=1500){backstagePickerAt=Date.now();backstageVisit("picker");const profile=mentorTone();if(!storyEncounter(profile))backstageSwitch={id:"intro-"+profile,lines:[[profile,bossIntro[profile][1]]]};}
   if(next!=="mentor")backstageSwitch=null;
  }
  return next;
 }
 function currentBackstage(){
- const current=weeklyBackstage(),m=backstageState(),festival=seasonalConversation(today()),special=Date.now()-m.lastVisitEvent<15*60000?backstageVisits[m.visitIndex]:null;
- let id=festival?festival.id:special?"visit-"+m.visitIndex+"-"+m.lastVisitEvent:"week-"+current.week+"-"+current.index;
- const unfinished=Object.entries(m.stories||{}).reverse().find(([key,r])=>key.startsWith("visit-")&&r.shown<r.lines.length&&r.shown>0);
- if(!festival&&unfinished)id=unfinished[0];
- return {id,lines:m.stories?.[id]?.lines||festival?.lines||special||current.lines,caption:festival?festival.item.label+" · Bastidores":special?"Encontro nos bastidores":"Bastidores",week:current.week};
+ const day=today(),m=backstageState(),festival=seasonalConversation(day);
+ if(festival){const old=m.stories?.[festival.id],scene=typeof narrativeFestivals!=="undefined"?narrativeFestivals[festival.item.id]:null;return {id:festival.id,lines:old?.lines||scene?.lines||festival.lines,caption:old?.caption||scene?.title||festival.item.label+" · Bastidores"};}
+ const current=dailyBackstage(day),id="daily-"+day+"-"+current.id,old=m.stories?.[id];
+ return {id,lines:old?.lines||current.lines,caption:old?.caption||current.title};
 }
 function backstageIsUnread(id){return !!id&&!ev.mentor.backstageRead?.[id];}
 function backstageUnread(){return C.state.settings?.backstageNotices!==false&&backstageIsUnread(currentBackstage().id);}
 function rememberBackstageRead(id){
- if(!/^(week|visit|festival)-[\w-]{1,90}$/.test(id)||!backstageIsUnread(id))return false;
+ if(!/^(week|visit|festival|daily)-[\w-]{1,90}$/.test(id)||!backstageIsUnread(id))return false;
  const old=ev.mentor.backstageRead;ev.mentor.backstageRead={...old,[id]:{at:new Date().toISOString()}};
  if(C.save?.()===false){ev.mentor.backstageRead=old;return false;}
  return true;
 }
 function aboutBackstage(){
  const current=currentBackstage(),id=current.id;backstageShown=id;
- return '<section class="card pref-card s4-backstage-panel">'+backstageChat(current.lines,id,{play:true,caption:current.caption})+backstageHistory(id)+'</section>';
+ const chat=backstageChat(current.lines,id,{play:true,caption:current.caption});
+ const r=backstageState().stories?.[id],pending=r&&r.shown<r.lines.length;
+ return '<section class="card pref-card s4-backstage-panel">'+chat+'<div class="s4-backstage-controls"><button type="button" class="btn small ghost" data-s4="backstageRevealAll" '+(pending?"":"hidden")+' aria-label="Exibir toda a conversa">Ler conversa completa</button></div>'+backstageHistory(id)+'</section>';
 }
 function mentorBackstage(){
  if(!backstageSwitch){
@@ -2847,6 +2868,7 @@ function confirmSubmit(data){
  showFinishedFeedback([date]);window.OrbitaStage7?.inspect?.playEffect?.("day");
 }
 const actions={
+ backstageRevealAll(){if(C.preferenceSection==="about"&&backstagePlayback?.finish)backstagePlayback.finish();},
  historyDetail(b){openHistoryDetail(b.dataset.date,b.dataset.id);},
  historyFilters(b){historyFiltersOpen=!historyFiltersOpen;const el=$("s4-history-filters");if(el)el.hidden=!historyFiltersOpen;b.setAttribute("aria-expanded",String(historyFiltersOpen));},
  historyClear(){historyFilters=historyDefaults();correctionFilter="all";correctionQuery="";correctionPage=0;C.render();const el=document.querySelector?.(".s4-correction-panel");if(el)el.open=true;},
@@ -2916,7 +2938,7 @@ const actions={
  dismissReminder(){ev.lastReminderDismissed=now();C.save();C.render()},
  disableReminder(){ev.settings.reminders=false;C.save();C.render()}
 };
-document.addEventListener("toggle",event=>{const n=event.target;if(n?.matches?.(".s4-feedback-center")){mentorFeedbackOpen=n.open;if(n.open)observeConsultations();return;}if(!n?.matches?.(".s4-history-conversation[data-story-history]"))return;const host=n.querySelector(".s4-history-content"),r=backstageState().stories?.[n.dataset.storyHistory];if(host)host.innerHTML=n.open&&r?backstageChat(r.lines.slice(0,r.shown),"history-"+n.dataset.storyHistory,{caption:r.caption}):"";},true);
+document.addEventListener("toggle",event=>{const n=event.target;if(n?.matches?.(".s4-feedback-center")){mentorFeedbackOpen=n.open;if(n.open)observeConsultations();return;}if(!n?.matches?.(".s4-history-conversation[data-story-history]"))return;const host=n.querySelector(".s4-history-content"),r=backstageState().stories?.[n.dataset.storyHistory];if(host)host.innerHTML=n.open&&r?backstageChat(r.lines,"history-"+n.dataset.storyHistory,{caption:r.caption}):"";},true);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopBackstagePlayback();else if(backstageRoute==="about")startBackstagePlayback("configuracoes");});
 document.addEventListener("click",event=>{
  const b=event.target.closest("[data-s4]");if(!b)return;
@@ -3003,7 +3025,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden){updateSil
 window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(route){
  rememberDayContext();bossAppearance();seasonalHome(route);startBackstagePlayback(route);
  updateSilentDots();observeConsultations();
-},inspect:{get model(){return ev},dayClassification,recordedStudy,extraRest,rememberDayContext,neglectedSubjects,seasonal:{dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,home:seasonalHome,label:seasonalLabelMarkup,resetStory,storyEncounter},backstage:{library:backstageLibrary,visits:backstageVisits,rare:backstageRare,seasonal:seasonalScenes,picker:backstagePicker,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,admission:backstageAdmission,intro:bossIntro,choose:chooseBackstage,weekly:weeklyBackstage,visit:backstageVisit,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,sessionRhythm,rhythmRows,coachingObservation,chooseCoaching,rememberCoaching,rhythmGrade,narrativePace,narrativeFor,dailyMentorEvent,overallMentorEvent,trajectoryGrade,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,correctionIndex,studyCorrection,effectiveStudy,correctedSnapshot,writeStudyCorrection,correctionRows,correctionPanel,historyQuery,historyTimes,historyDetail,openHistoryDetail,statsBounds,statsData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,consultationDue,groupFeedback,feedbackIds,recordFeedbackRead,feedbackNarrative,backstageUnread,rememberBackstageRead,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
+},inspect:{get model(){return ev},dayClassification,recordedStudy,extraRest,rememberDayContext,neglectedSubjects,seasonal:{dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,home:seasonalHome,label:seasonalLabelMarkup,resetStory,storyEncounter},backstage:{daily:dailyBackstage,narrative:narrativeEpisodes,current:currentBackstage,library:backstageLibrary,visits:backstageVisits,rare:backstageRare,seasonal:seasonalScenes,picker:backstagePicker,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,admission:backstageAdmission,intro:bossIntro,choose:chooseBackstage,weekly:weeklyBackstage,visit:backstageVisit,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,sessionRhythm,rhythmRows,coachingObservation,chooseCoaching,rememberCoaching,rhythmGrade,narrativePace,narrativeFor,dailyMentorEvent,overallMentorEvent,trajectoryGrade,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,correctionIndex,studyCorrection,effectiveStudy,correctedSnapshot,writeStudyCorrection,correctionRows,correctionPanel,historyQuery,historyTimes,historyDetail,openHistoryDetail,statsBounds,statsData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,consultationDue,groupFeedback,feedbackIds,recordFeedbackRead,feedbackNarrative,backstageUnread,rememberBackstageRead,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
 finishBossOperation();
 C.render();
 })();
