@@ -80,7 +80,7 @@ try{
   assert.match(await page.$eval(".s4-backstage-chat",e=>e.dataset.backstage),/festival-2027-10-31-halloween/);
   const conversation=await page.$eval(".s4-backstage-chat",e=>e.dataset.backstage);
   assert.equal(await page.$(".s4-backstage-chat input,.s4-backstage-chat textarea,.s4-backstage-chat button").then(x=>x.length),0);
-  await page.waitForSelector(".s4-backstage-typing:not([hidden])",{visible:true});await page.waitForSelector(".s4-backstage-live [data-story-index]:not([hidden])",{visible:true});
+  await page.waitForSelector(".s4-backstage-typing:not([hidden])",{visible:true});await page.waitForSelector(".s4-backstage-live [data-story-index]:not([hidden])",{visible:true});assert.ok(await page.$("[data-s4=backstageRevealAll]"));
   const beforeLeave=await page.evaluate(()=>JSON.parse(localStorage.getItem("orbita:backstage:v1")).stories);
   await page.evaluate(()=>window.OrbitaCore.render());assert.equal(await page.$eval(".s4-backstage-chat",e=>e.dataset.backstage),conversation);
   assert.ok(await page.evaluate((id,n)=>JSON.parse(localStorage.getItem("orbita:backstage:v1")).stories[id].shown>=n,conversation,beforeLeave[conversation].shown));
