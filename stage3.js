@@ -262,6 +262,7 @@ function normalizeSession(data,original){
  const area=validName(data.area||c?.area,90),discipline=validName(data.discipline||sub?.title,90);
  const topic=String(data.topic||"").trim().slice(0,130),purpose=String(data.purpose||"").trim().slice(0,190);
  const plannedMin=optionalMin(data.plannedMin),actualMin=optionalMin(data.actualMin);
+ if(actualMin!==null)assertStudyExecution(date);
  const startTime=String(data.startTime||"");if(!validTime(startTime))throw Error("Horário inválido.");
  const methodId=String(data.methodId||"");if(methodId&&!method(methodId))throw Error("Modalidade não encontrada.");
  const focusId=String(data.focusId||"");
@@ -537,6 +538,7 @@ function updateSession(id,data){
  const next=normalizeSession(data,x);
  // Editar o planejamento não apaga o tempo efetivamente registrado.
  next.actualMin=x.actualMin;
+ if(next.date!==x.date&&(x.status!=="pending"||x.actualMin!=null||x.actualTime||x.completedAt||s.timing?.active?.sessionId===id))assertStudyExecution(next.date);
  if(x.kind==="cycle"&&x.stepNo!==cycle(x.cycleId)?.stepNo){
   if(x.date!==next.date||next.kind!=="cycle"||next.cycleId!==x.cycleId||next.subjectId!==x.subjectId)throw Error("Esta etapa já avançou. Preserve a data e a matéria do histórico; outros campos podem ser corrigidos.");
  }
@@ -548,8 +550,11 @@ function updateSession(id,data){
  }
  logs("session_edited",{sessionId:id});return x;
 }
+function assertStudyExecution(date){if(!datesOkay(date)||date>day())throw Error("Não é possível registrar estudo em uma data futura.");}
 function setSessionStatus(id,status,actualMin,actualTime){
  const x=session(id);if(!x||x.archived)throw Error("Sessão não encontrada.");
+ // An explicit reset of an invalid legacy future record is not execution.
+ if(status!=="pending"||optionalMin(actualMin)!==null||actualTime)assertStudyExecution(x.date);
  if(!editable(x.date))throw Error("O dia está finalizado.");
  if(!["pending","progress","done","notdone"].includes(status))throw Error("Status inválido.");
  const minutes=optionalMin(actualMin);
@@ -709,7 +714,7 @@ function homePanel(){
     '<div class="study-daily-label"><strong class="study-daily-subject" title="'+A("Sessão "+number+" · "+label)+'">'+E(label)+'</strong>'+
     '<small class="study-session-meta"><span class="study-session-status is-'+phase+'"><span aria-hidden="true">'+(phase==="pending"?"·":symbols[phase])+'</span> '+E(names[phase])+'</span>'+(cycleLabel?'<span class="study-session-cycle">'+E(cycleLabel)+'</span>':"")+(meta?'<span class="study-session-time">'+E(meta)+'</span>':"")+'</small></div><div class="study-daily-controls">'+(!blocked(date)?
     '<span class="study-control-pin">'+(window.OrbitaStage8?.indicatorFor?.({kind:"session",id:x.id,status:x.status,discipline:x.discipline,cycleId:x.cycleId})||"")+'</span><span class="study-control-timer" data-s7-slot="timer" data-id="'+A(x.id)+'"></span>'+
-    completion+'<button class="btn small ghost" data-s3="recordSession" data-id="'+A(x.id)+'" title="Registrar estudo" aria-label="Registrar estudo">'+glyph("record")+' Registrar</button><span class="study-control-menu" data-s7-slot="manage" data-id="'+A(x.id)+'"></span>':
+    (date<=day()?completion:' '+(["done","notdone"].includes(x.status)?completion:""))+(date<=day()?'<button class="btn small ghost" data-s3="recordSession" data-id="'+A(x.id)+'" title="Registrar estudo" aria-label="Registrar estudo">'+glyph("record")+' Registrar</button><span class="study-control-menu" data-s7-slot="manage" data-id="'+A(x.id)+'"></span>':""):
     '<span class="status" title="Dia fechado" aria-label="Dia fechado">🔒</span>')+'</div></div>';
  }).join("");
  const body=groups.length?'<div class="study-daily-group study-daily-queue"><div class="study-daily-cycle-summaries">'+cycleSummary+'</div><div class="study-daily-list" data-home-queue>'+entries+'</div></div>':'<div class="study-daily-empty"><p class="note">Sem sessões planejadas.</p></div>';
@@ -1134,6 +1139,7 @@ function updateSessionChoices(){
 }
 function quickStudyStatusModal(id){
  const x=session(id);if(!x||x.archived)throw Error("Sessão não encontrada.");
+ assertStudyExecution(x.date);
  if(blocked(x.date))throw Error("Dia finalizado: histórico protegido.");
  modal("Situação da sessão",'<div class="section-stack"><p class="note">'+E(plannerLabel(x))+' · '+E(fmt(x.date,false))+'</p>'+
  '<div class="s3-quick-status-menu" role="group" aria-label="Escolher situação">'+
@@ -1145,6 +1151,7 @@ function quickStudyStatusModal(id){
 }
 function recordModal(id){
  const x=session(id);if(!x)return;
+ assertStudyExecution(x.date);
  modal("Registrar estudo",'<form id="s3-record" class="section-stack"><input name="id" value="'+A(id)+'" type="hidden"><p class="note">'+E(x.discipline)+' · '+E(fmt(x.date,false))+'</p><div class="field"><label>Situação</label><select name="status"><option value="pending" '+(x.status==="pending"?"selected":"")+'>Pendente</option><option value="progress" '+(x.status==="progress"?"selected":"")+'>Em andamento / parcial</option><option value="done" '+(x.status==="done"?"selected":"")+'>Concluída</option><option value="notdone" '+(x.status==="notdone"?"selected":"")+'>Não realizada</option></select><small>Não realizada não soma tempo nem avança o ciclo.</small></div>'+
  '<div class="form-grid">'+field("Tempo efetivo (minutos, opcional)","actualMin",x.actualMin??"","number",'min="1" max="1440" placeholder="Não inferir do previsto"')+
  field("Hora real de início (opcional)","actualTime",x.actualTime||"","time")+'</div>'+
@@ -1278,7 +1285,7 @@ const actions={
  quickDone(el){
   if(location.hash!=="#inicio")return notify("Conclua e desfaça sessões somente na tela Início.");
   const x=session(el.dataset.id);if(!x)return;
-  try{setSessionStatus(x.id,x.status==="done"?"pending":"done",x.actualMin,x.actualTime);save();render();notify("Registro atualizado.");}catch(err){notify(err.message);}
+  try{const resetFuture=x.date>day()&&x.status==="done";setSessionStatus(x.id,x.status==="done"?"pending":"done",resetFuture?null:x.actualMin,resetFuture?"":x.actualTime);save();render();notify("Registro atualizado.");}catch(err){notify(err.message);}
  },
  deleteSession(el){const x=session(el.dataset.id);if(!x)return;ask("Excluir sessão","O registro será removido apenas se o dia ainda estiver aberto e não houver etapas posteriores que dependam dele.","confirmDeleteSession",'data-id="'+A(x.id)+'"');},
  confirmDeleteSession(el){try{deleteSession(el.dataset.id);save();close();render();notify("Sessão excluída.");}catch(err){notify(err.message);}},
@@ -1370,6 +1377,7 @@ function submission(id,data){
  if(correct!==null&&(questions===null||correct>questions))throw Error("Informe primeiro o total de questões; acertos não podem exceder o total.");
  if(quality!==null&&(!Number.isInteger(quality)||quality<1||quality>5))throw Error("Qualidade percebida inválida.");
  const requested=String(data.get("status"));
+ const target=session(String(data.get("id")));if(!target)throw Error("Sessão não encontrada.");assertStudyExecution(target.date);
  if(requested==="notdone"&&(questions!==null||correct!==null||quality!==null))throw Error("Sessão não realizada não deve conter resultados de estudo.");
  const x=setSessionStatus(String(data.get("id")),requested,data.get("actualMin"),String(data.get("actualTime")||""));
  window.OrbitaStage7?.inspect?.syncManualRecord?.(x.id,x.actualMin);
@@ -1538,6 +1546,6 @@ document.addEventListener("pointerup",ev=>{
 document.addEventListener("pointercancel",ev=>{if(homeDrag?.pointer===ev.pointerId)homeDragClear();});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&homeDrag)homeDragClear();});
 window.addEventListener?.("blur",homeDragClear);
-window.OrbitaStage3={release:"20261210-v6-15-lembretes",decorate,area,dismissOverlay:()=>closeStudyPlanMenu(true),section:()=>screen,inspect:{get model(){return db},mobilePlanDrop,commandSession(date,minutes){if(blocked(date))return false;sessionModal(null,"","supplement",date);const field=document.querySelector?.('#s3-session [name="plannedMin"]');if(field)field.value=String(minutes);return true;},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,undoableStructure,hasUnfiled,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,openFolderPlanner,visiblePlanEntries,cycleFolderOptions,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
+window.OrbitaStage3={release:"20261210-v6-16-sessoes-futuras",decorate,area,dismissOverlay:()=>closeStudyPlanMenu(true),section:()=>screen,inspect:{get model(){return db},mobilePlanDrop,commandSession(date,minutes){if(blocked(date))return false;sessionModal(null,"","supplement",date);const field=document.querySelector?.('#s3-session [name="plannedMin"]');if(field)field.value=String(minutes);return true;},saveFolder,archiveFolder,deleteFolder,folderDeletionPreview,cycleProtection,structureTransaction,undoableStructure,hasUnfiled,normalizedFolder,inStudyFolder,folderChoices,readFolderFilter,rememberFolderFilter,openFolderPlanner,visiblePlanEntries,cycleFolderOptions,moveCycle,moveFolder,reorderStudySubject,copyTopicStructure,copySubjectStructure,copyCycleStructure,copyFolder,setCycleState,folder,folderOf,orgCycles,saveCycle,saveSubject,pauseSubject,archiveSubject,reorderSubject,saveMethod,addSessions,addBatchSessions,planValidate,planCreate,planEdit,planDelete,planMove,planCopyOne,planBulk,planCopyRange,planSaveTemplate,planApplyTemplate,planUndo,planWeekStart,canPreviousStudyWeek,planDayEntries,homeMovable,homeMove,promotePending,sessionOrdinal,sessionModeLabel,rotationPreview,plannerLabel,updateSession,setSessionStatus,deleteSession,progression,cycleState,stepSessions,requiredSessions,summarize,loadFor,cycleProgress,subject,cycle,session,actions,submission}};
 render();
 })();
