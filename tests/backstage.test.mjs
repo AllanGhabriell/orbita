@@ -46,7 +46,7 @@ C.state.settings.seasonal={};currentDay="2026-12-25";C.state.date=currentDay;C.s
 C.state.timing.active=null;C.state.settings.motion=false;rendered.length=0;t.home("inicio");assert.ok(!rendered.join("").includes("s4-festival-christmas"));
 t.home("perfil");assert.equal(view.dataset.festival,undefined);
 
-assert.equal(t.narrative.length,33);assert.equal(Object.keys(t.narrativeFestivals).length,17);
+assert.equal(t.narrative.length,33);assert.equal(Object.keys(t.narrativeFestivals).length,18);
 t.reset();C.state.settings.motion=true;C.state.settings.seasonal={};const lines=t.narrative[0].lines,id="daily-v2-2026-11-29-aposta",cap="Bastidores";
 assert.equal(t.record(id,lines,cap).shown,0);
 assert.ok(t.chat(lines,id,{play:true}).includes('data-story-index="0"')&&t.chat(lines,id,{play:true}).includes("s4-backstage-typing"));
@@ -93,7 +93,7 @@ const notice=make();currentDay="2026-12-01";C.state.settings={motion:false};cons
 const fresh=make();fresh.reset();C.state.settings={motion:false};C.preferenceSection="about";
 assert.equal(fresh.narrative.length,33);
 assert.equal(fresh.narrativeRare.size,6);
-assert.equal(Object.keys(fresh.narrativeFestivals).length,17);
+assert.equal(Object.keys(fresh.narrativeFestivals).length,18);
 assert.equal(new Set(fresh.narrative.map(x=>x.id)).size,33);
 for(const scene of fresh.narrative){assert.ok(scene.lines.length>=15&&scene.lines.length<=80,scene.title);assert.ok(scene.lines.every(([p,v])=>["gentle","firm","strict","hard"].includes(p)&&v.trim()));}
 assert.ok(fresh.narrative.some(x=>x.lines.length>=30));
@@ -236,3 +236,38 @@ assert.equal(visual.attachment("daily-v2-2026-12-10-foto","hard",imgGroup.lines[
 assert.equal(visual.attachment("daily-v2-2026-12-10-other","gentle",imgGroup.lines[0][1]),"");
 assert.equal(Object.keys(visual.images).length,3);
 console.log("6.21: anexos pontuais, histórico, leitura progressiva e preservação da memória.");
+
+
+// 6.22 — O debate cultural não modifica o calendário operacional ou o histórico.
+const cultural=make();cultural.reset();C.state.settings={motion:false};C.preferenceSection="about";
+currentDay="2027-04-15";
+const anime=cultural.conversation(currentDay);
+assert.equal(anime.id,"festival-v2-2027-04-15-anime");
+assert.equal(anime.title,"O debate dos quatro — Dia do Anime");
+assert.equal(anime.lines.length,78);
+assert.equal(new Set(anime.lines.map(([p])=>p)).size,4);
+for(const [profile,word] of [["gentle","Naruto"],["firm","One Piece"],["strict","Bleach"],["hard","Dragon Ball"]])assert.ok(anime.lines.some(([p,t])=>p===profile&&t.includes(word)));
+assert.equal(cultural.current().id,anime.id);
+assert.equal(cultural.dates(currentDay).some(x=>x.id==="anime"),false,"sem alterações no calendário de Início");
+assert.equal(cultural.conversation("2028-04-15").item.id,"anime");
+assert.equal(cultural.conversation("2027-04-14"),null);
+assert.equal(cultural.conversation("2027-04-16"),null);
+C.state.settings.seasonal={voices:false};assert.equal(cultural.conversation(currentDay),null);
+C.state.settings.seasonal={occasions:{anime:{enabled:false}}};assert.equal(cultural.conversation(currentDay),null);
+C.state.settings.seasonal={};assert.ok(cultural.about().includes("O debate dos quatro"));
+assert.equal(cultural.memory().stories[anime.id].shown,78);
+assert.equal(cultural.rememberRead(anime.id),true);
+assert.equal(make().memory().stories[anime.id].shown,78);
+currentDay="2027-04-16";assert.ok(cultural.history("other").includes(anime.id));
+assert.equal(cultural.narrative.length,33);
+assert.equal(Object.keys(cultural.narrativeFestivals).length,18);
+const referenceIds=["biblioteca","musica","amizade","xadrez","torneio","jornal"];
+for(const id of referenceIds)assert.ok(cultural.narrative.some(x=>x.id===id));
+assert.equal(cultural.narrative.find(x=>x.id==="biblioteca").lines.length,20);
+assert.equal(cultural.narrative.find(x=>x.id==="jornal").lines.length,42);
+const historic="daily-v2-2027-04-10-biblioteca";
+const original=[["gentle","Eu separei os livros que têm capas bonitas."]];
+cultural.record(historic,original,"A biblioteca dos quatro");cultural.reveal(historic,1);
+assert.deepEqual(make().memory().stories[historic].lines,original);
+assert.equal(make().memory().stories[historic].shown,1);
+console.log("6.22: debate, data cultural, preferências, progresso e preservação do histórico.");
