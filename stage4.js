@@ -2877,6 +2877,8 @@ function setSilentDot(node,show,label){
  }
 }
 function updateSilentDots(){
+ // Initializa e higieniza a memória mesmo quando avisos estiverem desativados.
+ backstageState();pruneBackstageRead();
  const mentor=mentorUnread(),backstage=backstageUnread();
  for(const node of document.querySelectorAll?.('[data-nav="perfil"],.orb-area-tabs [data-s4="mentorOpen"]')||[])setSilentDot(node,mentor,"Orientações não consultadas");
  for(const node of document.querySelectorAll?.('[data-nav="configuracoes"],.orb-area-tabs [data-pref-section="about"]')||[])setSilentDot(node,backstage,"Nova conversa nos bastidores");
