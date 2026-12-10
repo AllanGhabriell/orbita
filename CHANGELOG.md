@@ -1,5 +1,11 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.25 — Trilhas integradas ao especial (beta)
+
+- Três faixas hospedadas, requisitadas sob demanda durante o especial; sem upload, pacote, teste de áudio ou ajuste de volume pelo usuário.
+- Som ligado por padrão após gesto de reprodução, volume fixo, velocidade de leitura preservada; falha de áudio não impede a narrativa.
+- Histórico, progresso, demais áreas e dados locais preservados.
+
 ## 6.24 — Especial interativo (beta)
 - Seis capítulos com desbloqueio sequencial, replay, avanço manual e controles compactos; ritmo após cada mensagem e velocidade ajustável de 0,5× a 2×.
 - Seis interações narrativas em momentos decisivos; trilha ambiente e duas trilhas especiais, som ligado por padrão e teste de áudio. Importação única do pacote local das três músicas, persistência IndexedDB, liberação dos recursos ao sair. Nenhum áudio distribuído no site.
