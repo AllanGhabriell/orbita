@@ -6,7 +6,7 @@ assert.ok(!block.includes("function weeklyBackstage"));assert.ok(!block.includes
 let currentDay="2026-12-01";
 const storage=new Map(),C={state:{settings:{}},preferenceSection:"about"},today=()=>currentDay,parse=d=>new Date(d+"T12:00:00"),add=(d,n)=>{const v=parse(d);v.setDate(v.getDate()+n);return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0")},esc=v=>String(v).replaceAll("<","&lt;");
 const rendered=[],header={insertAdjacentHTML:(p,s)=>rendered.push(s)},view={dataset:{},querySelector:()=>header};
-const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {admission:backstageAdmission,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup,occasions:seasonalOccasions,attachment:backstageAttachment,images:backstageImages,entry:backstageEntry,egg:backstageEgg,daily:dailyBackstage,narrative:narrativeEpisodes,narrativeRare,narrativeFestivals,cleanDaily:cleanDailyNarrative,current:currentBackstage,unread:backstageUnread,rememberRead:rememberBackstageRead,about:aboutBackstage,mentor:ev.mentor};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
+const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {bleach:{id:bleachId,lines:bleachLines,cues:bleachCues,segments:bleachSegments,delay:bleachDelay,chat:bleachChat,panel:bleachPanel,isBleach},admission:backstageAdmission,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup,occasions:seasonalOccasions,attachment:backstageAttachment,images:backstageImages,entry:backstageEntry,egg:backstageEgg,daily:dailyBackstage,narrative:narrativeEpisodes,narrativeRare,narrativeFestivals,cleanDaily:cleanDailyNarrative,current:currentBackstage,unread:backstageUnread,rememberRead:rememberBackstageRead,about:aboutBackstage,mentor:ev.mentor};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
 const t=make();
 assert.equal(t.section("inicio"),"");assert.equal(t.section("planejamento"),"");assert.equal(t.section("configuracoes"),"about");C.preferenceSection="mentor";assert.equal(t.section("configuracoes"),"mentor");
 assert.ok(t.chat(t.narrative[0].lines,"x").includes("s4-backstage-bubble"));assert.ok(!t.chat(t.narrative[0].lines,"x").includes("<button"));
@@ -271,3 +271,42 @@ cultural.record(historic,original,"A biblioteca dos quatro");cultural.reveal(his
 assert.deepEqual(make().memory().stories[historic].lines,original);
 assert.equal(make().memory().stories[historic].shown,1);
 console.log("6.22: debate, data cultural, preferências, progresso e preservação do histórico.");
+
+
+// 6.23 — Beta independente do sorteio diário e das regras acadêmicas.
+const special=make();special.reset();C.preferenceSection="about";C.state.settings={motion:true};currentDay="2026-12-10";
+const b=special.bleach;
+assert.equal(b.lines.length,190);
+assert.equal(b.lines.filter(([p,t])=>p==="scene"&&/^[IVX]+ — /.test(t)).length,6);
+assert.equal(new Set(b.lines.map(x=>x[0])).size,5);
+assert.ok(b.lines.every(([p,t])=>["gentle","firm","strict","hard","scene"].includes(p)&&t.trim()));
+assert.ok(Object.keys(b.cues).length>=20);
+assert.ok(Object.keys(b.cues).every(x=>Number(x)<b.lines.length));
+assert.ok(b.cues[b.lines.findIndex(x=>x[1]==="Senbonzakura Kageyoshi.")].fx==="petals");
+assert.deepEqual(b.segments.map(x=>x.track),["sad","hero"]);
+for(const seg of b.segments){assert.ok(seg.from<seg.to&&seg.to<=b.lines.length);let ms=0;for(let i=seg.from;i<seg.to;i++)ms+=b.delay(i,b.lines[i][1])+180;assert.ok(Math.abs(ms-60000)<100);}
+const beforeBeta=JSON.stringify(C.state);
+assert.ok(special.about().includes("Especial experimental"));
+assert.ok(!special.current().id.includes("bleach"));
+assert.ok(b.panel().includes("Reproduzir / retomar"));
+assert.ok(b.panel().includes('data-bleach-track="hero"'));
+assert.ok(b.panel().includes('data-bleach-track="sad"'));
+assert.ok(b.chat(b.lines,b.id,"Especial",0,true).includes("s4-bleach-live"));
+assert.ok(b.chat(b.lines,b.id,"Especial",b.lines.length).includes("Implacável Zaraki"));
+assert.ok(b.chat(b.lines,b.id,"Especial",b.lines.length).includes("Exigente Kuchiki"));
+assert.ok(b.chat(b.lines,b.id,"Especial",b.lines.length).includes("Equilibrado Kyōraku"));
+assert.ok(b.chat(b.lines,b.id,"Especial",b.lines.length).includes("Compreensivo Ukitake"));
+assert.ok(b.chat(b.lines,b.id,"Especial",b.lines.length).includes("s4-bleach-narration"));
+special.reveal(b.id,137);
+const resumed=make();assert.equal(resumed.memory().stories[b.id].lines.length,190);
+assert.equal(resumed.memory().stories[b.id].shown,137);
+assert.ok(resumed.history("ordinary").includes(b.id));
+assert.ok(resumed.chat(b.lines,"history-"+b.id,{caption:"Especial"}).includes("s4-bleach-chat"));
+assert.ok(!resumed.chat(b.lines,"history-"+b.id,{caption:"Especial"}).includes("s4-bleach-live"));
+special.reveal(b.id,190);assert.equal(make().memory().stories[b.id].shown,190);
+assert.equal(JSON.stringify(C.state),beforeBeta);
+assert.ok(source.includes("URL.createObjectURL(file)"));
+assert.ok(source.includes("bleachAudio?.pause()"));
+assert.ok(source.includes('document.hidden)stopBackstagePlayback()'));
+assert.ok(source.includes('if(!storyMotion())return;box.dataset.bleachFx'));
+console.log("6.23: roteiro longo, marcações, duração, renderização, persistência e escopo.");
