@@ -1,5 +1,9 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.21 — Imagens ocasionais nos Bastidores
+- Três ilustrações SVG autorais em dois episódios, como anexos enviados pelo Compreensivo, com ampliação e cache offline.
+- Preservação da memória, dos índices de mensagem e do histórico; demais episódios seguem apenas em texto.
+
 ## 6.20 — Imersão narrativa dos Bastidores
 - Revisão das falas que negavam a realidade do universo; robôs conscientes de sua natureza, sem metalinguagem habitual.
 - Encontro excepcional de quarta parede por entradas distintas em Sobre, sem avisos ou repetição após conclusão.
