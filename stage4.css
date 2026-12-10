@@ -606,3 +606,6 @@ body.motion-off .s4-seasonal-preview-motion{animation:none}
 .s4-backstage-panel .s4-backstage-controls{display:flex;justify-content:flex-end;margin-top:5px}
 .s4-backstage-panel .s4-backstage-controls button[hidden]{display:none}
 @media(max-width:540px){.s4-backstage-panel .s4-backstage-thread{max-height:clamp(300px,60dvh,540px);gap:9px}.s4-backstage-panel .s4-backstage-bubble{padding:8px 10px;font-size:14px}.s4-backstage-panel .s4-backstage-controls button{min-height:40px}}
+
+/* Anexos ocasionais dos Bastidores; dimensão reservada evita saltos na leitura. */
+.s4-backstage-attachment{display:block;width:min(100%,340px);margin-top:8px;padding:0;background:none;border:1px solid var(--border);border-radius:9px;overflow:hidden;cursor:zoom-in;text-align:left;line-height:0}.s4-backstage-attachment img{display:block;width:100%;height:auto;aspect-ratio:640/450;object-fit:contain;background:#fffaf0}.s4-backstage-attachment:focus-visible{outline:2px solid var(--speaker);outline-offset:3px}.s4-backstage-enlarged{display:block;width:100%;max-height:68dvh;object-fit:contain;border-radius:10px;background:#fffaf0;margin:auto}
