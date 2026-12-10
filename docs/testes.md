@@ -18,7 +18,7 @@ Usar node --check nos scripts efetivamente alterados. Asserção simulada não s
 | Estudos/pastas | stage3, study-real, study-folders, folder-integration, browser-study-folders, browser-folder-integration, browser-folder-context, browser-study-queue |
 | Cronômetro/retificação | stage7, browser-timer, study-correction, correction-integration, browser-study-correction, session-history |
 | Perfil/estatísticas | profile-chart, browser-profile, browser-area-sections |
-| Orientador | stage4, mentor-live, mentor-longitudinal, boss-personality, browser-boss-personality, backstage (inclui repertório diário, raros, continuidade, memória legada e datas especiais) |
+| Orientador | stage4, mentor-live, mentor-longitudinal, boss-personality, browser-boss-personality, browser-backstage-images, backstage (inclui repertório diário, raros, continuidade, memória legada e datas especiais) |
 | Mural | stage8, browser-reminder-anchor, browser-reminder-images, browser-reminder-conversion-date, browser-mural-shortcuts |
 | Organizar/menus | stage11, browser-organize, browser-compact-menus |
 | Mobile/tema | mobile-adaptive, mobile-layout, browser-mobile-adaptive, browser-mobile-light, browser-light-theme |

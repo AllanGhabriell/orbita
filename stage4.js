@@ -1288,12 +1288,32 @@ function storyDelay(p,text){
  return Math.max(350,Math.min(2200,base+Math.sqrt(String(text).length)*tempo*3));
 }
 function storyMotion(){return C.state.settings?.motion!==false&&!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;}
-function backstageMessage(p,t,i,hidden=false,grouped=false){return '<div class="s4-backstage-message'+(grouped?' s4-backstage-grouped':'')+'" data-story-index="'+i+'" style="--speaker:'+bossColors[p]+';--message-order:'+i+'"'+(hidden?' hidden':'')+'>'+bossRobot(p)+'<div class="s4-backstage-bubble">'+(grouped?'':'<strong>'+E(bossNames[p])+'</strong>')+'<p>'+E(t)+'</p></div></div>';}
+// Anexos autorais: escopo restrito a episódios e falas específicas. Os índices e registros não mudam.
+const backstageImages={
+ group:{src:"./assets/backstage/group-photo.svg",alt:"Desenho dos quatro orientadores: Compreensivo e Equilibrado à frente, Exigente atrás e Implacável de costas."},
+ revised:{src:"./assets/backstage/group-photo-revised.svg",alt:"Segunda versão da foto de grupo, com Exigente segurando a placa EU REVI ESTA FOTO."},
+ portrait:{src:"./assets/backstage/portrait-commander.svg",alt:"Retrato do Implacável com olhos severos, sorriso em linha horizontal e moldura de corações."}
+};
+function backstageAttachment(id,p,t){
+ if(p!=="gentle")return "";
+ const episode=String(id).replace(/^history-/,"");
+ if(/^daily-v2-\d{4}-\d{2}-\d{2}-foto$/.test(episode)){
+  if(t==="Desenhei nossa foto de grupo. Eu fiquei na frente, o Equilibrado ao lado e vocês dois atrás.")return "group";
+  if(t==="Opa, temos um interessado.")return "revised";
+ }
+ if(/^daily-v2-\d{4}-\d{2}-\d{2}-desenho$/.test(episode)&&t==="Eu fiz ele sorrindo.")return "portrait";
+ return "";
+}
+function backstageImageMarkup(key){
+ const image=Object.hasOwn(backstageImages,key)?backstageImages[key]:null;
+ return image?'<button type="button" class="s4-backstage-attachment" data-s4="backstageImage" data-image="'+A(key)+'" aria-label="Ampliar imagem: '+A(image.alt)+'"><img src="'+A(image.src)+'" alt="'+A(image.alt)+'" width="640" height="450" loading="lazy" decoding="async"></button>':"";
+}
+function backstageMessage(p,t,i,hidden=false,grouped=false,attachment=""){return '<div class="s4-backstage-message'+(grouped?' s4-backstage-grouped':'')+'" data-story-index="'+i+'" style="--speaker:'+bossColors[p]+';--message-order:'+i+'"'+(hidden?' hidden':'')+'>'+bossRobot(p)+'<div class="s4-backstage-bubble">'+(grouped?'':'<strong>'+E(bossNames[p])+'</strong>')+'<p>'+E(t)+'</p>'+backstageImageMarkup(attachment)+'</div></div>';}
 function backstageChat(lines,id,{animate=false,caption="Bastidores",play=false}={}){
  if(!lines?.length)return "";
  let shown=lines.length,motion=animate&&storyMotion();
  if(play){const r=storyRecord(id,lines,caption);lines=r.lines;caption=r.caption;if(!storyMotion())storyReveal(id,lines.length);shown=r.shown;motion=false;}
- return '<section class="s4-backstage-chat'+(motion?' s4-backstage-motion':'')+(play?' s4-backstage-live':'')+'" data-backstage="'+A(id)+'" aria-label="'+A(caption)+'"><div class="s4-backstage-head"><strong>'+E(caption)+'</strong><small>Conversa entre orientadores</small></div><div class="s4-backstage-thread" role="region" aria-label="Mensagens" tabindex="0">'+lines.map(([p,t],i)=>backstageMessage(p,t,i,i>=shown,i>0&&lines[i-1][0]===p)).join("")+(play?'<div class="s4-backstage-typing" role="status" aria-live="polite" hidden></div>':'')+'</div></section>';
+ return '<section class="s4-backstage-chat'+(motion?' s4-backstage-motion':'')+(play?' s4-backstage-live':'')+'" data-backstage="'+A(id)+'" aria-label="'+A(caption)+'"><div class="s4-backstage-head"><strong>'+E(caption)+'</strong><small>Conversa entre orientadores</small></div><div class="s4-backstage-thread" role="region" aria-label="Mensagens" tabindex="0">'+lines.map(([p,t],i)=>backstageMessage(p,t,i,i>=shown,i>0&&lines[i-1][0]===p,backstageAttachment(id,p,t))).join("")+(play?'<div class="s4-backstage-typing" role="status" aria-live="polite" hidden></div>':'')+'</div></section>';
 }
 let backstagePlayback=null,backstageScrolls=new Map();
 function stopBackstagePlayback(){
@@ -1322,7 +1342,7 @@ function startBackstagePlayback(route){
   if(r.shown>=r.lines.length){finish();return;}
   const index=r.shown,[profile,text]=r.lines[index];
   typing.style.setProperty("--speaker",bossColors[profile]);
-  typing.innerHTML=bossRobot(profile)+'<div><span>'+E(bossNames[profile])+' está digitando</span><span class="s4-typing-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>';
+  typing.innerHTML=bossRobot(profile)+'<div><span>'+E(bossNames[profile])+(backstageAttachment(id,profile,text)?' está enviando uma imagem':' está digitando')+'</span><span class="s4-typing-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>';
   typing.hidden=false;follow();
   p.timer=window.setTimeout?.(()=>{if(!valid())return;typing.hidden=true;typing.innerHTML="";if(messages[index]){messages[index].hidden=false;messages[index].classList.add("s4-message-arrive");}storyReveal(id,index+1);follow();p.timer=window.setTimeout?.(step,180);},storyDelay(profile,text));
  }
@@ -2777,6 +2797,11 @@ function confirmSubmit(data){
  showFinishedFeedback([date]);window.OrbitaStage7?.inspect?.playEffect?.("day");
 }
 const actions={
+ backstageImage(b){
+  if(C.preferenceSection!=="about")return;
+  const key=b.dataset.image,image=Object.hasOwn(backstageImages,key)?backstageImages[key]:null;if(!image)return;
+  C.openModal("Imagem dos Bastidores",'<img class="s4-backstage-enlarged" src="'+A(image.src)+'" alt="'+A(image.alt)+'">','<button type="button" class="btn ghost" data-action="closeModal">Fechar</button>');
+ },
  backstageRevealAll(){if(C.preferenceSection==="about"&&backstagePlayback?.finish)backstagePlayback.finish();},
  historyDetail(b){openHistoryDetail(b.dataset.date,b.dataset.id);},
  historyFilters(b){historyFiltersOpen=!historyFiltersOpen;const el=$("s4-history-filters");if(el)el.hidden=!historyFiltersOpen;b.setAttribute("aria-expanded",String(historyFiltersOpen));},
@@ -2936,7 +2961,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden){updateSil
 window.OrbitaStage4={decorate,section:()=>evolutionSection,afterRender(route){
  rememberDayContext();bossAppearance();seasonalHome(route);startBackstagePlayback(route);
  updateSilentDots();observeConsultations();
-},inspect:{get model(){return ev},dayClassification,recordedStudy,extraRest,rememberDayContext,neglectedSubjects,seasonal:{dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,home:seasonalHome,label:seasonalLabelMarkup,resetStory,storyEncounter},backstage:{entry:backstageEntry,egg:backstageEgg,daily:dailyBackstage,narrative:narrativeEpisodes,current:currentBackstage,rare:narrativeRare,seasonal:narrativeFestivals,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,admission:backstageAdmission,intro:bossIntro,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,sessionRhythm,rhythmRows,coachingObservation,chooseCoaching,rememberCoaching,rhythmGrade,narrativePace,narrativeFor,dailyMentorEvent,overallMentorEvent,trajectoryGrade,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,correctionIndex,studyCorrection,effectiveStudy,correctedSnapshot,writeStudyCorrection,correctionRows,correctionPanel,historyQuery,historyTimes,historyDetail,openHistoryDetail,statsBounds,statsData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,consultationDue,groupFeedback,feedbackIds,recordFeedbackRead,feedbackNarrative,backstageUnread,rememberBackstageRead,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
+},inspect:{get model(){return ev},dayClassification,recordedStudy,extraRest,rememberDayContext,neglectedSubjects,seasonal:{dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,home:seasonalHome,label:seasonalLabelMarkup,resetStory,storyEncounter},backstage:{attachment:backstageAttachment,images:backstageImages,entry:backstageEntry,egg:backstageEgg,daily:dailyBackstage,narrative:narrativeEpisodes,current:currentBackstage,rare:narrativeRare,seasonal:narrativeFestivals,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,admission:backstageAdmission,intro:bossIntro,chat:backstageChat,transition:transitionBackstage,section:backstageSection},bossAppearance,bossFlare,hardActive,bossRobot,comparisonRows,commandCandidate,commandEventTick,awardCommandReward,frameChoice,frameOptions,selectQuote,rememberQuote,quoteCount:()=>allMentorQuotes.length,evaluationMode,originalRating,currentRating,displayRating,periodGrade,setBoss,requestBoss,profileForDate,datedRating,bossRecurring,recommendBoss,finishBossOperation,reviewTone,visualSummary,studyCredit,dailyModel,sessionRhythm,rhythmRows,coachingObservation,chooseCoaching,rememberCoaching,rhythmGrade,narrativePace,narrativeFor,dailyMentorEvent,overallMentorEvent,trajectoryGrade,habitPattern,habitContext,studyTrend,assessTasks,mentorWeek,mentorOverall,mentorRows,mentorPeriod,restContext,mentorVisualData,mentorCommunication,weeklyStudyInsights,loadAssessment,taskAssessment,habitAssessment,capture,finalize,isClosed,dayState,dailyCounts,periodData,correctionIndex,studyCorrection,effectiveStudy,correctedSnapshot,writeStudyCorrection,correctionRows,correctionPanel,historyQuery,historyTimes,historyDetail,openHistoryDetail,statsBounds,statsData,timeSeries,studyTrendChart,pendingDates,dayHasMovement,finalizeBatch,sampleLevel,guidance,mentorAnalysis,mentorUnread,mentorUnreadCount,mentorNoticeEligible,consultationDue,groupFeedback,feedbackIds,recordFeedbackRead,feedbackNarrative,backstageUnread,rememberBackstageRead,mentorPanel,reminderEligible,lastStudyDayOfWeek,actions}};
 finishBossOperation();
 C.render();
 })();
