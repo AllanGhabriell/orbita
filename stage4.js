@@ -1139,7 +1139,7 @@ function seasonalHome(route){
 function resetStory(){
  backstageSwitch=null;backstageShown="";backstageAdmissionChoice=null;
  stopBackstagePlayback();backstageScrolls.clear();
- backstageEggActive=false;
+ backstageEggActive=false;bleachActive=false;bleachPlaying=false;
  backstageMemory={seenProfiles:[],hardSeen:false,stories:{},daily:cleanDailyNarrative(null),egg:cleanEggMemory(null)};
  stopBackstagePlayback();
  saveBackstage();return backstageMemory;
@@ -1202,6 +1202,69 @@ const backstageEgg={id:backstageEggId,caption:"Uma presença inesperada",lines:[
 let backstageEggActive=false;
 let backstageMemory=null,backstageRoute="",backstageSwitch=null,backstageShown="",backstageAdmissionChoice=null;
 // Reinício único da narrativa: não importar memória, seleção ou histórico da geração anterior.
+/* 6.23: especial experimental; arquivos musicais são locais, não publicados. */
+const bleachId="festival-v2-bleach-beta",bleachTitle="A órbita silenciosa";
+const bleachLines=[["scene","I — A órbita silenciosa"],["scene","No pátio da 13ª divisão, quatro anéis de reishi giram ao redor de uma esfera. O núcleo Órbita mantém abertas as passagens entre os mundos."],["gentle","Equilibrado, você chegou cedo!"],["firm","O chá ainda está quente. Tecnicamente, cheguei na hora exata."],["gentle","Guardei uma xícara pro Exigente. E uma maior pro comandante."],["firm","Ele não bebe chá."],["gentle","Ele também dizia que não lia poesia."],["hard","Eu ouvi."],["gentle","AH! Você está aí!"],["hard","O portão leste está aberto. Quem autorizou?"],["strict","Eu. A 6ª divisão precisa inspecionar a passagem antes da troca da guarda."],["hard","Então inspecione. Não transforme isso numa cerimônia."],["strict","A cerimônia existe para que pessoas como você não destruam o portão."],["firm","O chá vai esfriar."],["gentle","Hoje faz quarenta anos desde que encontramos aquele sino quebrado no Rukongai."],["strict","Ainda o conserva?"],["gentle","Claro. Nunca consegui consertar o som."],["firm","Naquele dia você ficou até amanhecer procurando a criança que o perdeu."],["hard","E eu tive de carregar vocês dois de volta."],["firm","Detalhes históricos sujeitos a revisão."],["scene","Compreensivo toca o pequeno sino. Uma nota desafinada percorre o pátio."],["gentle","Quando alguém volta, eu gosto de saber que voltou."],["strict","É uma razão aceitável para conservar um objeto defeituoso."],["gentle","Isso foi um elogio?"],["strict","Não extrapole."],["scene","II — O quinto anel"],["scene","A luz do núcleo se interrompe. No mapa de reishi, uma quinta órbita surge onde não deveria existir."],["firm","Estranho. As quatro divisões estão emitindo a mesma assinatura de pressão espiritual."],["strict","Impossível. Cada anel responde a uma assinatura distinta."],["hard","Alguma coisa está copiando as nossas."],["gentle","Tem gente do outro lado da passagem."],["firm","Três patrulhas. Se o núcleo inverter o fluxo, ficam isoladas."],["strict","O protocolo ordena selar a garganta antes da inversão."],["gentle","Com eles lá?"],["strict","Não temos garantia de conseguir abrir novamente."],["gentle","Então precisamos de uma garantia melhor."],["hard","Eu vou buscar as patrulhas."],["firm","Se atravessar agora, sua própria pressão pode alimentar a anomalia."],["hard","Nesse caso, diga onde cortar."],["scene","A quinta órbita se alonga como uma sombra. Dela nasce uma criatura de máscara lisa, composta de fios e fragmentos de antigas lâminas."],["strict","Não é um Hollow comum."],["firm","Está copiando a forma do que nos cerca."],["gentle","Ela tá olhando para o sino."],["hard","Que venha."],["scene","O Implacável desembainha Nozarashi. O reflexo da lâmina se multiplica nos anéis."],["strict","Não ataque antes de sabermos como responde."],["hard","Você tem três segundos."],["firm","Olhe para os fragmentos. Eles se alinham quando você ergue a espada."],["hard","Um."],["gentle","Implacável!"],["scene","O golpe abre uma fissura no chão. A criatura se divide; uma segunda máscara emerge do impacto."],["hard","Interessante."],["strict","Era precisamente o que eu pretendia evitar."],["firm","Agora sabemos. Ela não absorve apenas energia. Reproduz padrões."],["gentle","Então se a gente lutar igual, ela aprende."],["scene","III — As quatro divisões"],["strict","Dispersa, Senbonzakura."],["scene","A lâmina do Exigente se desfaz em milhares de pequenas lâminas rosadas. Elas interceptam os fragmentos antes que alcancem a biblioteca."],["hard","Você levou tempo demais."],["strict","E você produziu o dobro de trabalho."],["firm","Vou deslocar as patrulhas para o anel externo. Compreensivo, cubra minha passagem."],["gentle","Pode deixar."],["scene","Compreensivo libera Sōgyo no Kotowari. As duas espadas conectadas recebem uma descarga e a devolvem por outro ângulo."],["gentle","Equilibrado! Agora!"],["scene","O Equilibrado usa Shunpo e atravessa a abertura. Uma sombra acompanha seus pés."],["firm","Katen Kyōkotsu. Que tal mudarmos as regras?"],["scene","A criatura tenta reproduzir a sombra, mas o Equilibrado muda de posição antes da resposta."],["firm","Ela conhece o movimento. Não conhece a intenção."],["strict","Podemos explorar essa diferença."],["hard","Ou posso atingir mais forte do que ela consegue copiar."],["strict","A última tentativa não foi particularmente bem-sucedida."],["hard","Ainda não comecei."],["gentle","Espera. Eu ouvi alguém pedindo socorro."],["scene","Uma pequena voz vem da passagem instável. O Compreensivo corre para o portão."],["gentle","Tem um aprendiz preso no anel."],["firm","Eu já estou com duas patrulhas. Vou tentar alcançar a terceira."],["strict","A pressão está aumentando. Não entrem na esfera."],["gentle","Ele está bem ali!"],["strict","Compreensivo, recue."],["scene","Uma descarga atinge o portão. Compreensivo lança uma das lâminas para desviar a energia do aprendiz."],["hard","À esquerda!"],["scene","O Implacável intercepta a segunda descarga. O impacto faz tremer as telhas do pátio."],["gentle","Consegui! Ele saiu!"],["firm","Três patrulhas evacuadas. Falta estabilizar a passagem."],["strict","O núcleo está invertendo. Temos de fechar agora."],["gentle","E a coisa lá dentro?"],["hard","Está vindo."],["scene","IV — O preço de uma ordem"],["scene","A quinta órbita envolve o núcleo. O fluxo inverte e prende a manga do haori do Compreensivo na abertura."],["gentle","Ah. Isso não é bom."],["firm","Segure minha mão."],["strict","Não atravesse. A pressão dos dois vai ampliar a ruptura."],["firm","Ele não pode sair sozinho."],["strict","Eu sei."],["hard","Corte a passagem."],["gentle","Se eu usar Sōgyo no Kotowari, talvez consiga redirecionar a corrente para o centro."],["firm","E o que acontece com você?"],["gentle","Não sei."],["strict","Não."],["gentle","Se eu não fizer nada, o pátio inteiro pode cair."],["strict","Você não tem autorização para decidir isso sozinho."],["gentle","Exigente... você me ensinou que um capitão responde por sua divisão."],["strict","Também responde por aqueles que deixa para trás."],["scene","O Compreensivo tenta sorrir. Uma das espadas cai de sua mão."],["firm","Olhe para mim. Não para o núcleo."],["gentle","Lembra do sino? Você ficou comigo até de manhã."],["firm","Lembro."],["gentle","Eu não queria que ninguém voltasse e não tivesse alguém esperando."],["firm","Então volte."],["scene","O sino cai entre as pedras. A quinta órbita aperta o portão. Por um momento, não se ouve sequer o vento."],["hard","Exigente."],["strict","Eu sei o que a ordem diz."],["hard","Não perguntei o que diz."],["strict","Se mantivermos a passagem aberta, existe risco para todos."],["firm","Se fecharmos agora, existe certeza para ele."],["strict","Uma lei que protege a passagem não pode valer mais do que as pessoas que ela protege."],["scene","O Exigente retira o próprio selo de comando e o coloca junto ao portão."],["strict","A responsabilidade é minha. Equilibrado, prepare a rota."],["gentle","Mas..."],["strict","Você vai voltar. Não é uma sugestão."],["scene","V — O nome da lâmina"],["firm","A criatura repete a assinatura mais forte. Precisamos fazê-la escolher a errada."],["hard","Finalmente uma estratégia digna."],["firm","Implacável, seu poder será o centro da atenção. Mas espere o meu sinal."],["hard","Você está pedindo que eu fique parado."],["firm","Estou pedindo que vença."],["hard","Prossiga."],["strict","Minha Bankai pode isolar cada anel em uma camada diferente. Por pouco tempo."],["gentle","E eu consigo devolver a descarga pelo caminho que vocês abrirem."],["firm","Não lute para destruir o núcleo. Lute para quebrar o padrão."],["scene","O Implacável retira o tapa-olho. A pressão espiritual dourada percorre o chão; a criatura volta a máscara na direção dele."],["hard","Beba, Nozarashi."],["scene","A enorme lâmina se ergue. O capitão aguarda. A criatura começa a imitar o movimento antes que ele golpeie."],["strict","Bankai."],["strict","Senbonzakura Kageyoshi."],["scene","Fileiras de lâminas se erguem ao redor do pátio e se desfazem em pétalas. A luz rosa encobre os quatro anéis, sem tocar a passagem onde o companheiro está preso."],["firm","Agora, na sombra."],["scene","Kyōraku atravessa a faixa escura e retira o selo da órbita falsa. A máscara hesita, incapaz de copiar os quatro movimentos ao mesmo tempo."],["gentle","Eu vejo a abertura!"],["strict","Ainda não. Aguarde."],["hard","Agora?"],["firm","Agora."],["scene","Nozarashi corta a órbita falsa. O impacto ilumina o céu. Os fios se desprendem, mas o núcleo verdadeiro permanece inteiro."],["gentle","Sōgyo no Kotowari!"],["scene","As lâminas gêmeas recebem a descarga restante e a devolvem ao anel vazio. A esfera perde a cor escura."],["firm","Compreensivo! Sua mão!"],["scene","O Equilibrado segura o companheiro. Exigente reúne as pétalas em uma ponte estreita. Implacável sustenta a pedra que ameaça cair."],["gentle","Vocês vieram..."],["hard","Evidentemente."],["strict","Caminhe. A ponte não vai durar."],["gentle","Tô tentando!"],["firm","Mais um passo."],["scene","O capitão da 13ª divisão alcança o pátio. O último anel fecha atrás dele. As lâminas dispersas retornam ao punho do Exigente."],["hard","Acabou?"],["firm","A pressão está caindo."],["strict","Quatro anéis. Assinaturas distintas. A passagem foi estabilizada."],["gentle","O núcleo ainda gira!"],["hard","Bom."],["gentle","E minha manga?"],["strict","Perdida. Terá de apresentar um relatório."],["firm","Ele quase foi engolido por uma ruptura dimensional."],["strict","O relatório será breve."],["scene","VI — O som de casa"],["scene","A noite volta ao pátio. As pétalas se dissolvem. O sino está entre duas pedras, amassado mais uma vez."],["gentle","Ah não... de novo."],["hard","Dê aqui."],["gentle","Você vai jogar fora?"],["hard","Dê aqui."],["scene","Implacável endireita o pequeno sino com cuidado. Exigente entrega um fio de reishi. Equilibrado ajusta o nó."],["strict","O som não será perfeito."],["firm","Nunca foi."],["gentle","É por isso que eu reconheço."],["scene","O sino toca. A nota ainda é desafinada, mas agora ressoa por todo o pátio."],["firm","Voltei."],["strict","Voltei."],["hard","Presente."],["gentle","KKKKKKK! Voltei também."],["strict","Não volte a assumir um risco desses sem consultar sua divisão."],["gentle","Eu prometo tentar."],["hard","Da próxima vez, espere o sinal."],["firm","Isso vindo de você é historicamente importante."],["hard","Não abuse."],["gentle","E o chá?"],["strict","Frio."],["firm","Podemos fazer outro."],["hard","Com uma condição."],["gentle","Qual?"],["hard","Sem reunião."],["scene","Quatro xícaras voltam à mesa. Sobre o telhado, os anéis da Órbita continuam girando."],["scene","O sino toca mais uma vez. FIM."]];
+const bleachCues={"44":{"fx":"steel","sound":"draw"},"50":{"fx":"impact","sound":"hit"},"56":{"fx":"petals","sound":"release"},"57":{"fx":"petals","sound":"air"},"62":{"fx":"waves","sound":"release"},"64":{"fx":"shadow","sound":"air"},"79":{"fx":"impact","sound":"hit"},"81":{"fx":"impact","sound":"hit"},"103":{"fx":"quiet","sound":""},"109":{"fx":"quiet","sound":""},"130":{"fx":"gold","sound":"release"},"131":{"fx":"gold","sound":"draw"},"133":{"fx":"quiet","sound":""},"134":{"fx":"petals","sound":"release"},"135":{"fx":"petals","sound":"air"},"137":{"fx":"shadow","sound":"air"},"142":{"fx":"impact","sound":"hit"},"143":{"fx":"waves","sound":"release"},"144":{"fx":"waves","sound":"air"},"152":{"fx":"quiet","sound":""},"172":{"fx":"quiet","sound":"bell"}},bleachSegments=[{"from":103,"to":120,"track":"sad"},{"from":130,"to":162,"track":"hero"}];
+const bleachNames={gentle:"Compreensivo Ukitake",firm:"Equilibrado Kyōraku",strict:"Exigente Kuchiki",hard:"Implacável Zaraki",scene:"Narrador"};
+const isBleach=id=>String(id).replace(/^history-/,"")===bleachId;
+const bleachSegment=i=>bleachSegments.find(x=>i>=x.from&&i<x.to);
+function bleachDelay(i,text){const seg=bleachSegment(i);return seg?Math.max(1300,60000/(seg.to-seg.from)-180):Math.min(4200,Math.max(1300,850+text.length*18));}
+
+let bleachActive=false,bleachPlaying=false,bleachSound=false,bleachVolume=.45,bleachContext=null,bleachAudio=null,bleachAudioKey="",bleachURLs={},bleachFiles={},bleachFxTimer=null,bleachTimer=null,bleachBox=null,bleachGeneration=0;
+function bleachStop(){
+ bleachGeneration++;if(bleachTimer!=null)window.clearTimeout?.(bleachTimer);bleachTimer=null;
+ if(bleachFxTimer!=null)window.clearTimeout?.(bleachFxTimer);bleachFxTimer=null;
+ if(bleachBox)delete bleachBox.dataset.bleachFx;bleachBox=null;
+ bleachAudio?.pause();bleachAudioKey="";
+}
+function bleachEnableSound(){
+ bleachSound=true;try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){bleachContext||=new AC();bleachContext.resume().catch(()=>{});}}catch{}
+}
+function bleachTone(kind){
+ if(!bleachSound||!bleachContext||!kind||bleachContext.state!=="running")return;
+ try{const c=bleachContext,t=c.currentTime,osc=c.createOscillator(),gain=c.createGain(),spec={draw:[1050,240,.19,"triangle"],hit:[100,32,.34,"sawtooth"],air:[550,110,.25,"sine"],release:[140,560,.42,"triangle"],bell:[780,770,.65,"sine"]}[kind];if(!spec)return;osc.type=spec[3];osc.frequency.setValueAtTime(spec[0],t);osc.frequency.exponentialRampToValueAtTime(spec[1],t+spec[2]);gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.001,.15*bleachVolume),t+.025);gain.gain.exponentialRampToValueAtTime(.001,t+spec[2]);osc.connect(gain);gain.connect(c.destination);osc.start(t);osc.stop(t+spec[2]+.02);}catch{}
+}
+function bleachTrack(index){
+ const seg=bleachSegment(index),key=seg?.track||"";
+ if(!bleachSound||!key||!bleachURLs[key]){bleachAudio?.pause();bleachAudioKey="";return;}
+ if(bleachAudioKey===key&&bleachAudio)return;
+ try{bleachAudio?.pause();const audio=new window.Audio(bleachURLs[key]);bleachAudio=audio;bleachAudioKey=key;audio.volume=bleachVolume;
+ const time=(index-seg.from)*60/(seg.to-seg.from);const seek=()=>{if(audio!==bleachAudio)return;try{audio.currentTime=Math.min(time,Math.max(0,(audio.duration||60)-.05));}catch{}};
+ if(audio.readyState)seek();else audio.addEventListener("loadedmetadata",seek,{once:true});audio.play().catch(()=>{if(audio===bleachAudio&&bleachBox){const status=bleachBox.querySelector("[data-bleach-status]");if(status)status.textContent="O navegador bloqueou o áudio. Pause, ative o som e retome.";}});}catch{}
+}
+function bleachEffect(box,index){
+ const cue=bleachCues[index];if(!cue)return;bleachTone(cue.sound);
+ if(!storyMotion())return;box.dataset.bleachFx=cue.fx;if(bleachFxTimer!=null)window.clearTimeout?.(bleachFxTimer);
+ bleachFxTimer=window.setTimeout?.(()=>{if(box.isConnected)delete box.dataset.bleachFx;bleachFxTimer=null;},cue.fx==="petals"?6000:2200);
+}
+function bleachAvatar(p){return '<span class="s4-bleach-avatar s4-bleach-'+A(p)+'">'+bossRobot(p)+'</span>';}
+function bleachLine(p,t,i,hidden=false){
+ if(p==="scene")return '<div class="s4-bleach-narration'+(/^[IVX]+ — /.test(t)?' s4-bleach-act':'')+'" data-story-index="'+i+'"'+(hidden?" hidden":"")+'>'+E(t)+'</div>';
+ return '<div class="s4-backstage-message" data-story-index="'+i+'" style="--speaker:'+bossColors[p]+'"'+(hidden?" hidden":"")+'>'+bleachAvatar(p)+'<div class="s4-backstage-bubble"><strong>'+E(bleachNames[p])+'</strong><p>'+E(t)+'</p></div></div>';
+}
+function bleachChat(lines,id,caption,shown=lines.length,live=false){
+ return '<section class="s4-backstage-chat s4-bleach-chat'+(live?' s4-bleach-live':'')+'" data-backstage="'+A(id)+'" aria-label="'+A(caption)+'"><div class="s4-backstage-head"><strong>'+E(caption)+'</strong><small>Especial cinematográfico</small></div><div class="s4-bleach-stage"><div class="s4-bleach-atmosphere" aria-hidden="true">'+Array.from({length:24},(_,i)=>'<i style="--x:'+((i*37)%100)+'%;--y:'+((i*53)%100)+'%;--d:'+((i%7)*-.38)+'s;--r:'+((i*31)%180)+'deg"></i>').join("")+'</div><div class="s4-backstage-thread" role="region" aria-label="Mensagens" tabindex="0">'+lines.map(([p,t],i)=>bleachLine(p,t,i,i>=shown)).join("")+'</div></div>'+(live?'<div class="s4-bleach-status" role="status"><span data-bleach-count>'+shown+' / '+lines.length+'</span><span data-bleach-status>'+(shown===lines.length?'Fim':'Pronto para reproduzir')+'</span></div>':'')+'</section>';
+}
+function bleachControls(r){
+ return '<div class="s4-bleach-controls"><div class="s4-bleach-actions"><button type="button" class="btn small primary" data-s4="bleachPlay">'+(r.shown>=r.lines.length?"Rever episódio":bleachPlaying?"Pausar":"Reproduzir / retomar")+'</button><button type="button" class="btn small ghost" data-s4="bleachSound">'+(bleachSound?"Silenciar":"Ativar som")+'</button><button type="button" class="btn small ghost" data-s4="bleachExit">Voltar</button></div><details class="pref-details"><summary>Trilha local (beta)</summary><p class="note">Selecione os dois arquivos neste dispositivo. Nenhum áudio é enviado ao servidor. Após recarregar, selecione novamente.</p><label>Never Meant to Belong <input type="file" data-bleach-track="sad" accept="audio/*,.m4a,.mp3,.aac"></label><small>'+E(bleachFiles.sad||"Sem arquivo selecionado")+'</small><label>Number One — Bankai <input type="file" data-bleach-track="hero" accept="audio/*,.m4a,.mp3,.aac"></label><small>'+E(bleachFiles.hero||"Sem arquivo selecionado")+'</small><label>Volume <input type="range" data-bleach-volume min="0" max="1" step=".05" value="'+bleachVolume+'"></label></details></div>';
+}
+function bleachPanel(){
+ const r=storyRecord(bleachId,bleachLines,bleachTitle);
+ return '<section class="card pref-card s4-backstage-panel">'+bleachControls(r)+bleachChat(r.lines,bleachId,r.caption,r.shown,true)+'<div class="s4-backstage-controls"><button type="button" class="btn small ghost" data-s4="bleachReadAll" '+(r.shown===r.lines.length?"hidden":"")+'>Ler conversa completa</button></div>'+backstageHistory(bleachId)+'</section>';
+}
+function bleachStart(){
+ const box=document.querySelector?.(".s4-bleach-live");if(!box||!bleachPlaying||document.hidden)return;
+ const r=backstageState().stories[bleachId],thread=box.querySelector(".s4-backstage-thread"),count=box.querySelector("[data-bleach-count]"),status=box.querySelector("[data-bleach-status]");if(!r||!thread)return;
+ bleachBox=box;const generation=bleachGeneration,messages=Array.from(thread.querySelectorAll("[data-story-index]"));let follow=true;
+ thread.scrollTop=thread.scrollHeight;thread.addEventListener("scroll",()=>{follow=thread.scrollHeight-thread.scrollTop-thread.clientHeight<32;},{passive:true});
+ const valid=()=>bleachGeneration===generation&&bleachPlaying&&bleachActive&&box.isConnected&&!document.hidden&&C.preferenceSection==="about";
+ const step=()=>{if(!valid())return;if(r.shown>=r.lines.length){bleachPlaying=false;bleachStop();C.render();return;}
+ const index=r.shown,[p,t]=r.lines[index];bleachTrack(index);
+ if(status)status.textContent=p==="scene"?"A cena continua…":bleachNames[p]+"…";
+ bleachTimer=window.setTimeout(()=>{if(!valid())return;const node=messages[index];if(node){node.hidden=false;if(storyMotion())node.classList.add("s4-message-arrive");}storyReveal(bleachId,index+1);if(count)count.textContent=r.shown+" / "+r.lines.length;bleachEffect(box,index);if(follow)thread.scrollTop=thread.scrollHeight;bleachTimer=window.setTimeout(step,180);},bleachDelay(index,t));};
+ step();
+}
 const backstageKey="orbita:backstage:v2",legacyBackstageKey="orbita:backstage:v1";
 const validBackstageId=id=>id===backstageEggId||/^(daily|festival)-v2-[\w-]{1,90}$/.test(id);
 function backstageState(){
@@ -1266,7 +1329,7 @@ function cleanStoryHistory(raw){
  const out={};if(!raw||typeof raw!=="object"||Array.isArray(raw))return out;
  for(const [id,r] of Object.entries(raw).slice(-STORY_LIMIT)){
   if(!validBackstageId(id)||!r||!Array.isArray(r.lines))continue;
-  const lines=r.lines.slice(0,80).filter(a=>Array.isArray(a)&&Object.hasOwn(bossNames,a[0])&&typeof a[1]==="string").map(a=>[a[0],immersionText(a[1].slice(0,1000))]);
+  const lines=r.lines.slice(0,isBleach(id)?bleachLines.length:80).filter(a=>Array.isArray(a)&&(Object.hasOwn(bossNames,a[0])||(isBleach(id)&&a[0]==="scene"))&&typeof a[1]==="string").map(a=>[a[0],immersionText(a[1].slice(0,1000))]);
   if(!lines.length)continue;
   out[id]={lines,shown:Math.max(0,Math.min(lines.length,Math.floor(Number(r.shown)||0))),caption:typeof r.caption==="string"?immersionText(r.caption.slice(0,150)):"Bastidores",at:Number(r.at)||0};
  }
@@ -1313,6 +1376,7 @@ function backstageImageMarkup(key){
 }
 function backstageMessage(p,t,i,hidden=false,grouped=false,attachment=""){return '<div class="s4-backstage-message'+(grouped?' s4-backstage-grouped':'')+'" data-story-index="'+i+'" style="--speaker:'+bossColors[p]+';--message-order:'+i+'"'+(hidden?' hidden':'')+'>'+bossRobot(p)+'<div class="s4-backstage-bubble">'+(grouped?'':'<strong>'+E(bossNames[p])+'</strong>')+'<p>'+E(t)+'</p>'+backstageImageMarkup(attachment)+'</div></div>';}
 function backstageChat(lines,id,{animate=false,caption="Bastidores",play=false}={}){
+ if(isBleach(id))return bleachChat(lines,id,caption);
  if(!lines?.length)return "";
  let shown=lines.length,motion=animate&&storyMotion();
  if(play){const r=storyRecord(id,lines,caption);lines=r.lines;caption=r.caption;if(!storyMotion())storyReveal(id,lines.length);shown=r.shown;motion=false;}
@@ -1320,6 +1384,7 @@ function backstageChat(lines,id,{animate=false,caption="Bastidores",play=false}=
 }
 let backstagePlayback=null,backstageScrolls=new Map();
 function stopBackstagePlayback(){
+ bleachStop();
  const p=backstagePlayback;if(!p)return;
  if(p.timer!=null)window.clearTimeout?.(p.timer);
  if(p.thread){backstageScrolls.set(p.id,{top:p.thread.scrollTop||0,follow:p.follow});if(backstageScrolls.size>STORY_LIMIT)backstageScrolls.delete(backstageScrolls.keys().next().value);}
@@ -1328,6 +1393,7 @@ function stopBackstagePlayback(){
 function startBackstagePlayback(route){
  stopBackstagePlayback();
  if(route!=="configuracoes"||C.preferenceSection!=="about"||document.hidden)return;
+ if(bleachActive){bleachStart();return;}
  const box=document.querySelector?.(".s4-backstage-panel .s4-backstage-live");if(!box)return;
  const thread=box.querySelector(".s4-backstage-thread"),typing=box.querySelector(".s4-backstage-typing"),id=box.dataset.backstage,r=backstageState().stories?.[id];if(!thread||!typing||!r)return;
  const messages=Array.from(thread.querySelectorAll("[data-story-index]"));
@@ -1361,7 +1427,7 @@ function backstageSection(route,at=Date.now()){
  const next=route==="configuracoes"&&["mentor","about"].includes(C.preferenceSection)?C.preferenceSection:"";
  if(next!==backstageRoute){
   backstageRoute=next;
-  if(next==="about")backstageEntry(at);else backstageEggActive=false;
+  if(next==="about")backstageEntry(at);else {backstageEggActive=false;bleachActive=false;bleachPlaying=false;bleachStop();}
   if(next==="mentor"&&ev.settings.mentorEnabled!==false){const profile=mentorTone();if(!storyEncounter(profile))backstageSwitch={id:"intro-"+profile,lines:[[profile,bossIntro[profile][1]]]};}
   if(next!=="mentor")backstageSwitch=null;
  }
@@ -1383,10 +1449,11 @@ function rememberBackstageRead(id){
  return true;
 }
 function aboutBackstage(){
+ if(bleachActive)return bleachPanel();
  const current=currentBackstage(true),id=current.id;backstageShown=id;
  const chat=backstageChat(current.lines,id,{play:true,caption:current.caption});
  const r=backstageState().stories?.[id],pending=r&&r.shown<r.lines.length;
- return '<section class="card pref-card s4-backstage-panel">'+chat+'<div class="s4-backstage-controls"><button type="button" class="btn small ghost" data-s4="backstageRevealAll" '+(pending?"":"hidden")+' aria-label="Exibir toda a conversa">Ler conversa completa</button></div>'+backstageHistory(id)+'</section>';
+ return '<section class="card pref-card s4-backstage-panel"><div class="s4-bleach-entry"><button type="button" class="btn small ghost" data-s4="bleachEnter">Especial experimental · beta</button></div>'+chat+'<div class="s4-backstage-controls"><button type="button" class="btn small ghost" data-s4="backstageRevealAll" '+(pending?"":"hidden")+' aria-label="Exibir toda a conversa">Ler conversa completa</button></div>'+backstageHistory(id)+'</section>';
 }
 function mentorBackstage(){
  if(!backstageSwitch){
@@ -2800,6 +2867,11 @@ function confirmSubmit(data){
  showFinishedFeedback([date]);window.OrbitaStage7?.inspect?.playEffect?.("day");
 }
 const actions={
+ bleachEnter(){if(C.preferenceSection!=="about")return;bleachActive=true;bleachPlaying=false;C.render();},
+ bleachExit(){if(C.preferenceSection!=="about")return;bleachActive=false;bleachPlaying=false;stopBackstagePlayback();C.render();},
+ bleachPlay(){if(C.preferenceSection!=="about"||!bleachActive)return;const r=backstageState().stories[bleachId];if(!r)return;if(bleachPlaying){bleachPlaying=false;stopBackstagePlayback();C.render();return;}if(r.shown>=r.lines.length){r.shown=0;saveBackstage();}bleachPlaying=true;if(bleachSound)bleachEnableSound();C.render();},
+ bleachSound(){if(C.preferenceSection!=="about"||!bleachActive)return;if(bleachSound){bleachSound=false;bleachStop();}else bleachEnableSound();C.render();},
+ bleachReadAll(){if(C.preferenceSection!=="about"||!bleachActive)return;bleachPlaying=false;storyReveal(bleachId,bleachLines.length);stopBackstagePlayback();C.render();},
  backstageImage(b){
   if(C.preferenceSection!=="about")return;
   const key=b.dataset.image,image=Object.hasOwn(backstageImages,key)?backstageImages[key]:null;if(!image)return;
@@ -2876,6 +2948,8 @@ const actions={
  disableReminder(){ev.settings.reminders=false;C.save();C.render()}
 };
 document.addEventListener("toggle",event=>{const n=event.target;if(n?.matches?.(".s4-feedback-center")){mentorFeedbackOpen=n.open;if(n.open)observeConsultations();return;}if(!n?.matches?.(".s4-history-conversation[data-story-history]"))return;const host=n.querySelector(".s4-history-content"),r=backstageState().stories?.[n.dataset.storyHistory];if(host)host.innerHTML=n.open&&r?backstageChat(r.lines,"history-"+n.dataset.storyHistory,{caption:r.caption}):"";},true);
+document.addEventListener("change",event=>{const input=event.target,key=input?.dataset?.bleachTrack;if(!bleachActive||C.preferenceSection!=="about"||!["sad","hero"].includes(key))return;const file=input.files?.[0];if(!file)return;bleachStop();if(bleachURLs[key])URL.revokeObjectURL(bleachURLs[key]);bleachAudio=null;bleachURLs[key]=URL.createObjectURL(file);bleachFiles[key]=file.name;bleachPlaying=false;C.render();});
+document.addEventListener("input",event=>{if(event.target?.dataset?.bleachVolume!==undefined&&bleachActive){bleachVolume=Math.max(0,Math.min(1,Number(event.target.value)||0));if(bleachAudio)bleachAudio.volume=bleachVolume;}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopBackstagePlayback();else if(backstageRoute==="about")startBackstagePlayback("configuracoes");});
 document.addEventListener("click",event=>{
  const b=event.target.closest("[data-s4]");if(!b)return;
