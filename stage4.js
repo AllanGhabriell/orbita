@@ -1249,6 +1249,27 @@ async function bleachLoad(){
  catch{if(token===bleachLoadToken)bleachAudioError="Armazenamento local indisponível. Importe os áudios para esta sessão.";}
  if(token===bleachLoadToken&&bleachActive){bleachAudioReady=true;bleachRefreshAudio();}
 }
+
+async function bleachImportPack(file){
+ if(!file||file.size<12||file.size>30*1024*1024)throw Error("Pacote de trilhas inválido.");
+ const prefix=new Uint8Array(await file.slice(0,12).arrayBuffer());
+ if(new TextDecoder().decode(prefix.slice(0,8))!=="ORBAUDIO")throw Error("Selecione o pacote de trilhas do Órbita.");
+ const length=new DataView(prefix.buffer).getUint32(8);if(length<2||length>8192||12+length>file.size)throw Error("Cabeçalho inválido.");
+ const meta=JSON.parse(await file.slice(12,12+length).text());if(!Array.isArray(meta)||meta.length!==3||new Set(meta.map(x=>x.key)).size!==3)throw Error("O pacote deve conter três trilhas.");
+ const parsed={};let cursor=0;
+ for(const m of meta){if(!Object.hasOwn(bleachTrackNames,m.key)||typeof m.name!=="string"||!Number.isInteger(m.size)||m.size<1||m.offset!==cursor||12+length+m.offset+m.size>file.size)throw Error("Trilha inválida.");parsed[m.key]=new File([file.slice(12+length+m.offset,12+length+m.offset+m.size)],m.name.slice(0,200),{type:"audio/mp4"});cursor+=m.size;}
+ if(12+length+cursor!==file.size)throw Error("Pacote incompleto.");
+ return parsed;
+}
+async function bleachInstallTracks(tracks){
+ const token=++bleachLoadToken;bleachPlaying=false;bleachStop();if(bleachAudio){bleachAudio.removeAttribute("src");bleachAudio.load();}bleachAudioKey="";
+ let persistent=true;
+ for(const [key,file] of Object.entries(tracks)){
+  if(bleachActive&&token===bleachLoadToken){if(bleachURLs[key])URL.revokeObjectURL(bleachURLs[key]);bleachURLs[key]=URL.createObjectURL(file);bleachFiles[key]=file.name;}
+  try{await bleachWriteTrack(key,file);}catch{persistent=false;}
+ }
+ if(bleachActive&&token===bleachLoadToken){bleachAudioError=persistent?"":"Áudio disponível nesta sessão; não foi possível guardar no navegador.";C.render();bleachRefreshAudio();}
+}
 function bleachRefreshAudio(){const host=document.querySelector?.(".s4-bleach-audio-status");if(host)host.textContent=bleachAudioError||Object.keys(bleachURLs).length+"/3 trilhas prontas";const status=document.querySelector?.("[data-bleach-status]");if(status&&bleachAudioError)status.textContent=bleachAudioError;const missing=document.querySelector?.("[data-bleach-missing]");if(missing)missing.hidden=Object.keys(bleachURLs).length===3;for(const key of Object.keys(bleachTrackNames)){const label=document.querySelector?.('[data-bleach-file="'+key+'"]');if(label)label.textContent=bleachFiles[key]||"Não importada";}}
 function bleachStop(keepAudio=false){
  bleachGeneration++;if(bleachTimer!=null)window.clearTimeout?.(bleachTimer);bleachTimer=null;
@@ -1287,7 +1308,7 @@ function bleachControls(r){
  const c=bleachChapters[bleachChapter],complete=bleachCursor>=c.to;
  const options=bleachChapters.map((v,i)=>'<option value="'+i+'"'+(i===bleachChapter?' selected':'')+(!bleachUnlocked(r.shown,i)?' disabled':'')+'>Cap. '+(i+1)+(!bleachUnlocked(r.shown,i)?' · bloqueado':r.shown>=v.to?' ✓':'')+'</option>').join("");
  const rates=bleachRates.map(v=>'<option value="'+v+'"'+(bleachRate===v?' selected':'')+'>'+String(v).replace(".",",")+'×</option>').join("");
- return '<div class="s4-bleach-compact"><select data-bleach-chapter aria-label="Capítulo">'+options+'</select><button type="button" class="btn small ghost" data-s4="bleachPlay" aria-label="'+(bleachPlaying?"Pausar":complete?"Rever capítulo":"Reproduzir / retomar")+'" title="'+(bleachPlaying?"Pausar":"Reproduzir / retomar")+'">'+(bleachPlaying?'Ⅱ':'▶')+'</button><select data-bleach-rate aria-label="Velocidade de leitura">'+rates+'</select><button type="button" class="btn small ghost" data-s4="bleachNext" aria-label="Próxima mensagem" title="Próxima mensagem">›</button><button type="button" class="btn small ghost" data-s4="bleachSound" aria-label="'+(bleachSound?"Silenciar":"Ativar som")+'" title="Som">'+(bleachSound?'♪':'♪̸')+'</button><button type="button" class="btn small ghost" data-s4="bleachExit" aria-label="Voltar aos Bastidores">×</button></div><div class="s4-bleach-interaction" '+(bleachWaiting||complete?"":"hidden")+'><button type="button" class="btn small primary" data-s4="bleachAdvance">'+E(complete?(bleachChapter<bleachChapters.length-1?"Próximo capítulo":"Rever capítulo"):bleachGates[bleachCursor]||"Continuar")+'</button></div><details class="pref-details s4-bleach-settings"><summary>Áudio <span class="s4-bleach-audio-status">'+E(Object.keys(bleachURLs).length+"/3 trilhas prontas")+'</span></summary><p class="note" data-bleach-missing '+(Object.keys(bleachURLs).length===3?"hidden":"")+'>Importe os três arquivos originais uma vez. São guardados neste navegador, não enviados ao servidor.</p>'+Object.entries(bleachTrackNames).map(([k,v])=>'<label>'+E(v)+' <input type="file" data-bleach-track="'+k+'" accept="audio/*,.m4a,.mp3,.aac"></label><small data-bleach-file="'+k+'">'+E(bleachFiles[k]||"Não importada")+'</small>').join("")+'<label>Volume <input type="range" data-bleach-volume min="0" max="1" step=".05" value="'+bleachVolume+'"></label><button type="button" class="btn small ghost" data-s4="bleachTestSound">Testar trilha</button></details>';
+ return '<div class="s4-bleach-compact"><select data-bleach-chapter aria-label="Capítulo">'+options+'</select><button type="button" class="btn small ghost" data-s4="bleachPlay" aria-label="'+(bleachPlaying?"Pausar":complete?"Rever capítulo":"Reproduzir / retomar")+'" title="'+(bleachPlaying?"Pausar":"Reproduzir / retomar")+'">'+(bleachPlaying?'Ⅱ':'▶')+'</button><select data-bleach-rate aria-label="Velocidade de leitura">'+rates+'</select><button type="button" class="btn small ghost" data-s4="bleachNext" aria-label="Próxima mensagem" title="Próxima mensagem">›</button><button type="button" class="btn small ghost" data-s4="bleachSound" aria-label="'+(bleachSound?"Silenciar":"Ativar som")+'" title="Som">'+(bleachSound?'♪':'♪̸')+'</button><button type="button" class="btn small ghost" data-s4="bleachExit" aria-label="Voltar aos Bastidores">×</button></div><div class="s4-bleach-interaction" '+(bleachWaiting||complete?"":"hidden")+'><button type="button" class="btn small primary" data-s4="bleachAdvance">'+E(complete?(bleachChapter<bleachChapters.length-1?"Próximo capítulo":"Rever capítulo"):bleachGates[bleachCursor]||"Continuar")+'</button></div><details class="pref-details s4-bleach-settings"><summary>Áudio <span class="s4-bleach-audio-status">'+E(Object.keys(bleachURLs).length+"/3 trilhas prontas")+'</span></summary><p class="note" data-bleach-missing '+(Object.keys(bleachURLs).length===3?"hidden":"")+'>Importe o pacote com as três músicas uma vez. Os arquivos ficam neste navegador, não são enviados ao servidor.</p><label>Pacote das três trilhas <input type="file" data-bleach-pack accept=".orbita-audio"></label>'+Object.entries(bleachTrackNames).map(([k,v])=>'<label>'+E(v)+' <input type="file" data-bleach-track="'+k+'" accept="audio/*,.m4a,.mp3,.aac"></label><small data-bleach-file="'+k+'">'+E(bleachFiles[k]||"Não importada")+'</small>').join("")+'<label>Volume <input type="range" data-bleach-volume min="0" max="1" step=".05" value="'+bleachVolume+'"></label><button type="button" class="btn small ghost" data-s4="bleachTestSound">Testar trilha</button></details>';
 }
 function bleachPanel(){
  const r=storyRecord(bleachId,bleachLines,bleachTitle),c=bleachChapters[bleachChapter];
@@ -3006,11 +3027,8 @@ document.addEventListener("change",async event=>{
  const input=event.target;if(!bleachActive||C.preferenceSection!=="about")return;
  if(input?.dataset?.bleachChapter!==undefined){const n=Number(input.value),r=backstageState().stories[bleachId];if(!r||!bleachUnlocked(r.shown,n))return;bleachPlaying=false;bleachWaiting=false;bleachFinished=false;bleachStop();bleachChapter=n;bleachCursor=bleachChapters[n].from;if(n===bleachChapterFor(r.shown)&&r.shown<bleachChapters[n].to)bleachCursor=Math.min(r.shown,bleachChapters[n].to);C.render();return;}
  if(input?.dataset?.bleachRate!==undefined){const v=Number(input.value);if(!bleachRates.includes(v))return;bleachRate=v;bleachSavePref();if(bleachPlaying){bleachStop();bleachStart();}return;}
- const key=input?.dataset?.bleachTrack;if(!Object.hasOwn(bleachTrackNames,key))return;const file=input.files?.[0];if(!file)return;
- bleachPlaying=false;bleachStop();bleachLoadToken++;if(bleachAudio){bleachAudio.removeAttribute("src");bleachAudio.load();}bleachAudioKey="";
- if(bleachURLs[key])URL.revokeObjectURL(bleachURLs[key]);bleachURLs[key]=URL.createObjectURL(file);bleachFiles[key]=file.name;bleachAudioError="";
- try{await bleachWriteTrack(key,file);}catch{bleachAudioError="Áudio disponível nesta sessão; não foi possível guardar no navegador.";}
- if(bleachActive){C.render();bleachRefreshAudio();}
+ if(input?.dataset?.bleachPack!==undefined){const file=input.files?.[0];if(!file)return;try{const tracks=await bleachImportPack(file);if(bleachActive)await bleachInstallTracks(tracks);}catch(err){bleachAudioError=err.message||"Pacote inválido.";bleachRefreshAudio();}return;}
+ const key=input?.dataset?.bleachTrack;if(!Object.hasOwn(bleachTrackNames,key))return;const file=input.files?.[0];if(file)await bleachInstallTracks({[key]:file});
 });
 document.addEventListener("input",event=>{if(event.target?.dataset?.bleachVolume!==undefined&&bleachActive){bleachVolume=Math.max(0,Math.min(1,Number(event.target.value)||0));bleachSavePref();if(bleachAudio)bleachAudio.volume=bleachVolume;}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopBackstagePlayback();else if(backstageRoute==="about")startBackstagePlayback("configuracoes");});
