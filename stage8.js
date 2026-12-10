@@ -140,6 +140,67 @@ const imageKey=(id,area)=>id+"@"+imageArea(area);
 function noteImages(n,area="observation"){const items=imageArea(area)==="title"?n?.titleImages:n?.images;return Array.isArray(items)?items.filter(validImage).slice(0,IMAGE_LIMIT):[];}
 function allNoteImages(n){return [...noteImages(n,"title"),...noteImages(n)];}
 function hasObservation(n){return !!n?.description;}
+
+// Legacy plain text remains canonical. Store only validated formatting metadata.
+const BOLD=1,ITALIC=2,UNDERLINE=4,STRIKE=8;
+function startsOf(text){const starts=[0];for(let i=0;i<text.length;i++)if(text[i]==="\n")starts.push(i+1);return starts;}
+function cleanFormat(text,raw){
+ const flags=Array(text.length).fill(0),lines={};
+ if(raw?.source===text){
+  for(const r of Array.isArray(raw.runs)?raw.runs:[]){if(!Array.isArray(r)||!Number.isInteger(r[0])||!Number.isInteger(r[1])||!Number.isInteger(r[2])||r[0]<0||r[1]>text.length||r[1]<=r[0])continue;for(let i=r[0];i<r[1];i++)flags[i]|=r[2]&15;}
+  const starts=new Set(startsOf(text));
+  for(const r of Array.isArray(raw.lines)?raw.lines:[]){if(!Array.isArray(r)||!starts.has(r[0]))continue;const align=["left","center","right"].includes(r[1])?r[1]:"left",check=[0,1].includes(r[2])?r[2]:null;if(align!=="left"||check!==null)lines[r[0]]={align,check};}
+ }
+ return {text,flags,lines};
+}
+function packFormat(d){
+ const runs=[],lines=[];for(let i=0;i<d.flags.length;){const mark=d.flags[i]&15;let j=i+1;while(j<d.flags.length&&(d.flags[j]&15)===mark)j++;if(mark)runs.push([i,j,mark]);i=j;}
+ for(const k of startsOf(d.text)){const r=d.lines[k];if(r&&(r.align!=="left"||r.check!==null))lines.push([k,r.align,r.check]);}
+ return runs.length||lines.length?{source:d.text,runs,lines}:null;
+}
+function reviseFormat(d,text){
+ if(d.text===text)return d;
+ const old=d.text;let a=0,b=old.length,c=text.length;while(a<b&&a<c&&old[a]===text[a])a++;while(b>a&&c>a&&old[b-1]===text[c-1]){b--;c--;}
+ const inherited=a>0&&old[a-1]!=="\n"?(d.flags[a-1]||0):0;
+ const flags=d.flags.slice(0,a).concat(Array(c-a).fill(inherited),d.flags.slice(b));
+ const lines={};for(const [key,r] of Object.entries(d.lines)){const k=Number(key);let pos;if(k<=a)pos=k;else if(k>=b)pos=k+c-b;else continue;pos=Math.max(0,Math.min(text.length,pos));const start=pos===0?0:text.lastIndexOf("\n",pos-1)+1;lines[start]={...r};}
+ return {text,flags,lines};
+}
+function markedText(text,flags,offset){
+ let html="";for(let i=0;i<text.length;){const f=flags[offset+i]||0;let j=i+1;while(j<text.length&&(flags[offset+j]||0)===f)j++;let x=E(text.slice(i,j));if(f&BOLD)x="<strong>"+x+"</strong>";if(f&ITALIC)x="<em>"+x+"</em>";if(f&UNDERLINE)x="<u>"+x+"</u>";if(f&STRIKE)x="<s>"+x+"</s>";html+=x;i=j;}return html;
+}
+function observationMarkup(n,preview=false){
+ const d=cleanFormat(String(n.description||""),n.observationFormat);
+ if(!packFormat(d))return '<p class="s8-observation">'+linkify(d.text)+'</p>';
+ return '<div class="s8-observation s8-rich-observation">'+startsOf(d.text).map((start,index,all)=>{
+  const end=index+1<all.length?all[index+1]-1:d.text.length,r=d.lines[start]||{},check=r.check;
+  const body=linkify(d.text.slice(start,end),(value,offset)=>markedText(value,d.flags,start+offset))||"&#160;";
+  const button=check===0||check===1?'<button type="button" class="s8-inline-check" '+(preview?'disabled':'data-s8="inlineCheck" data-id="'+A(n.id)+'" data-start="'+start+'"')+' role="checkbox" aria-checked="'+(check===1)+'" aria-label="'+(check===1?"Desmarcar item":"Marcar item")+'">'+(check===1?"✓":"")+'</button>':"";
+  return '<div class="s8-rich-line'+(check===1?' s8-checked-line':'')+'" style="text-align:'+ (["center","right"].includes(r.align)?r.align:"left")+'">'+button+'<span class="s8-rich-text">'+body+'</span></div>';
+ }).join("")+'</div>';
+}
+function refreshFormatPreview(){
+ const editor=$("s8-description"),preview=$("s8-format-preview");if(!imageDraft?.format||!editor||!preview||typeof editor.value!=="string")return;
+ imageDraft.format=reviseFormat(imageDraft.format,editor.value);
+ const packed=packFormat(imageDraft.format);preview.hidden=!packed;preview.innerHTML=packed?observationMarkup({description:editor.value,observationFormat:packed},true):"";
+}
+function applyFormat(command){
+ const editor=$("s8-description");if(!editor||!imageDraft?.format)return;
+ let d=reviseFormat(imageDraft.format,editor.value),a=editor.selectionStart,b=editor.selectionEnd;
+ const mark={bold:BOLD,italic:ITALIC,underline:UNDERLINE,strike:STRIKE}[command];
+ if(mark){if(a===b){C.notify("Selecione o trecho que deseja formatar.");editor.focus();return;}const remove=d.flags.slice(a,b).every(f=>(f&mark)!==0);for(let i=a;i<b;i++)d.flags[i]=remove?d.flags[i]&~mark:d.flags[i]|mark;}
+ else{const starts=startsOf(d.text),from=a===0?0:d.text.lastIndexOf("\n",a-1)+1,to=b>a?b-1:a;for(const k of starts.filter(k=>k>=from&&k<=to)){const r=d.lines[k]||{align:"left",check:null};if(command==="check")r.check=r.check===null?0:null;else if(["left","center","right"].includes(command))r.align=command;d.lines[k]=r;}}
+ imageDraft.format=d;refreshFormatPreview();editor.focus();editor.setSelectionRange(a,b);
+}
+function toggleInlineCheck(idValue,start){
+ const n=note(idValue);if(!n)return;const d=cleanFormat(String(n.description||""),n.observationFormat),r=d.lines[start];if(!r||r.check===null)return;
+ const previous=n.observationFormat,stamp=n.updatedAt;r.check=r.check===1?0:1;n.observationFormat=packFormat(d);n.updatedAt=new Date().toISOString();
+ if(C.save()===false){n.observationFormat=previous;n.updatedAt=stamp;return;}
+ const list=document.querySelector?.("#s8-panel .s8-note-list"),top=list?.scrollTop||0;redraw();const next=document.querySelector?.("#s8-panel .s8-note-list");if(next)next.scrollTop=top;
+ document.getElementById("s8-note-"+idValue)?.querySelector?.('[data-s8="inlineCheck"][data-start="'+start+'"]')?.focus?.({preventScroll:true});
+}
+function borderWidth(n){return n?.imageBorder===true?clamp(Math.round(Number(n.imageBorderWidth)||1),1,8):0;}
+
 function imageBudget(items,except=""){
  const total=notes.filter(n=>n.id!==except).reduce((n,x)=>n+allNoteImages(x).reduce((a,y)=>a+y.src.length,0),0);
  return total+items.reduce((n,x)=>n+x.src.length,0)<=IMAGE_TOTAL;
@@ -425,7 +486,13 @@ const palette={high:"#f5dad1",medium:"#f5eecb",low:"#dcf0e3"};
 const swatches=["#f5eecb","#f5dad1","#dcf0e3","#d6e7ff","#e5d9ff","#ffd9ed","#34364b","#ffffff"];
 function safeColor(value){return /^#[0-9a-f]{6}$/i.test(String(value||""))?String(value).toLowerCase():"";}
 function noteColor(n){return safeColor(n.color)||(important(n)?palette.high:palette.medium);}
-function contrastColor(hex){const rgb=[1,3,5].map(i=>{const c=parseInt(hex.slice(i,i+2),16)/255;return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4);});return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>.179?"#202020":"#ffffff";}
+function contrastColor(hex,opacity=100,behind="#ffffff"){
+ const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),a=clamp(Number(opacity)||0,0,100)/100,back=rgb(behind);
+ const [r,g,b]=rgb(hex).map((v,i)=>{const c=(v*a+back[i]*(1-a))/255;return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4);});
+ const l=.2126*r+.7152*g+.0722*b;return (l+.05)/.05>=1.05/(l+.05)?"#000000":"#ffffff";
+}
+function noteContrast(hex){return contrastColor(hex,ui.paperOpacity,safeColor(ui.backgroundColor)||(document.body?.dataset?.theme==="light"?"#f3f5fc":"#080913"));}
+function refreshContrast(panel){for(const card of panel?.querySelectorAll?.("[data-s8-card]")||[]){const n=note(card.dataset.s8Card);if(n)card.style?.setProperty?.("--s8-note-fg",noteContrast(noteColor(n)));}}
 function automatic(a,b){return Number(important(b))-Number(important(a))||String(b.createdAt).localeCompare(String(a.createdAt));}
 function sorted(){
  const order=new Map((Array.isArray(ui.manualOrder)?ui.manualOrder:[]).map((id,i)=>[id,i]));
@@ -602,7 +669,7 @@ function refreshSettingsPreview(){
 }
 function applyAppearance(){
  const panel=document.querySelector?.("#s8-panel");if(!panel)return;
- styleAppearance(panel);
+ styleAppearance(panel);refreshContrast(panel);
  const list=panel.querySelector(".s8-note-list");list?.style.setProperty("--s8-card-width",Math.round(ui.cardWidth*ui.zoom/100)+"px");
 }
 // Distribute in reading order; compact mode puts each card in the shortest column.
@@ -648,28 +715,28 @@ function observeLayout(){
 }
 
 // Only HTTP(S) links are recognized. Keep the stored text unchanged and escape all markup.
-function linkify(value){
+function linkify(value,format=E){
  const source=String(value??""),pattern=/(?:https?:\/\/|www\.)[^\s<>"'\x60]+/giu;
  let result="",last=0;
  for(const match of source.matchAll(pattern)){
   let url=match[0],tail="";
   // Do not turn punctuation surrounding a URL into part of the link.
   while(/[.,;:!?]$/.test(url)||url.endsWith(")")&&(url.match(/\)/g)||[]).length>(url.match(/\(/g)||[]).length||url.endsWith("]")&&(url.match(/\]/g)||[]).length>(url.match(/\[/g)||[]).length||url.endsWith("}")&&(url.match(/\}/g)||[]).length>(url.match(/\{/g)||[]).length){tail=url.slice(-1)+tail;url=url.slice(0,-1);}
-  result+=E(source.slice(last,match.index));last=match.index+match[0].length;
+  result+=format(source.slice(last,match.index),last);last=match.index+match[0].length;
   try{
    const parsed=new URL(/^www\./i.test(url)?"https://"+url:url);
    if(!["http:","https:"].includes(parsed.protocol)||!parsed.hostname)throw Error("Invalid URL");
-   result+='<a class="s8-note-link" href="'+A(parsed.href)+'" target="_blank" rel="noopener noreferrer">'+E(url)+'</a>'+E(tail);
-  }catch{result+=E(match[0]);}
+   result+='<a class="s8-note-link" href="'+A(parsed.href)+'" target="_blank" rel="noopener noreferrer">'+format(url,match.index)+'</a>'+format(tail,match.index+url.length);
+  }catch{result+=format(match[0],match.index);}
  }
- return result+E(source.slice(last));
+ return result+format(source.slice(last),last);
 }
 
 function markup(){
  if(!opened)return '<div id="s8-floating-root" class="s8-float" aria-label="Lembretes"><button type="button" class="s8-trigger" data-s8="toggle" aria-expanded="false" title="Abrir lembretes" aria-label="Abrir lembretes" aria-keyshortcuts="L">'+"<svg width=\"27\" height=\"27\" viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><path d=\"M5 7h18v17H5z\" fill=\"#f4e5ad\" stroke=\"#aa9860\" stroke-width=\"1.5\"/><path d=\"M7 11h14M7 15h14M7 19h10\" stroke=\"#b4a675\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><path d=\"m15 4 4 5\" stroke=\"#a44950\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><circle cx=\"14\" cy=\"5\" r=\"4\" fill=\"#d96874\" stroke=\"#a44950\" stroke-width=\"1\"/><circle cx=\"13\" cy=\"4\" r=\"1.1\" fill=\"#ffe2e5\"/></svg>"+(notes.length?'<span class="s8-count">'+notes.length+'</span>':"")+'</button></div>';
  const renderNote=n=>{
   const p=important(n)?"high":"low",link=n.link?linkLabel(n.link):n.lastLinkLabel?"Vínculo encerrado · "+n.lastLinkLabel:"";
-  return '<article id="s8-note-'+A(n.id)+'" data-s8-card="'+A(n.id)+'" class="s8-note s8-priority-'+p+(highlightIds.includes(n.id)?' s8-highlight':'')+(selecting&&selectedNotes.has(n.id)?' s8-selected':'')+(n.pinned?' s8-pinned':'')+(hasObservation(n)?' s8-has-observation':'')+(expandedNotes.has(n.id)?' s8-expanded':'')+'" tabindex="0" '+(selecting?'role="checkbox" aria-checked="'+selectedNotes.has(n.id)+'"': 'role="group"')+' aria-label="'+A(n.title)+'" style="--s8-note-bg:'+noteColor(n)+';--s8-note-fg:'+contrastColor(noteColor(n))+'">'+
+  return '<article id="s8-note-'+A(n.id)+'" data-s8-card="'+A(n.id)+'" class="s8-note s8-priority-'+p+(highlightIds.includes(n.id)?' s8-highlight':'')+(selecting&&selectedNotes.has(n.id)?' s8-selected':'')+(n.pinned?' s8-pinned':'')+(hasObservation(n)?' s8-has-observation':'')+(expandedNotes.has(n.id)?' s8-expanded':'')+'" tabindex="0" '+(selecting?'role="checkbox" aria-checked="'+selectedNotes.has(n.id)+'"': 'role="group"')+' aria-label="'+A(n.title)+'" style="--s8-note-bg:'+noteColor(n)+';--s8-note-fg:'+noteContrast(noteColor(n))+';--s8-image-border:'+borderWidth(n)+'px">'+
    '<div class="s8-note-top">'+(selecting&&selectedNotes.has(n.id)?'<span class="s8-selected-mark" aria-hidden="true">'+glyph("check")+'</span>':"")+
    (important(n)?'<span class="s8-note-priority" data-priority="high" title="Precisa de atenção especial">Importante</span>':"")+'<div class="s8-note-tools">'+
    '<small class="s8-age">'+E(age(n.createdAt))+'</small><small class="s8-created">'+E(String(n.createdAt||"").slice(0,10).split("-").reverse().join("/"))+'</small>'+(link?'<span class="s8-link-symbol" title="'+A(link)+'" aria-label="'+A(link)+'">'+glyph("link")+'</span>':"")+
@@ -677,7 +744,7 @@ function markup(){
    smallButton("noteMenu","more","Mais opções",'data-id="'+A(n.id)+'"')+'</div></div>'+
    '<div class="s8-note-title">'+linkify(n.title)+'</div>'+galleryMarkup(n,"title")+
    (hasObservation(n)?'<button class="s8-fold" type="button" data-s8="observation" data-id="'+A(n.id)+'" aria-label="Abrir ou recolher observação" aria-expanded="'+expandedNotes.has(n.id)+'"></button>':"")+
-   (n.description&&expandedNotes.has(n.id)?'<p class="s8-observation">'+linkify(n.description)+'</p>':"")+galleryMarkup(n,"observation")+'</article>';
+   (n.description&&expandedNotes.has(n.id)?observationMarkup(n):"")+galleryMarkup(n,"observation")+'</article>';
  };
  const visible=visibleNotes();
  // Keep the saved priority/manual order, but avoid isolated half-empty grids per priority.
@@ -722,10 +789,12 @@ function edit(idValue,preselected){
  '<div class="s8-image-edit-list" id="s8-image-edit-list-title">'+imageEditorMarkup(titleAttachments,"title")+'</div>'+
  '<div class="s8-composer-tools"><small id="s8-image-edit-status-title" aria-live="polite"></small><button type="button" class="s8-composer-attach" data-s8="chooseImages" data-area="title" aria-label="Adicionar imagens ao título" title="Adicionar imagens ao título">'+glyph("imageAdd")+'</button><input class="s8-image-file" id="s8-image-input-title" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple tabindex="-1" aria-label="Selecionar imagens do título"></div></div></div>'+
  '<div class="field"><label for="s8-description">Observações (opcional)</label><div class="s8-composer" id="s8-composer"><textarea id="s8-description" name="description" maxlength="1200" rows="3" placeholder="'+(mobileMural()?"Escreva ou adicione uma imagem…":"Escreva ou cole uma imagem (Ctrl + V)…")+'">'+E(n?.description||"")+'</textarea>'+
+ '<div class="s8-format-tools" role="group" aria-label="Formatar observação">'+[["bold","B","Negrito"],["italic","I","Itálico"],["underline","U","Sublinhado"],["strike","S","Riscado"],["left","≡","Alinhar à esquerda"],["center","≡","Centralizar"],["right","≡","Alinhar à direita"],["check","○","Adicionar ou remover marcação"]].map(([cmd,label,title])=>'<button type="button" data-s8="formatObservation" data-command="'+cmd+'" class="s8-format-'+cmd+'" title="'+title+'" aria-label="'+title+'">'+label+'</button>').join("")+'</div><div id="s8-format-preview" class="s8-format-preview" hidden></div>'+
  '<div class="s8-image-edit-list" id="s8-image-edit-list">'+imageEditorMarkup(attachments)+'</div>'+
  '<div class="s8-composer-tools"><small id="s8-image-edit-status" aria-live="polite">'+(attachments.length?attachments.length+'/'+IMAGE_LIMIT+' imagens':'')+'</small><button type="button" class="s8-composer-attach" data-s8="chooseImages" data-area="observation" aria-label="Adicionar imagens à observação" title="Adicionar imagens de uma pasta">'+glyph("imageAdd")+'</button><input class="s8-image-file" id="s8-image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple tabindex="-1" aria-label="Selecionar arquivos de imagem"></div></div></div>'+
  '<fieldset class="s8-importance-field"><legend>Este lembrete precisa de atenção especial?</legend><div class="s8-importance-choice">'+[["low","Não"],["high","Sim"]].map(([key,label])=>'<label><input type="radio" name="priority" value="'+key+'" '+((important(n)? "high":"low")===key?"checked":"")+'><span>'+label+'</span></label>').join("")+'</div></fieldset>'+
  '<div class="field"><label>Cor do papel</label><div class="s8-swatches">'+swatches.map(color=>'<button type="button" class="s8-swatch" data-s8="presetColor" data-color="'+color+'" style="--swatch:'+color+'" aria-label="Cor '+color+'"></button>').join("")+'<input type="color" name="color" id="s8-note-color" aria-label="Escolher qualquer cor" value="'+noteColor(n||{priority:"medium"})+'"></div><label class="checkline"><input type="checkbox" name="autoColor" '+(!safeColor(n?.color)?"checked":"")+'> Cor automática</label><label class="checkline"><input type="checkbox" name="pinned" '+(n?.pinned?"checked":"")+'> Fixar este lembrete no topo</label></div>'+
+ '<fieldset class="s8-border-settings"><legend>Borda das imagens</legend><label class="checkline"><input type="checkbox" name="imageBorder" '+(n?.imageBorder===true?"checked":"")+'> Ativar borda</label><label class="s8-border-width">Espessura <input type="range" name="imageBorderWidth" min="1" max="8" value="'+(borderWidth(n)||1)+'" '+(n?.imageBorder===true?"":"disabled")+'><output>'+ (borderWidth(n)||1)+' px</output></label></fieldset>'+
  '<div class="field"><label>Ícone quando vinculado</label><select name="icon">'+Object.entries(icons).map(([key,value])=>'<option value="'+key+'" '+((n?.icon||"pin")===key?"selected":"")+'>'+E(value)+'</option>').join("")+'</select></div>'+
  '<div class="field"><label>Onde este lembrete deve aparecer?</label><select name="linkScope" id="s8-link-scope">'+Object.entries(scopeLabel).filter(([k])=>k!=="legacy").map(([k,v])=>'<option value="'+k+'" '+((preselected? (preselected.scope===k) : initialScope(n)===k)?"selected":"")+'>'+E(v)+'</option>').join("")+(initialScope(n)==="legacy"?'<option value="legacy" selected>Vínculo anterior</option>':"")+'</select></div>'+
  '<div class="field" id="s8-target-wrap" '+(scope==="none"?"hidden":"")+'><label id="s8-target-label">Escolher vínculo</label>'+
@@ -735,9 +804,9 @@ function edit(idValue,preselected){
  '<small id="s8-link-help">Vínculos específicos encerram ao concluir a atividade; o lembrete permanece no mural.</small></div>'+
  '<p class="note">Lembretes não possuem conclusão ou data obrigatória. Ficam aqui até você excluir ou transformar em uma atividade.</p>'+
  '<div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="submit" class="btn primary">Salvar lembrete</button></div></form>');
- imageDraft={id:n?.id||"",items:attachments,titleItems:titleAttachments,activeArea:"observation",busy:false,message:"",form:$("s8-note-form")};refreshImageEditor(imageDraft);
+ imageDraft={id:n?.id||"",items:attachments,titleItems:titleAttachments,activeArea:"observation",busy:false,message:"",form:$("s8-note-form"),format:cleanFormat(String(n?.description||""),n?.observationFormat)};refreshImageEditor(imageDraft);refreshFormatPreview();
 }
-function saveNote(data,attachments,titleAttachments){
+function saveNote(data,attachments,titleAttachments,formatDraft){
  const title=String(data.get("title")||"").trim().slice(0,140);
  const description=String(data.get("description")||"").trim().slice(0,1200);
  const priority=notePriority(data.get("priority"));
@@ -755,12 +824,14 @@ function saveNote(data,attachments,titleAttachments){
  const old=existing?{...existing}:null;
  const color=data.get("autoColor")?null:safeColor(data.get("color"))||existing?.color||null;
  const pinned=data.get("pinned")!==null;
+ const observationFormat=formatDraft?packFormat(reviseFormat(formatDraft,description)):(existing?.description===description?existing.observationFormat||null:null);
+ const imageBorder=formatDraft?data.get("imageBorder")!==null:(data.get("imageBorder")!==null||existing?.imageBorder===true), imageBorderWidth=clamp(Math.round(Number(data.get("imageBorderWidth"))||existing?.imageBorderWidth||1),1,8);
  if(existing&&link?.scope==="next"&&existing.link?.scope==="next"&&link.id===existing.link.id&&link.cycleId===existing.link.cycleId){
   const old=existing.link,bound=S3?.model?.sessions?.find(x=>x.id===old.boundSessionId);
   if(old.bindingVersion===2&&bound&&!bound.archived&&(bound.status==="progress"||bound.id===root.timing?.active?.sessionId)){link.boundSessionId=old.boundSessionId;link.bindingVersion=2;}
  }
- if(existing)Object.assign(existing,{title,description,priority,icon,link,color,pinned,images:images.slice(),titleImages:titleImages.slice(),lastLinkLabel:link?null:existing.lastLinkLabel,updatedAt:new Date().toISOString()});
- else notes.push({id:id(),title,description,priority,icon,link,color,pinned,images:images.slice(),titleImages:titleImages.slice(),createdAt:new Date().toISOString()});
+ if(existing)Object.assign(existing,{title,description,observationFormat,imageBorder,imageBorderWidth,priority,icon,link,color,pinned,images:images.slice(),titleImages:titleImages.slice(),lastLinkLabel:link?null:existing.lastLinkLabel,updatedAt:new Date().toISOString()});
+ else notes.push({id:id(),title,description,observationFormat,imageBorder,imageBorderWidth,priority,icon,link,color,pinned,images:images.slice(),titleImages:titleImages.slice(),createdAt:new Date().toISOString()});
  if(C.save()===false){
   if(existing){for(const k of Object.keys(existing))if(!Object.hasOwn(old,k))delete existing[k];Object.assign(existing,old);}else notes.pop();
   throw Error("Não foi possível salvar. Remova imagens ou libere espaço e tente novamente.");
@@ -847,6 +918,8 @@ document.addEventListener("click",ev=>{
   else if(action==="togglePreview")toggleSettingsPreview();
   else if(action==="noteMenu")noteMenu(b.dataset.id,b);
   else if(action==="observation")toggleObservation(b.dataset.id);
+ else if(action==="inlineCheck")toggleInlineCheck(b.dataset.id,Number(b.dataset.start));
+ else if(action==="formatObservation")applyFormat(b.dataset.command);
   else if(action==="quickColor")quickNoteOptions(b.dataset.id,action);
   else if(action==="quickPreset")selectColor(b.dataset.id,b.dataset.color);
   else if(action==="autoNoteColor"){const n=note(b.dataset.id);if(n){n.color=null;C.save();redraw();}}
@@ -890,6 +963,7 @@ document.addEventListener("contextmenu",ev=>{
  if(hasObservation(note(card.dataset.s8Card))&&!ev.target.closest?.('[data-s8="noteMenu"].s8-mini'))toggleObservation(card.dataset.s8Card);else noteMenu(card.dataset.s8Card,card);
 });
 document.addEventListener("change",event=>{
+ if(event.target?.name==="imageBorder"){const range=event.target.closest("form")?.querySelector('[name="imageBorderWidth"]');if(range)range.disabled=!event.target.checked;}
  const t=event.target;
  if(["s8-image-input","s8-image-input-title"].includes(t?.id)){const files=Array.from(t.files||[]);t.value="";void addDraftImages(files,t.id.endsWith("-title")?"title":"observation");return;}
  if(t?.id==="s8-custom-bg"){const v=t.value.trim();if(v&&!safeColor(v)){t.setAttribute("aria-invalid","true");C.notify("Use uma cor como #334455.");return;}t.removeAttribute("aria-invalid");setAppearance("backgroundColor",v);C.save();return;}
@@ -907,16 +981,19 @@ document.addEventListener("change",event=>{
 });
 document.addEventListener("paste",event=>{if(!imageDraft?.form?.isConnected||!["s8-description","s8-title"].includes(event.target?.id)||!imageDraft.form.contains(event.target))return;const clip=event.clipboardData;const items=Array.from(clip?.items||[]).filter(x=>x.kind==="file"&&x.type.startsWith("image/")).map(x=>x.getAsFile()).filter(Boolean);const files=items.length?items:Array.from(clip?.files||[]).filter(x=>x.type.startsWith("image/"));if(files.length){event.preventDefault();void addDraftImages(files,event.target.id==="s8-title"?"title":"observation");}});
 document.addEventListener("input",event=>{
+ if(event.target?.id==="s8-description")refreshFormatPreview();
+ if(event.target?.name==="imageBorderWidth"){const out=event.target.parentElement?.querySelector("output");if(out)out.textContent=event.target.value+" px";}
  if(event.target?.dataset?.s8Pref&&["range","color"].includes(event.target.type)){setAppearance(event.target.dataset.s8Pref,event.target.value);return;}
  if(event.target?.id==="s8-zoom-slider"){setZoom(event.target.value);return;}
  if(event.target?.id==="s8-opacity-slider"){setOpacity(event.target.value);return;}
  if(event.target?.id==="s8-target-search")updateTargetSelect($("s8-link-scope")?.value||"today",true);
 });
+document.addEventListener("mousedown",ev=>{if(ev.target.closest?.('[data-s8="formatObservation"]'))ev.preventDefault();});
 document.addEventListener("pointerdown",ev=>{
  const select=ev.target.closest?.('[data-s8="selectMode"]');
  if(select?.dataset?.s8==="selectMode"&&ev.pointerType==="touch"){selectionHeld=false;selectionHold=setTimeout(()=>{selectionHeld=true;selectionMenu(select);},500);}
  const card=ev.target.closest?.("[data-s8-card]");
- if(!(document.body?.dataset?.orbMobile==="true"&&ev.pointerType==="touch")&&card?.dataset?.s8Card&&!selecting&&ev.button===0&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey&&!ev.altKey&&!note(card.dataset.s8Card)?.pinned&&!ev.target.closest?.(".s8-mini,.s8-fold,.s8-gallery,.s8-note-link")){
+ if(!(document.body?.dataset?.orbMobile==="true"&&ev.pointerType==="touch")&&card?.dataset?.s8Card&&!selecting&&ev.button===0&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey&&!ev.altKey&&!note(card.dataset.s8Card)?.pinned&&!ev.target.closest?.(".s8-mini,.s8-fold,.s8-gallery,.s8-note-link,.s8-inline-check")){
   cardDrag={id:card.dataset.s8Card,pointer:ev.pointerId,x:ev.clientX,y:ev.clientY,card,moved:false,target:null,after:false};return;
  }
  pointerStart(ev);
@@ -944,7 +1021,7 @@ document.addEventListener("submit",ev=>{
  ev.preventDefault();
  try{
   const data=new FormData(ev.target);
-  if(formId==="s8-note-form"){const draft=imageDraft?.form===ev.target?imageDraft:null;if(draft?.busy)throw Error("Aguarde o preparo das imagens.");saveNote(data,draft?.items,draft?.titleItems);}
+  if(formId==="s8-note-form"){const draft=imageDraft?.form===ev.target?imageDraft:null;if(draft?.busy)throw Error("Aguarde o preparo das imagens.");saveNote(data,draft?.items,draft?.titleItems,draft?.format?reviseFormat(draft.format,String(data.get("description")||"")):undefined);}
   else if(formId==="s8-layout-form")applyLayout(data);
   else if(formId==="s8-bulk-form")bulkEdit(data);
   else convertSubmit(data);
@@ -980,7 +1057,7 @@ document.addEventListener("keydown",ev=>{
  }
 },true);
 if(opened){controlsSide=headerSide();controlsVertical=headerVertical();}
-window.OrbitaStage8={togglePanel,dismissContext,dismissPanel,draftBusy:()=>!!(imageDraft?.form?.isConnected&&imageDraft.busy),draftChanged:()=>{if(!imageDraft?.form?.isConnected)return false;const n=note(imageDraft.id);return JSON.stringify(imageDraft.items)!==JSON.stringify(noteImages(n,"observation"))||JSON.stringify(imageDraft.titleItems)!==JSON.stringify(noteImages(n,"title"));},decorate(route,base){if(route==="inicio"){prune();return base+markup();}return base},indicatorFor:indicators,afterRender(route){
+window.OrbitaStage8={togglePanel,dismissContext,dismissPanel,draftBusy:()=>!!(imageDraft?.form?.isConnected&&imageDraft.busy),draftChanged:()=>{if(!imageDraft?.form?.isConnected)return false;const n=note(imageDraft.id);return JSON.stringify(packFormat(imageDraft.format||cleanFormat("",null)))!==JSON.stringify(n?.observationFormat||null)||JSON.stringify(imageDraft.items)!==JSON.stringify(noteImages(n,"observation"))||JSON.stringify(imageDraft.titleItems)!==JSON.stringify(noteImages(n,"title"));},decorate(route,base){if(route==="inicio"){prune();return base+markup();}return base},indicatorFor:indicators,afterRender(route){
  if(contextAnchor&&!contextAnchor.isConnected)closeContext();
  const incoming=document.querySelector?.('#view #s8-floating-root');
  const detached=document.querySelectorAll?.('body > #s8-floating-root, .top-actions > #s8-floating-root')||[];
@@ -992,6 +1069,6 @@ window.OrbitaStage8={togglePanel,dismissContext,dismissPanel,draftBusy:()=>!!(im
  }
  if(contextAnchor&&!contextAnchor.isConnected)closeContext();
  place();observeLayout();
-},inspect:{get notes(){return notes},get layout(){return ui},saveNote,noteImages,allNoteImages,linkify,selectRange,deleteSelected,get selectedIds(){return [...selectedNotes]},imageBudget,validImage,imageData,layoutColumns,compactPlacement,galleryMarkup,imageIndex,moveImage,remove,convertSubmit,age,sorted,togglePin,zoomBy,setZoom,setOpacity,selectAll,bulkEdit,moveNote,resetOrder,selectionAction,toggleSelection,toggleObservation,setAppearance,settingsMenu,toggleSettingsPreview,appearanceVars,selectColor,panelRect,position,headerSide,headerVertical,openPanel,closePanel,applyLayout,toggleLock,resetLayout,indicators,prune,jump,parseTarget,nextCandidate,bindNextNotes,targetRows,updateTargetSelect,linkLabel,selectedDateForLink,edit}};
+},inspect:{get notes(){return notes},get layout(){return ui},saveNote,noteImages,allNoteImages,linkify,cleanFormat,packFormat,reviseFormat,observationMarkup,toggleInlineCheck,contrastColor,borderWidth,selectRange,deleteSelected,get selectedIds(){return [...selectedNotes]},imageBudget,validImage,imageData,layoutColumns,compactPlacement,galleryMarkup,imageIndex,moveImage,remove,convertSubmit,age,sorted,togglePin,zoomBy,setZoom,setOpacity,selectAll,bulkEdit,moveNote,resetOrder,selectionAction,toggleSelection,toggleObservation,setAppearance,settingsMenu,toggleSettingsPreview,appearanceVars,selectColor,panelRect,position,headerSide,headerVertical,openPanel,closePanel,applyLayout,toggleLock,resetLayout,indicators,prune,jump,parseTarget,nextCandidate,bindNextNotes,targetRows,updateTargetSelect,linkLabel,selectedDateForLink,edit}};
 C.render();
 })();
