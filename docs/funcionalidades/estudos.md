@@ -22,3 +22,5 @@ Sem pasta não deve aparecer nos formulários se não houver ciclo independente 
 
 ## Técnica e testes
 stage3.js, stage11.js, stage7.js e stage5.js. studies.folders, cycles.folderId, orgOrder; pasta atual consultada por ID, sem regravar snapshots. Testes: stage3, study-real, study-folders, folder-integration, browser-study-folders, browser-folder-integration, browser-folder-context, browser-study-queue, sync-devices.
+
+- Sessões futuras são exclusivamente planejamento: não é permitido concluir, iniciar, declarar não realizada ou registrar tempo, horário e resultados reais antes da data local da sessão. Ocultar os controles de execução; validar também no motor de estados e formulários. A chegada da data libera a execução. Registros anteriores não são reescritos; eventual conclusão futura legada pode ser explicitamente desfeita, respeitando as dependências do ciclo. Não transferir sessão executada para o futuro.
