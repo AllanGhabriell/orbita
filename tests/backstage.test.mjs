@@ -6,7 +6,7 @@ assert.ok(!block.includes("function weeklyBackstage"));assert.ok(!block.includes
 let currentDay="2026-12-01";
 const storage=new Map(),C={state:{settings:{}},preferenceSection:"about"},today=()=>currentDay,parse=d=>new Date(d+"T12:00:00"),add=(d,n)=>{const v=parse(d);v.setDate(v.getDate()+n);return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0")},esc=v=>String(v).replaceAll("<","&lt;");
 const rendered=[],header={insertAdjacentHTML:(p,s)=>rendered.push(s)},view={dataset:{},querySelector:()=>header};
-const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {admission:backstageAdmission,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup,occasions:seasonalOccasions,entry:backstageEntry,egg:backstageEgg,daily:dailyBackstage,narrative:narrativeEpisodes,narrativeRare,narrativeFestivals,cleanDaily:cleanDailyNarrative,current:currentBackstage,unread:backstageUnread,rememberRead:rememberBackstageRead,about:aboutBackstage,mentor:ev.mentor};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
+const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {admission:backstageAdmission,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup,occasions:seasonalOccasions,attachment:backstageAttachment,images:backstageImages,entry:backstageEntry,egg:backstageEgg,daily:dailyBackstage,narrative:narrativeEpisodes,narrativeRare,narrativeFestivals,cleanDaily:cleanDailyNarrative,current:currentBackstage,unread:backstageUnread,rememberRead:rememberBackstageRead,about:aboutBackstage,mentor:ev.mentor};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
 const t=make();
 assert.equal(t.section("inicio"),"");assert.equal(t.section("planejamento"),"");assert.equal(t.section("configuracoes"),"about");C.preferenceSection="mentor";assert.equal(t.section("configuracoes"),"mentor");
 assert.ok(t.chat(t.narrative[0].lines,"x").includes("s4-backstage-bubble"));assert.ok(!t.chat(t.narrative[0].lines,"x").includes("<button"));
@@ -207,3 +207,32 @@ assert.equal(spaced.entry(now),false);assert.equal(spaced.entry(now+100),false);
 assert.equal(spaced.memory().egg.visits,1);
 assert.equal(spaced.entry(now+16*60000),false);assert.equal(spaced.memory().egg.visits,1);
 console.log("6.20: imersão, migração textual sem reinício, navegação real e evento único.");
+
+
+// 6.21: três anexos autorais, restritos a dois episódios; nenhuma alteração de índices.
+const visual=make();visual.reset();currentDay="2026-12-10";
+const imgGroup=visual.narrative.find(x=>x.id==="foto"),imgPortrait=visual.narrative.find(x=>x.id==="desenho");
+const imgGroupId="daily-v2-2026-12-10-foto",imgPortraitId="daily-v2-2026-12-11-desenho";
+const groupHtml=visual.chat(imgGroup.lines,imgGroupId);
+assert.equal((groupHtml.match(/data-s4="backstageImage"/g)||[]).length,2);
+assert.ok(groupHtml.includes("group-photo.svg"));assert.ok(groupHtml.includes("group-photo-revised.svg"));
+assert.ok(groupHtml.includes("Ampliar imagem"));assert.ok(groupHtml.includes("alt="));
+const portraitHtml=visual.chat(imgPortrait.lines,imgPortraitId);
+assert.equal((portraitHtml.match(/data-s4="backstageImage"/g)||[]).length,1);
+assert.ok(portraitHtml.includes("portrait-commander.svg"));
+assert.equal((visual.chat(imgGroup.lines,"history-"+imgGroupId).match(/data-s4="backstageImage"/g)||[]).length,2);
+assert.equal((visual.chat(imgPortrait.lines,"history-"+imgPortraitId).match(/data-s4="backstageImage"/g)||[]).length,1);
+for(const episode of visual.narrative.filter(x=>!["foto","desenho"].includes(x.id)))assert.ok(!visual.chat(episode.lines,"daily-v2-2026-12-10-"+episode.id).includes("backstage-attachment"),episode.id);
+for(const episode of Object.values(visual.narrativeFestivals))assert.ok(!visual.chat(episode.lines,"festival-v2-2026-12-10-test").includes("backstage-attachment"));
+const originalRecord=visual.record(imgGroupId,imgGroup.lines,imgGroup.title);visual.reveal(imgGroupId,4);
+const beforeAsset=JSON.stringify(originalRecord),reopened=make();
+assert.equal(JSON.stringify(reopened.memory().stories[imgGroupId]),beforeAsset);
+assert.equal(reopened.memory().stories[imgGroupId].shown,4);
+C.state.settings.motion=true;
+const liveImg=visual.chat(imgGroup.lines,imgGroupId,{play:true});
+assert.ok(liveImg.includes('data-story-index="0"'));assert.ok(liveImg.includes('data-story-index="10"'));
+assert.ok(liveImg.includes('data-story-index="10" style="--speaker:green;--message-order:10" hidden'));
+assert.equal(visual.attachment("daily-v2-2026-12-10-foto","hard",imgGroup.lines[0][1]),"");
+assert.equal(visual.attachment("daily-v2-2026-12-10-other","gentle",imgGroup.lines[0][1]),"");
+assert.equal(Object.keys(visual.images).length,3);
+console.log("6.21: anexos pontuais, histórico, leitura progressiva e preservação da memória.");
