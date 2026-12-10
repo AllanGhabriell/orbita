@@ -640,3 +640,15 @@ body.motion-off .s4-seasonal-preview-motion{animation:none}
 .s4-bleach-firm::before{content:"";position:absolute;top:2px;left:1px;right:1px;height:6px;background:#c3a165;border-radius:50%;z-index:2}
 .s4-bleach-gentle::before{content:"";position:absolute;top:4px;left:0;right:0;height:20px;border-left:3px solid #c4c8ce;border-right:3px solid #c4c8ce;border-radius:7px;z-index:2}
 @media(prefers-reduced-motion:reduce){.s4-bleach-atmosphere,.s4-bleach-atmosphere i,.s4-bleach-chat .s4-message-arrive{animation:none!important;transition:none!important}}
+
+/* 6.24 — controles compactos exclusivos do especial. */
+.s4-bleach-panel .s4-bleach-compact{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:5px 0;border-top:1px solid var(--border)}
+.s4-bleach-compact select{font-size:12px;max-width:100px;min-height:34px;padding:3px 5px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:7px}
+.s4-bleach-compact button{min-width:32px;min-height:34px;padding:3px 6px!important;font-size:16px;line-height:1}
+.s4-bleach-compact button:last-child{margin-left:auto}
+.s4-bleach-interaction{display:flex;justify-content:center;padding:5px 0}.s4-bleach-interaction[hidden]{display:none!important}.s4-bleach-interaction button{min-height:38px;font-size:12px}
+.s4-bleach-settings{margin:4px 0;font-size:12px}.s4-bleach-settings summary{cursor:pointer}.s4-bleach-audio-status{font-size:10px;color:var(--muted);margin-left:5px}
+.s4-bleach-settings label{display:grid;gap:4px;margin:8px 0 2px;font-weight:600}.s4-bleach-settings input{max-width:100%;font-size:12px}.s4-bleach-settings small{color:var(--muted);overflow-wrap:anywhere}
+.s4-bleach-panel .s4-bleach-stage .s4-backstage-thread{max-height:clamp(240px,55dvh,650px)!important;min-height:180px}
+.s4-bleach-panel .s4-bleach-status{padding:3px 2px;font-size:10px}
+@media(max-width:380px){.s4-bleach-compact{gap:3px!important}.s4-bleach-compact select{max-width:85px}.s4-bleach-compact button{min-width:29px;padding:3px 4px!important}}

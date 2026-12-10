@@ -1,5 +1,10 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.24 — Especial interativo (beta)
+- Seis capítulos com desbloqueio sequencial, replay, avanço manual e controles compactos; ritmo após cada mensagem e velocidade ajustável de 0,5× a 2×.
+- Seis interações narrativas em momentos decisivos; trilha ambiente e duas trilhas especiais, som ligado por padrão e teste de áudio. Importação única do pacote local das três músicas, persistência IndexedDB, liberação dos recursos ao sair. Nenhum áudio distribuído no site.
+- Sem alterações nos Bastidores comuns, calendário acadêmico, notas ou histórico anterior.
+
 ## 6.23 — A órbita silenciosa (beta)
 - Especial cinematográfico de Bleach: 190 entradas em seis atos, quatro capitães, 21 marcações audiovisuais, duas janelas de trilha de 60 segundos, avatares caracterizados e narração.
 - Acesso temporário em Sobre > Especial experimental · beta, reprodução, pausa, retomada, releitura, volume e trilhas selecionadas localmente (não distribuídas no site).
