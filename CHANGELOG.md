@@ -1,5 +1,10 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.22 — Referências culturais e Dia do Anime
+- Especial de 78 falas sobre Naruto, One Piece, Bleach e Dragon Ball, com opiniões, críticas e humor dos quatro orientadores, em 15 de abril.
+- Seis referências culturais pontuais em episódios existentes; nenhum reset de memória e nenhuma alteração de índices, notas ou rotina.
+- Os especiais exclusivos de Bleach e cosplay ficam fora desta entrega.
+
 ## 6.21 — Imagens ocasionais nos Bastidores
 - Três ilustrações SVG autorais em dois episódios, como anexos enviados pelo Compreensivo, com ampliação e cache offline.
 - Preservação da memória, dos índices de mensagem e do histórico; demais episódios seguem apenas em texto.
