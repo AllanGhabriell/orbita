@@ -6,7 +6,7 @@ assert.ok(!block.includes("function weeklyBackstage"));assert.ok(!block.includes
 let currentDay="2026-12-01";
 const storage=new Map(),C={state:{settings:{}},preferenceSection:"about"},today=()=>currentDay,parse=d=>new Date(d+"T12:00:00"),add=(d,n)=>{const v=parse(d);v.setDate(v.getDate()+n);return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0")},esc=v=>String(v).replaceAll("<","&lt;");
 const rendered=[],header={insertAdjacentHTML:(p,s)=>rendered.push(s)},view={dataset:{},querySelector:()=>header};
-const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {admission:backstageAdmission,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup,occasions:seasonalOccasions,daily:dailyBackstage,narrative:narrativeEpisodes,narrativeRare,narrativeFestivals,cleanDaily:cleanDailyNarrative,current:currentBackstage,unread:backstageUnread,rememberRead:rememberBackstageRead,about:aboutBackstage,mentor:ev.mentor};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
+const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {admission:backstageAdmission,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup,occasions:seasonalOccasions,entry:backstageEntry,egg:backstageEgg,daily:dailyBackstage,narrative:narrativeEpisodes,narrativeRare,narrativeFestivals,cleanDaily:cleanDailyNarrative,current:currentBackstage,unread:backstageUnread,rememberRead:rememberBackstageRead,about:aboutBackstage,mentor:ev.mentor};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
 const t=make();
 assert.equal(t.section("inicio"),"");assert.equal(t.section("planejamento"),"");assert.equal(t.section("configuracoes"),"about");C.preferenceSection="mentor";assert.equal(t.section("configuracoes"),"mentor");
 assert.ok(t.chat(t.narrative[0].lines,"x").includes("s4-backstage-bubble"));assert.ok(!t.chat(t.narrative[0].lines,"x").includes("<button"));
@@ -157,3 +157,53 @@ resetGeneration.mentor.backstageRead["week-2026-12-06-1"]={at:"x"};
 assert.equal(resetGeneration.unread(),false,"leitura nova permanece mesmo com retorno de chave antiga");
 assert.deepEqual(Object.keys(resetGeneration.mentor.backstageRead),[newScene.id]);
 console.log("6.19: reinício único, limpeza da geração antiga e persistência dos novos registros.");
+
+
+// 6.20: preservação de memória, universo real para os robôs e encontro raro.
+const prior=make();prior.reset();currentDay="2026-12-10";C.state.settings={motion:false};C.preferenceSection="about";
+const café=prior.narrative.find(x=>x.id==="cafe"),cafeId="daily-v2-2026-12-09-cafe";
+prior.record(cafeId,[["gentle","Bom dia! Abri uma cafeteria imaginária nos Bastidores."],["strict","Já consta no livro-caixa imaginário."]],"A xícara inexistente");
+prior.reveal(cafeId,1);
+prior.daily(currentDay,()=>0);prior.encounter("hard");prior.memory().hardSeen=true;prior.record("daily-v2-2026-12-10-aposta",prior.narrative[0].lines,prior.narrative[0].title);
+const savedAt=prior.memory().stories[cafeId].at;
+const nextVersion=make();
+assert.equal(nextVersion.memory().stories[cafeId].lines[0][1],"Bom dia! Abri uma cafeteria nos Bastidores.");
+assert.equal(nextVersion.memory().stories[cafeId].caption,"A cafeteria dos Bastidores");
+assert.equal(nextVersion.memory().stories[cafeId].shown,1);
+assert.equal(nextVersion.memory().stories[cafeId].at,savedAt);
+assert.equal(nextVersion.memory().seenProfiles.includes("hard"),true);
+assert.equal(nextVersion.memory().hardSeen,true);
+assert.equal(nextVersion.memory().daily.date,currentDay);
+assert.equal(nextVersion.memory().daily.id,prior.memory().daily.id);
+for(const scene of [...nextVersion.narrative,...Object.values(nextVersion.narrativeFestivals)])assert.ok(!scene.lines.some(([,t])=>/imaginári|fictíci|somos personagens|sou um personagem|personagens digitais/i.test(t)),scene.title);
+const now=Date.now(),eggId=nextVersion.egg.id;
+nextVersion.reset();C.state.settings={motion:true};
+for(let i=0;i<5;i++){
+ nextVersion.section("inicio",now+i*3000);
+ nextVersion.section("configuracoes",now+i*3000);
+ assert.equal(nextVersion.memory().egg.seen,false);
+ nextVersion.section("configuracoes",now+i*3000+100);
+ assert.equal(nextVersion.memory().egg.visits,i+1,"renderização não conta como nova visita");
+}
+nextVersion.section("inicio",now+15000);nextVersion.section("configuracoes",now+15000);
+assert.equal(nextVersion.memory().egg.seen,true);
+assert.equal(nextVersion.current(true).id,eggId);
+assert.match(nextVersion.current().id,/^daily-v2-/,"novidade normal não é substituída por aviso do easter egg");
+assert.ok(nextVersion.about().includes(eggId));
+nextVersion.reveal(eggId,2);
+nextVersion.section("inicio",now+18000);
+assert.notEqual(nextVersion.current(true).id,eggId);
+const eggReopen=make();eggReopen.section("configuracoes",now+19000);
+assert.equal(eggReopen.current(true).id,eggId);
+assert.equal(eggReopen.memory().stories[eggId].shown,2);
+eggReopen.reveal(eggId,eggReopen.egg.lines.length);
+eggReopen.section("inicio",now+21000);eggReopen.section("configuracoes",now+24000);
+assert.notEqual(eggReopen.current(true).id,eggId,"não repetir depois de concluído");
+assert.ok(eggReopen.history("daily-other").includes(eggId));
+assert.equal(eggReopen.rememberRead(eggId),true);
+assert.equal(eggReopen.rememberRead(eggId),false);
+const spaced=make();spaced.reset();
+assert.equal(spaced.entry(now),false);assert.equal(spaced.entry(now+100),false);
+assert.equal(spaced.memory().egg.visits,1);
+assert.equal(spaced.entry(now+16*60000),false);assert.equal(spaced.memory().egg.visits,1);
+console.log("6.20: imersão, migração textual sem reinício, navegação real e evento único.");
