@@ -1,5 +1,10 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.20 — Imersão narrativa dos Bastidores
+- Revisão das falas que negavam a realidade do universo; robôs conscientes de sua natureza, sem metalinguagem habitual.
+- Encontro excepcional de quarta parede por entradas distintas em Sobre, sem avisos ou repetição após conclusão.
+- Memória v2, histórico, leitura e progresso preservados; correções textuais pontuais nos episódios salvos.
+
 ## 6.19 — Reinício dos Bastidores
 - Remoção definitiva dos roteiros antigos, seleção semanal e eventos de visita substituídos.
 - Reinício único da memória local e descarte dos indicadores de leitura da geração anterior; nova geração preservada nas recargas seguintes. Dados acadêmicos e consentimento real intactos.
