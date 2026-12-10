@@ -283,7 +283,7 @@ assert.ok(b.lines.every(([p,t])=>["gentle","firm","strict","hard","scene"].inclu
 assert.ok(Object.keys(b.cues).length>=20);
 assert.ok(Object.keys(b.cues).every(x=>Number(x)<b.lines.length));
 assert.ok(b.cues[b.lines.findIndex(x=>x[1]==="Senbonzakura Kageyoshi.")].fx==="petals");
-assert.deepEqual(b.segments.map(x=>x.track),["sad","hero"]);
+assert.deepEqual(b.segments.map(x=>x.track),["hero","hero","sad","hero","sad"]);
 for(const seg of b.segments){assert.ok(seg.from<seg.to&&seg.to<=b.lines.length);assert.equal(b.musicFor(seg.from),seg.track);}
 const beforeBeta=JSON.stringify(C.state);
 assert.ok(special.about().includes("Especial experimental"));
@@ -351,3 +351,15 @@ audioApi.track(103);await Promise.resolve();assert.equal(audioApi.get().src,"./n
 audioApi.track(130);await Promise.resolve();assert.equal(audioApi.get().src,"./number_one_bankai.m4a");
 audioApi.stop();assert.equal(audioApi.get().paused,true);audioApi.release();assert.equal(audioApi.get(),null);assert.ok(calls.includes("release"));
 console.log("6.25: trilhas hospedadas sob demanda, volume fixo, pausa e liberação (áudio simulado).");
+
+// 6.26: contextos narrativos, limites e ritmo proporcional em todas as velocidades.
+for(const [i,track] of [[0,"ambient"],[43,"ambient"],[44,"hero"],[50,"hero"],[56,"hero"],[62,"hero"],[71,"hero"],[72,"ambient"],[76,"hero"],[83,"hero"],[84,"ambient"],[94,"ambient"],[95,"sad"],[119,"sad"],[120,"ambient"],[130,"hero"],[152,"hero"],[153,"ambient"],[163,"sad"],[176,"sad"],[177,"ambient"],[189,"ambient"]])assert.equal(b.musicFor(i),track,"faixa na mensagem "+i);
+for(let i=1;i<b.segments.length;i++)assert.ok(b.segments[i-1].to<=b.segments[i].from);
+for(const rate of [.5,.75,1,1.25,1.5,2]){
+ const short=b.delay(2,"Sim.",rate),medium=b.delay(2,"Uma frase com algumas palavras a mais.",rate),long=b.delay(2,Array(25).fill("palavra").join(" "),rate);
+ assert.ok(short<medium&&medium<long);assert.ok(long>short*4);
+}
+const beforeManual=calls.length;audioApi.track(44);await Promise.resolve();const sameTrack=calls.length;audioApi.track(50);await Promise.resolve();assert.equal(calls.length,sameTrack,"não reinicia música no mesmo trecho");assert.ok(sameTrack>beforeManual);
+audioApi.stop(true);assert.equal(audioApi.get().paused,false,"espera/interação mantém música");audioApi.stop();assert.equal(audioApi.get().paused,true);audioApi.release();
+assert.ok(source.includes("bleachManual=true;bleachStop(true)"));assert.ok(source.includes("bleachPlaying||bleachManual||bleachWaiting"));assert.ok(source.includes("if(bleachPlaying){bleachStop(true);bleachStart();}"));
+console.log("6.26: seleção contextual, leitura proporcional, continuidade e liberação do áudio.");

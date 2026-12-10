@@ -1,5 +1,12 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.26 — Direção musical e cadência do especial (beta)
+
+- Trilhas de combate e emoção distribuídas conforme os acontecimentos; ambiente padrão mantido, sem cotas artificiais.
+- Tempo de leitura proporcional à extensão de cada mensagem, com pausas de cena e ênfases; velocidade persistida.
+- Música contínua ao avançar manualmente, aguardar ações e ajustar velocidade; entrada suave de faixa quando suportada. Pausa explícita, saída e aba oculta interrompem reprodução.
+- Roteiro, seis capítulos, ações interativas, histórico e dados acadêmicos preservados.
+
 ## 6.25 — Trilhas integradas ao especial (beta)
 
 - Três faixas hospedadas (M4A, extensão alinhada ao formato real), requisitadas sob demanda durante o especial; sem upload, pacote, teste de áudio ou ajuste de volume pelo usuário.
