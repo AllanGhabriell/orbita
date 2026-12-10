@@ -131,6 +131,33 @@ for(const mode of ["masonry","uniform","list"]){
   await page.evaluate(()=>{const R=window.OrbitaStage8.inspect;R.toggleObservation(R.notes.find(n=>n.title==="Observação 0").id);});
  }
 
+ await page.evaluate(()=>{const R=window.OrbitaStage8.inspect;R.setAppearance("layoutMode","list");R.openPanel();});
+ await page.click('[data-s8="new"]');
+ await page.waitForSelector("#s8-note-form");
+ await page.type('#s8-title',"Revisão formatada");
+ await page.type('#s8-description',"Negrito\nItem de revisão");
+ await page.$eval("#s8-description",el=>{el.focus();el.setSelectionRange(0,7);});
+ await page.click('[data-s8="formatObservation"][data-command="bold"]');
+ await page.$eval("#s8-description",el=>{el.focus();el.setSelectionRange(8,el.value.length);});
+ await page.click('[data-s8="formatObservation"][data-command="check"]');
+ await page.click('[name="imageBorder"]');
+ await page.$eval('[name="imageBorderWidth"]',el=>{el.value="4";el.dispatchEvent(new Event("input",{bubbles:true}));});
+ await page.$eval("#s8-note-color",el=>{el.value="#142449";el.dispatchEvent(new Event("change",{bubbles:true}));});
+ await page.$eval('[name="autoColor"]',el=>{el.checked=false;});
+ await page.click('#s8-note-form button[type="submit"]');
+ await page.waitForFunction(()=>!document.querySelector("#s8-note-form"));
+ const richId=await page.evaluate(()=>{const R=window.OrbitaStage8.inspect,n=R.notes.find(x=>x.title==="Revisão formatada");R.toggleObservation(n.id);return n.id;});
+ const rich="#s8-note-"+richId;
+ await page.waitForSelector(rich+" .s8-inline-check");
+ assert.equal(await page.$eval(rich+" .s8-observation strong",el=>el.textContent),"Negrito");
+ assert.equal(await page.$eval(rich+" .s8-inline-check",el=>el.getAttribute("aria-checked")),"false");
+ await page.click(rich+" .s8-inline-check");
+ await page.waitForFunction(sel=>document.querySelector(sel+" .s8-inline-check")?.getAttribute("aria-checked")==="true",{},rich);
+ assert.equal(await page.$eval(rich+" .s8-rich-line.s8-checked-line",el=>el.querySelector(".s8-rich-text").textContent),"Item de revisão");
+ assert.equal(await page.evaluate(id=>window.OrbitaStage8.inspect.notes.find(x=>x.id===id).imageBorderWidth,richId),4);
+ assert.equal(await page.$eval(rich,el=>getComputedStyle(el.querySelector(".s8-note-title")).color),"rgb(255, 255, 255)");
+ await page.click(rich+" .s8-inline-check");
+ await page.waitForFunction(sel=>document.querySelector(sel+" .s8-inline-check")?.getAttribute("aria-checked")==="false",{},rich);
  await page.evaluate(()=>{
   const R=window.OrbitaStage8.inspect;R.setAppearance("layoutMode","uniform");R.layout.filter="all";R.openPanel();
   R.saveNote({get:k=>({title:"Links https://example.com/a?x=1&y=2",description:"Observe www.example.org"})[k]??null});
