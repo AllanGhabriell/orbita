@@ -1,5 +1,9 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.16 — Bloqueio de execução futura dos estudos
+- Sessões futuras não podem ser concluídas, iniciadas ou receber registros reais; planejamento e rotação prevista preservados.
+- Validação na interface e no motor de estudos; sem reescrita automática do histórico.
+
 ## 6.15 — Lembretes e integridade das datas
 - Contraste automático aprimorado e bordas opcionais nas imagens.
 - Formatação de observações com prévia e marcações circulares interativas, sem conclusão do lembrete.
