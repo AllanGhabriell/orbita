@@ -609,3 +609,34 @@ body.motion-off .s4-seasonal-preview-motion{animation:none}
 
 /* Anexos ocasionais dos Bastidores; dimensão reservada evita saltos na leitura. */
 .s4-backstage-attachment{display:block;width:min(100%,340px);margin-top:8px;padding:0;background:none;border:1px solid var(--border);border-radius:9px;overflow:hidden;cursor:zoom-in;text-align:left;line-height:0}.s4-backstage-attachment img{display:block;width:100%;height:auto;aspect-ratio:640/450;object-fit:contain;background:#fffaf0}.s4-backstage-attachment:focus-visible{outline:2px solid var(--speaker);outline-offset:3px}.s4-backstage-enlarged{display:block;width:100%;max-height:68dvh;object-fit:contain;border-radius:10px;background:#fffaf0;margin:auto}
+
+/* Especial beta: somente o palco dos Bastidores, sem efeitos sobre a navegação. */
+.s4-bleach-entry{display:flex;justify-content:flex-end;margin-bottom:8px}
+.s4-bleach-controls{display:grid;gap:6px;margin-bottom:12px}
+.s4-bleach-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.s4-bleach-controls details{font-size:12px}.s4-bleach-controls label{display:grid;gap:4px;margin:8px 0 2px;font-weight:600}.s4-bleach-controls input{max-width:100%;font-size:12px}.s4-bleach-controls small{color:var(--muted);overflow-wrap:anywhere}
+.s4-bleach-stage{position:relative;isolation:isolate;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,#7e70b3 10%,var(--surface)),var(--surface) 85%);margin-top:8px}
+.s4-bleach-stage .s4-backstage-thread{position:relative;z-index:1;padding:12px 9px!important;max-height:clamp(300px,65dvh,690px)!important;min-height:260px}
+.s4-bleach-atmosphere{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;transition:background 1s ease}
+.s4-bleach-atmosphere i{display:none;position:absolute;top:var(--y);left:var(--x);width:8px;height:4px;background:#ed80b4;border-radius:90% 15% 90% 15%;transform:rotate(var(--r));opacity:.65}
+.s4-bleach-chat[data-bleach-fx=petals] .s4-bleach-atmosphere{background:radial-gradient(ellipse at center,#db579333,transparent 85%)}
+.s4-bleach-chat[data-bleach-fx=petals] .s4-bleach-atmosphere i{display:block;animation:s4-bleach-petal 3.8s var(--d) ease-in-out infinite}
+@keyframes s4-bleach-petal{0%{transform:translate(-26px,-32px) rotate(var(--r));opacity:0}30%{opacity:.85}100%{transform:translate(72px,135px) rotate(290deg);opacity:0}}
+.s4-bleach-chat[data-bleach-fx=gold] .s4-bleach-atmosphere{background:radial-gradient(ellipse at bottom,#d9a82f66,transparent 76%);animation:s4-bleach-swell 1.7s ease-out}
+.s4-bleach-chat[data-bleach-fx=waves] .s4-bleach-atmosphere{background:repeating-radial-gradient(ellipse at center,#579fd644 0 3px,transparent 6px 40px);animation:s4-bleach-swell 2s ease-out}
+.s4-bleach-chat[data-bleach-fx=shadow] .s4-bleach-atmosphere{background:linear-gradient(135deg,transparent,#302a5360,transparent);animation:s4-bleach-swell 1.8s ease-out}
+.s4-bleach-chat[data-bleach-fx=steel] .s4-bleach-atmosphere{background:linear-gradient(145deg,transparent 40%,#b9d3e644 49%,#b9d3e666 50%,transparent 54%);animation:s4-bleach-swell 1.2s ease-out}
+.s4-bleach-chat[data-bleach-fx=impact] .s4-bleach-atmosphere{background:radial-gradient(ellipse at center,#f2d6a866,transparent 78%);animation:s4-bleach-swell 1.6s ease-out}
+.s4-bleach-chat[data-bleach-fx=quiet] .s4-bleach-atmosphere{background:linear-gradient(180deg,#4a577f30,transparent)}
+@keyframes s4-bleach-swell{0%{opacity:0}25%{opacity:.8}100%{opacity:.18}}
+.s4-bleach-narration{max-width:96%;margin:3px auto;text-align:center;color:var(--muted);font-size:13px;line-height:1.6;font-style:italic;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--surface) 85%,transparent)}
+.s4-bleach-act{font-style:normal;font-weight:700;letter-spacing:.07em;color:var(--text);font-size:13px;border-top:1px solid var(--border);border-radius:0;margin-top:14px;width:100%}
+.s4-bleach-narration[hidden]{display:none!important}
+.s4-bleach-status{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;gap:10px;padding:6px 2px}
+.s4-bleach-avatar{position:relative;flex:none;width:30px;height:34px;display:inline-flex;align-items:flex-start}
+.s4-bleach-avatar::after{content:"";position:absolute;left:6px;right:6px;bottom:0;height:8px;border:1px solid currentColor;border-radius:0 0 4px 4px;background:var(--surface);transform:skewX(-8deg)}
+.s4-bleach-hard::before{content:"";position:absolute;top:10px;right:5px;width:8px;height:8px;background:#25242b;border-radius:2px;z-index:2}
+.s4-bleach-strict::before{content:"";position:absolute;top:3px;right:2px;width:3px;height:18px;background:#c9c6d8;box-shadow:4px 0 #c9c6d8;z-index:2}
+.s4-bleach-firm::before{content:"";position:absolute;top:2px;left:1px;right:1px;height:6px;background:#c3a165;border-radius:50%;z-index:2}
+.s4-bleach-gentle::before{content:"";position:absolute;top:4px;left:0;right:0;height:20px;border-left:3px solid #c4c8ce;border-right:3px solid #c4c8ce;border-radius:7px;z-index:2}
+@media(prefers-reduced-motion:reduce){.s4-bleach-atmosphere,.s4-bleach-atmosphere i,.s4-bleach-chat .s4-message-arrive{animation:none!important;transition:none!important}}
