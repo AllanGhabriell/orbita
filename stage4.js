@@ -1139,7 +1139,7 @@ function seasonalHome(route){
 function resetStory(){
  backstageSwitch=null;backstageShown="";backstageAdmissionChoice=null;
  stopBackstagePlayback();backstageScrolls.clear();
- backstageEggActive=false;bleachActive=false;bleachPlaying=false;
+ backstageEggActive=false;bleachActive=false;bleachPlaying=false;bleachRelease();
  backstageMemory={seenProfiles:[],hardSeen:false,stories:{},daily:cleanDailyNarrative(null),egg:cleanEggMemory(null)};
  stopBackstagePlayback();
  saveBackstage();return backstageMemory;
@@ -1209,61 +1209,113 @@ const bleachCues={"44":{"fx":"steel","sound":"draw"},"50":{"fx":"impact","sound"
 const bleachNames={gentle:"Compreensivo Ukitake",firm:"Equilibrado Kyōraku",strict:"Exigente Kuchiki",hard:"Implacável Zaraki",scene:"Narrador"};
 const isBleach=id=>String(id).replace(/^history-/,"")===bleachId;
 const bleachSegment=i=>bleachSegments.find(x=>i>=x.from&&i<x.to);
-function bleachDelay(i,text){const seg=bleachSegment(i);return seg?Math.max(1300,60000/(seg.to-seg.from)-180):Math.min(4200,Math.max(1300,850+text.length*18));}
 
-let bleachActive=false,bleachPlaying=false,bleachSound=false,bleachVolume=.45,bleachContext=null,bleachAudio=null,bleachAudioKey="",bleachURLs={},bleachFiles={},bleachFxTimer=null,bleachTimer=null,bleachBox=null,bleachGeneration=0;
+const bleachChapters=bleachLines.map(([p,t],i)=>p==="scene"&&/^[IVX]+ — /.test(t)?{from:i,title:t}:null).filter(Boolean).map((v,i,a)=>({...v,to:a[i+1]?.from??bleachLines.length}));
+const bleachGates={44:"Desembainhar Nozarashi",56:"Liberar Senbonzakura",62:"Redirecionar a energia",134:"Liberar Bankai",142:"Romper a quinta órbita",172:"Tocar o sino"};
+const bleachRates=[.5,.75,1,1.25,1.5,2];
+const bleachTrackNames={ambient:"On the Precipice of Defeat",sad:"Never Meant to Belong",hero:"Number One — Bankai"};
+function bleachDelay(i,text,rate=1){
+ const words=String(text).trim().split(/\s+/).filter(Boolean).length;
+ const scene=bleachLines[i]?.[0]==="scene",dramatic=bleachCues[i]?.fx==="quiet";
+ // After displaying the line, reserve time for reading and observing the scene.
+ return Math.round(Math.max(2400,1700+words*400+(scene?1100:0)+(dramatic?1300:0))/(bleachRates.includes(rate)?rate:1));
+}
+function bleachChapterFor(shown){return Math.max(0,bleachChapters.findLastIndex(c=>c.from<=Math.min(shown,bleachLines.length-1)));}
+function bleachUnlocked(shown,i){return !!bleachChapters[i]&&bleachChapters[i].from<=shown;}
+function bleachMusicFor(i){return bleachSegment(i)?.track||"ambient";}
+let bleachActive=false,bleachPlaying=false,bleachSound=true,bleachVolume=.45,bleachContext=null,bleachAudio=null,bleachAudioKey="",bleachURLs={},bleachFiles={},bleachFxTimer=null,bleachTimer=null,bleachBox=null,bleachGeneration=0,bleachRate=1,bleachChapter=0,bleachCursor=0,bleachWaiting=false,bleachFinished=false,bleachAudioReady=false,bleachAudioError="",bleachLoadToken=0;
+function bleachPref(){
+ try{const p=JSON.parse(localStorage.getItem("orbita:bleach:settings")||"{}");bleachRate=bleachRates.includes(p.rate)?p.rate:1;bleachVolume=Number.isFinite(p.volume)?Math.max(0,Math.min(1,p.volume)):.45;}catch{}
+}
+function bleachSavePref(){try{localStorage.setItem("orbita:bleach:settings",JSON.stringify({rate:bleachRate,volume:bleachVolume}));}catch{}}
+function bleachDB(){
+ return new Promise((resolve,reject)=>{try{const request=window.indexedDB.open("orbita-special-audio",1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("tracks"))request.result.createObjectStore("tracks");};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error("Banco de áudio ocupado"));}catch(err){reject(err);}});
+}
+async function bleachReadTrack(key){
+ const db=await bleachDB();try{return await new Promise((resolve,reject)=>{const q=db.transaction("tracks","readonly").objectStore("tracks").get(key);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}finally{db.close();}
+}
+async function bleachWriteTrack(key,file){
+ const db=await bleachDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction("tracks","readwrite");tx.objectStore("tracks").put(file,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}
+}
+function bleachRelease(){
+ bleachLoadToken++;bleachStop();if(bleachAudio){bleachAudio.removeAttribute("src");bleachAudio.load();}bleachAudio=null;bleachAudioKey="";
+ for(const url of Object.values(bleachURLs))URL.revokeObjectURL(url);
+ bleachURLs={};bleachFiles={};bleachAudioReady=false;bleachAudioError="";
+ if(bleachContext){bleachContext.close().catch(()=>{});bleachContext=null;}
+}
+async function bleachLoad(){
+ const token=++bleachLoadToken;
+ try{for(const key of Object.keys(bleachTrackNames)){const file=await bleachReadTrack(key);if(token!==bleachLoadToken||!bleachActive)return;if(file instanceof Blob){if(bleachURLs[key])URL.revokeObjectURL(bleachURLs[key]);bleachURLs[key]=URL.createObjectURL(file);bleachFiles[key]=file.name||bleachTrackNames[key];}}}
+ catch{if(token===bleachLoadToken)bleachAudioError="Armazenamento local indisponível. Importe os áudios para esta sessão.";}
+ if(token===bleachLoadToken&&bleachActive){bleachAudioReady=true;bleachRefreshAudio();}
+}
+function bleachRefreshAudio(){const host=document.querySelector?.(".s4-bleach-audio-status");if(host)host.textContent=bleachAudioError||Object.keys(bleachURLs).length+"/3 trilhas prontas";const missing=document.querySelector?.("[data-bleach-missing]");if(missing)missing.hidden=Object.keys(bleachURLs).length===3;for(const key of Object.keys(bleachTrackNames)){const label=document.querySelector?.('[data-bleach-file="'+key+'"]');if(label)label.textContent=bleachFiles[key]||"Não importada";}}
 function bleachStop(){
  bleachGeneration++;if(bleachTimer!=null)window.clearTimeout?.(bleachTimer);bleachTimer=null;
  if(bleachFxTimer!=null)window.clearTimeout?.(bleachFxTimer);bleachFxTimer=null;
- if(bleachBox)delete bleachBox.dataset.bleachFx;bleachBox=null;
- bleachAudio?.pause();bleachAudioKey="";
+ if(bleachBox)delete bleachBox.dataset.bleachFx;bleachBox=null;bleachAudio?.pause();
+ if(bleachContext?.state==="running")bleachContext.suspend().catch(()=>{});
 }
 function bleachEnableSound(){
- bleachSound=true;try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){bleachContext||=new AC();bleachContext.resume().catch(()=>{});}}catch{}
+ bleachSound=true;try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){bleachContext||=new AC();bleachContext.resume().catch(()=>{});}bleachAudio||=new window.Audio();}catch{}
 }
 function bleachTone(kind){
  if(!bleachSound||!bleachContext||!kind||bleachContext.state!=="running")return;
  try{const c=bleachContext,t=c.currentTime,osc=c.createOscillator(),gain=c.createGain(),spec={draw:[1050,240,.19,"triangle"],hit:[100,32,.34,"sawtooth"],air:[550,110,.25,"sine"],release:[140,560,.42,"triangle"],bell:[780,770,.65,"sine"]}[kind];if(!spec)return;osc.type=spec[3];osc.frequency.setValueAtTime(spec[0],t);osc.frequency.exponentialRampToValueAtTime(spec[1],t+spec[2]);gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.001,.15*bleachVolume),t+.025);gain.gain.exponentialRampToValueAtTime(.001,t+spec[2]);osc.connect(gain);gain.connect(c.destination);osc.start(t);osc.stop(t+spec[2]+.02);}catch{}
 }
-function bleachTrack(index){
- const seg=bleachSegment(index),key=seg?.track||"";
- if(!bleachSound||!key||!bleachURLs[key]){bleachAudio?.pause();bleachAudioKey="";return;}
- if(bleachAudioKey===key&&bleachAudio)return;
- try{bleachAudio?.pause();const audio=new window.Audio(bleachURLs[key]);bleachAudio=audio;bleachAudioKey=key;audio.volume=bleachVolume;
- const time=(index-seg.from)*60/(seg.to-seg.from);const seek=()=>{if(audio!==bleachAudio)return;try{audio.currentTime=Math.min(time,Math.max(0,(audio.duration||60)-.05));}catch{}};
- if(audio.readyState)seek();else audio.addEventListener("loadedmetadata",seek,{once:true});audio.play().catch(()=>{if(audio===bleachAudio&&bleachBox){const status=bleachBox.querySelector("[data-bleach-status]");if(status)status.textContent="O navegador bloqueou o áudio. Pause, ative o som e retome.";}});}catch{}
+function bleachTrack(index,force=false){
+ if(!bleachSound){bleachAudio?.pause();return;}
+ const desired=bleachMusicFor(index),key=bleachURLs[desired]?desired:bleachURLs.ambient?"ambient":"";
+ if(!key){bleachAudio?.pause();return;}
+ try{const audio=bleachAudio||(bleachAudio=new window.Audio());if(bleachAudioKey!==key){audio.pause();audio.src=bleachURLs[key];bleachAudioKey=key;audio.loop=true;}
+ audio.volume=bleachVolume;audio.playbackRate=1;
+ if(audio.paused||force)audio.play().then(()=>{bleachAudioError="";bleachRefreshAudio();}).catch(()=>{bleachAudioError="Áudio bloqueado. Toque em Som para tentar novamente.";bleachRefreshAudio();});}catch{bleachAudioError="Falha ao reproduzir áudio.";bleachRefreshAudio();}
 }
 function bleachEffect(box,index){
- const cue=bleachCues[index];if(!cue)return;bleachTone(cue.sound);
- if(!storyMotion())return;box.dataset.bleachFx=cue.fx;if(bleachFxTimer!=null)window.clearTimeout?.(bleachFxTimer);
- bleachFxTimer=window.setTimeout?.(()=>{if(box.isConnected)delete box.dataset.bleachFx;bleachFxTimer=null;},cue.fx==="petals"?6000:2200);
+ const cue=bleachCues[index];if(!cue)return;bleachTone(cue.sound);if(!storyMotion())return;box.dataset.bleachFx=cue.fx;
+ if(bleachFxTimer!=null)window.clearTimeout?.(bleachFxTimer);bleachFxTimer=window.setTimeout?.(()=>{if(box.isConnected)delete box.dataset.bleachFx;bleachFxTimer=null;},cue.fx==="petals"?6000:2200);
 }
 function bleachAvatar(p){return '<span class="s4-bleach-avatar s4-bleach-'+A(p)+'">'+bossRobot(p)+'</span>';}
 function bleachLine(p,t,i,hidden=false){
  if(p==="scene")return '<div class="s4-bleach-narration'+(/^[IVX]+ — /.test(t)?' s4-bleach-act':'')+'" data-story-index="'+i+'"'+(hidden?" hidden":"")+'>'+E(t)+'</div>';
  return '<div class="s4-backstage-message" data-story-index="'+i+'" style="--speaker:'+bossColors[p]+'"'+(hidden?" hidden":"")+'>'+bleachAvatar(p)+'<div class="s4-backstage-bubble"><strong>'+E(bleachNames[p])+'</strong><p>'+E(t)+'</p></div></div>';
 }
-function bleachChat(lines,id,caption,shown=lines.length,live=false){
- return '<section class="s4-backstage-chat s4-bleach-chat'+(live?' s4-bleach-live':'')+'" data-backstage="'+A(id)+'" aria-label="'+A(caption)+'"><div class="s4-backstage-head"><strong>'+E(caption)+'</strong><small>Especial cinematográfico</small></div><div class="s4-bleach-stage"><div class="s4-bleach-atmosphere" aria-hidden="true">'+Array.from({length:24},(_,i)=>'<i style="--x:'+((i*37)%100)+'%;--y:'+((i*53)%100)+'%;--d:'+((i%7)*-.38)+'s;--r:'+((i*31)%180)+'deg"></i>').join("")+'</div><div class="s4-backstage-thread" role="region" aria-label="Mensagens" tabindex="0">'+lines.map(([p,t],i)=>bleachLine(p,t,i,i>=shown)).join("")+'</div></div>'+(live?'<div class="s4-bleach-status" role="status"><span data-bleach-count>'+shown+' / '+lines.length+'</span><span data-bleach-status>'+(shown===lines.length?'Fim':'Pronto para reproduzir')+'</span></div>':'')+'</section>';
+function bleachChat(lines,id,caption,shown=lines.length,live=false,from=0,to=lines.length){
+ return '<section class="s4-backstage-chat s4-bleach-chat'+(live?' s4-bleach-live':'')+'" data-backstage="'+A(id)+'" aria-label="'+A(caption)+'"><div class="s4-backstage-head"><strong>'+E(caption)+'</strong><small>Especial cinematográfico</small></div><div class="s4-bleach-stage"><div class="s4-bleach-atmosphere" aria-hidden="true">'+Array.from({length:24},(_,i)=>'<i style="--x:'+((i*37)%100)+'%;--y:'+((i*53)%100)+'%;--d:'+((i%7)*-.38)+'s;--r:'+((i*31)%180)+'deg"></i>').join("")+'</div><div class="s4-backstage-thread" role="region" aria-label="Mensagens" tabindex="0">'+lines.slice(from,to).map(([p,t],j)=>bleachLine(p,t,j+from,j+from>=shown)).join("")+'</div></div>'+(live?'<div class="s4-bleach-status"><span data-bleach-count>'+Math.max(0,shown-from)+' / '+(to-from)+'</span><span data-bleach-status>'+(shown>=to?'Capítulo concluído':'Pronto')+'</span></div>':'')+'</section>';
 }
 function bleachControls(r){
- return '<div class="s4-bleach-controls"><div class="s4-bleach-actions"><button type="button" class="btn small primary" data-s4="bleachPlay">'+(r.shown>=r.lines.length?"Rever episódio":bleachPlaying?"Pausar":"Reproduzir / retomar")+'</button><button type="button" class="btn small ghost" data-s4="bleachSound">'+(bleachSound?"Silenciar":"Ativar som")+'</button><button type="button" class="btn small ghost" data-s4="bleachExit">Voltar</button></div><details class="pref-details"><summary>Trilha local (beta)</summary><p class="note">Selecione os dois arquivos neste dispositivo. Nenhum áudio é enviado ao servidor. Após recarregar, selecione novamente.</p><label>Never Meant to Belong <input type="file" data-bleach-track="sad" accept="audio/*,.m4a,.mp3,.aac"></label><small>'+E(bleachFiles.sad||"Sem arquivo selecionado")+'</small><label>Number One — Bankai <input type="file" data-bleach-track="hero" accept="audio/*,.m4a,.mp3,.aac"></label><small>'+E(bleachFiles.hero||"Sem arquivo selecionado")+'</small><label>Volume <input type="range" data-bleach-volume min="0" max="1" step=".05" value="'+bleachVolume+'"></label></details></div>';
+ const c=bleachChapters[bleachChapter],complete=bleachCursor>=c.to;
+ const options=bleachChapters.map((v,i)=>'<option value="'+i+'"'+(i===bleachChapter?' selected':'')+(!bleachUnlocked(r.shown,i)?' disabled':'')+'>Cap. '+(i+1)+(!bleachUnlocked(r.shown,i)?' · bloqueado':r.shown>=v.to?' ✓':'')+'</option>').join("");
+ const rates=bleachRates.map(v=>'<option value="'+v+'"'+(bleachRate===v?' selected':'')+'>'+String(v).replace(".",",")+'×</option>').join("");
+ return '<div class="s4-bleach-compact"><select data-bleach-chapter aria-label="Capítulo">'+options+'</select><button type="button" class="btn small ghost" data-s4="bleachPlay" aria-label="'+(bleachPlaying?"Pausar":complete?"Rever capítulo":"Reproduzir / retomar")+'" title="'+(bleachPlaying?"Pausar":"Reproduzir / retomar")+'">'+(bleachPlaying?'Ⅱ':'▶')+'</button><select data-bleach-rate aria-label="Velocidade de leitura">'+rates+'</select><button type="button" class="btn small ghost" data-s4="bleachNext" aria-label="Próxima mensagem" title="Próxima mensagem">›</button><button type="button" class="btn small ghost" data-s4="bleachSound" aria-label="'+(bleachSound?"Silenciar":"Ativar som")+'" title="Som">'+(bleachSound?'♪':'♪̸')+'</button><button type="button" class="btn small ghost" data-s4="bleachExit" aria-label="Voltar aos Bastidores">×</button></div><div class="s4-bleach-interaction" '+(bleachWaiting||complete?"":"hidden")+'><button type="button" class="btn small primary" data-s4="bleachAdvance">'+E(complete?(bleachChapter<bleachChapters.length-1?"Próximo capítulo":"Rever capítulo"):bleachGates[bleachCursor]||"Continuar")+'</button></div><details class="pref-details s4-bleach-settings"><summary>Áudio <span class="s4-bleach-audio-status">'+E(Object.keys(bleachURLs).length+"/3 trilhas prontas")+'</span></summary><p class="note" data-bleach-missing '+(Object.keys(bleachURLs).length===3?"hidden":"")+'>Importe os três arquivos originais uma vez. São guardados neste navegador, não enviados ao servidor.</p>'+Object.entries(bleachTrackNames).map(([k,v])=>'<label>'+E(v)+' <input type="file" data-bleach-track="'+k+'" accept="audio/*,.m4a,.mp3,.aac"></label><small data-bleach-file="'+k+'">'+E(bleachFiles[k]||"Não importada")+'</small>').join("")+'<label>Volume <input type="range" data-bleach-volume min="0" max="1" step=".05" value="'+bleachVolume+'"></label><button type="button" class="btn small ghost" data-s4="bleachTestSound">Testar trilha</button></details>';
 }
 function bleachPanel(){
- const r=storyRecord(bleachId,bleachLines,bleachTitle);
- return '<section class="card pref-card s4-backstage-panel">'+bleachControls(r)+bleachChat(r.lines,bleachId,r.caption,r.shown,true)+'<div class="s4-backstage-controls"><button type="button" class="btn small ghost" data-s4="bleachReadAll" '+(r.shown===r.lines.length?"hidden":"")+'>Ler conversa completa</button></div>'+backstageHistory(bleachId)+'</section>';
+ const r=storyRecord(bleachId,bleachLines,bleachTitle),c=bleachChapters[bleachChapter];
+ return '<section class="card pref-card s4-backstage-panel s4-bleach-panel">'+bleachChat(r.lines,bleachId,r.caption,bleachCursor,true,c.from,c.to)+bleachControls(r)+backstageHistory(bleachId)+'</section>';
+}
+function bleachShow(index,box){
+ const c=bleachChapters[bleachChapter];if(index<c.from||index>=c.to)return;
+ const r=backstageState().stories[bleachId];if(!r)return;
+ bleachCursor=index+1;storyReveal(bleachId,bleachCursor);
+ const thread=box?.querySelector(".s4-backstage-thread"),node=box?.querySelector('[data-story-index="'+index+'"]'),count=box?.querySelector("[data-bleach-count]");
+ if(node){node.hidden=false;if(storyMotion())node.classList.add("s4-message-arrive");}
+ if(count)count.textContent=(bleachCursor-c.from)+" / "+(c.to-c.from);
+ if(box){bleachTrack(index);bleachEffect(box,index);}
+ if(thread)thread.scrollTop=thread.scrollHeight;
 }
 function bleachStart(){
  const box=document.querySelector?.(".s4-bleach-live");if(!box||!bleachPlaying||document.hidden)return;
- const r=backstageState().stories[bleachId],thread=box.querySelector(".s4-backstage-thread"),count=box.querySelector("[data-bleach-count]"),status=box.querySelector("[data-bleach-status]");if(!r||!thread)return;
- bleachBox=box;const generation=bleachGeneration,messages=Array.from(thread.querySelectorAll("[data-story-index]"));let follow=true;
- thread.scrollTop=thread.scrollHeight;thread.addEventListener("scroll",()=>{follow=thread.scrollHeight-thread.scrollTop-thread.clientHeight<32;},{passive:true});
+ const r=backstageState().stories[bleachId],c=bleachChapters[bleachChapter],thread=box.querySelector(".s4-backstage-thread"),status=box.querySelector("[data-bleach-status]");if(!r||!thread)return;
+ bleachBox=box;const generation=bleachGeneration;
+ if(bleachSound){bleachEnableSound();bleachTrack(Math.max(c.from,bleachCursor-1));}
+ thread.scrollTop=thread.scrollHeight;
  const valid=()=>bleachGeneration===generation&&bleachPlaying&&bleachActive&&box.isConnected&&!document.hidden&&C.preferenceSection==="about";
- const step=()=>{if(!valid())return;if(r.shown>=r.lines.length){bleachPlaying=false;bleachStop();C.render();return;}
- const index=r.shown,[p,t]=r.lines[index];bleachTrack(index);
- if(status)status.textContent=p==="scene"?"A cena continua…":bleachNames[p]+"…";
- bleachTimer=window.setTimeout(()=>{if(!valid())return;const node=messages[index];if(node){node.hidden=false;if(storyMotion())node.classList.add("s4-message-arrive");}storyReveal(bleachId,index+1);if(count)count.textContent=r.shown+" / "+r.lines.length;bleachEffect(box,index);if(follow)thread.scrollTop=thread.scrollHeight;bleachTimer=window.setTimeout(step,180);},bleachDelay(index,t));};
- step();
+ const step=()=>{if(!valid())return;if(bleachCursor>=c.to){bleachPlaying=false;bleachFinished=true;bleachStop();C.render();return;}
+ if(bleachGates[bleachCursor]){bleachWaiting=true;bleachPlaying=false;bleachStop();C.render();return;}
+ const i=bleachCursor;bleachShow(i,box);if(status)status.textContent="Lendo…";
+ bleachTimer=window.setTimeout(step,bleachDelay(i,r.lines[i][1],bleachRate));};
+ // A pause/reload grants the current line its full reading time again.
+ const last=bleachCursor-1;if(last>=c.from)bleachTimer=window.setTimeout(step,bleachDelay(last,r.lines[last][1],bleachRate));else step();
 }
 const backstageKey="orbita:backstage:v2",legacyBackstageKey="orbita:backstage:v1";
 const validBackstageId=id=>id===backstageEggId||/^(daily|festival)-v2-[\w-]{1,90}$/.test(id);
@@ -1376,7 +1428,7 @@ function backstageImageMarkup(key){
 }
 function backstageMessage(p,t,i,hidden=false,grouped=false,attachment=""){return '<div class="s4-backstage-message'+(grouped?' s4-backstage-grouped':'')+'" data-story-index="'+i+'" style="--speaker:'+bossColors[p]+';--message-order:'+i+'"'+(hidden?' hidden':'')+'>'+bossRobot(p)+'<div class="s4-backstage-bubble">'+(grouped?'':'<strong>'+E(bossNames[p])+'</strong>')+'<p>'+E(t)+'</p>'+backstageImageMarkup(attachment)+'</div></div>';}
 function backstageChat(lines,id,{animate=false,caption="Bastidores",play=false}={}){
- if(isBleach(id))return bleachChat(lines,id,caption);
+ if(isBleach(id)){const record=backstageState().stories[bleachId];const visible=record?.shown??0;return bleachChat(lines.slice(0,visible),id,caption);}
  if(!lines?.length)return "";
  let shown=lines.length,motion=animate&&storyMotion();
  if(play){const r=storyRecord(id,lines,caption);lines=r.lines;caption=r.caption;if(!storyMotion())storyReveal(id,lines.length);shown=r.shown;motion=false;}
@@ -1427,7 +1479,7 @@ function backstageSection(route,at=Date.now()){
  const next=route==="configuracoes"&&["mentor","about"].includes(C.preferenceSection)?C.preferenceSection:"";
  if(next!==backstageRoute){
   backstageRoute=next;
-  if(next==="about")backstageEntry(at);else {backstageEggActive=false;bleachActive=false;bleachPlaying=false;bleachStop();}
+  if(next==="about")backstageEntry(at);else {backstageEggActive=false;bleachActive=false;bleachPlaying=false;bleachRelease();}
   if(next==="mentor"&&ev.settings.mentorEnabled!==false){const profile=mentorTone();if(!storyEncounter(profile))backstageSwitch={id:"intro-"+profile,lines:[[profile,bossIntro[profile][1]]]};}
   if(next!=="mentor")backstageSwitch=null;
  }
@@ -2867,11 +2919,13 @@ function confirmSubmit(data){
  showFinishedFeedback([date]);window.OrbitaStage7?.inspect?.playEffect?.("day");
 }
 const actions={
- bleachEnter(){if(C.preferenceSection!=="about")return;bleachActive=true;bleachPlaying=false;C.render();},
- bleachExit(){if(C.preferenceSection!=="about")return;bleachActive=false;bleachPlaying=false;stopBackstagePlayback();C.render();},
- bleachPlay(){if(C.preferenceSection!=="about"||!bleachActive)return;const r=backstageState().stories[bleachId];if(!r)return;if(bleachPlaying){bleachPlaying=false;stopBackstagePlayback();C.render();return;}if(r.shown>=r.lines.length){r.shown=0;saveBackstage();}bleachPlaying=true;if(bleachSound)bleachEnableSound();C.render();},
- bleachSound(){if(C.preferenceSection!=="about"||!bleachActive)return;if(bleachSound){bleachSound=false;bleachStop();}else bleachEnableSound();C.render();},
- bleachReadAll(){if(C.preferenceSection!=="about"||!bleachActive)return;bleachPlaying=false;storyReveal(bleachId,bleachLines.length);stopBackstagePlayback();C.render();},
+ bleachEnter(){if(C.preferenceSection!=="about")return;bleachRelease();bleachActive=true;bleachPlaying=false;bleachWaiting=false;bleachFinished=false;bleachSound=true;bleachPref();const r=storyRecord(bleachId,bleachLines,bleachTitle);bleachChapter=bleachChapterFor(r.shown);bleachCursor=Math.min(r.shown,bleachChapters[bleachChapter].to);C.render();bleachLoad();},
+ bleachExit(){if(C.preferenceSection!=="about")return;bleachActive=false;bleachPlaying=false;bleachRelease();C.render();},
+ bleachPlay(){if(C.preferenceSection!=="about"||!bleachActive)return;const c=bleachChapters[bleachChapter];if(bleachPlaying){bleachPlaying=false;bleachStop();C.render();return;}if(bleachCursor>=c.to){bleachCursor=c.from;bleachAudioKey="";}bleachWaiting=false;bleachFinished=false;bleachPlaying=true;if(bleachSound){bleachEnableSound();bleachTrack(Math.max(c.from,bleachCursor-1),true);}C.render();},
+ bleachNext(){if(C.preferenceSection!=="about"||!bleachActive)return;const c=bleachChapters[bleachChapter];bleachPlaying=false;bleachStop();if(bleachCursor>=c.to){C.render();return;}if(bleachGates[bleachCursor]){bleachWaiting=true;C.render();return;}bleachShow(bleachCursor,document.querySelector(".s4-bleach-live"));bleachAudio?.pause();C.render();},
+ bleachAdvance(){if(C.preferenceSection!=="about"||!bleachActive)return;const c=bleachChapters[bleachChapter],r=backstageState().stories[bleachId];if(bleachCursor>=c.to){bleachChapter=bleachChapter<bleachChapters.length-1&&bleachUnlocked(r.shown,bleachChapter+1)?bleachChapter+1:bleachChapter;bleachCursor=bleachChapters[bleachChapter].from;bleachFinished=false;bleachWaiting=false;bleachPlaying=true;if(bleachSound)bleachEnableSound();C.render();return;}if(!bleachWaiting||!bleachGates[bleachCursor])return;bleachWaiting=false;bleachPlaying=true;if(bleachSound)bleachEnableSound();const i=bleachCursor;bleachShow(i,document.querySelector(".s4-bleach-live"));bleachBox=document.querySelector(".s4-bleach-live");const gen=bleachGeneration;bleachTimer=window.setTimeout(()=>{if(gen===bleachGeneration&&bleachActive){C.render();}},bleachDelay(i,r.lines[i][1],bleachRate));const button=document.querySelector(".s4-bleach-interaction");if(button)button.hidden=true;const play=document.querySelector("[data-s4=bleachPlay]");if(play){play.textContent="Ⅱ";play.setAttribute("aria-label","Pausar");}},
+ bleachSound(){if(C.preferenceSection!=="about"||!bleachActive)return;if(bleachSound&&!bleachAudioError){bleachSound=false;bleachAudio?.pause();if(bleachContext?.state==="running")bleachContext.suspend().catch(()=>{});}else {bleachEnableSound();if(bleachPlaying)bleachTrack(Math.max(bleachChapters[bleachChapter].from,bleachCursor-1),true);}const b=document.querySelector("[data-s4=bleachSound]");if(b){b.textContent=bleachSound?"♪":"♪̸";b.setAttribute("aria-label",bleachSound?"Silenciar":"Ativar som");}},
+ bleachTestSound(){if(C.preferenceSection!=="about"||!bleachActive)return;bleachPlaying=false;bleachStop();bleachEnableSound();bleachTrack(0,true);const token=bleachGeneration;window.setTimeout(()=>{if(token===bleachGeneration&&!bleachPlaying)bleachAudio?.pause();},4000);C.render();},
  backstageImage(b){
   if(C.preferenceSection!=="about")return;
   const key=b.dataset.image,image=Object.hasOwn(backstageImages,key)?backstageImages[key]:null;if(!image)return;
@@ -2948,8 +3002,17 @@ const actions={
  disableReminder(){ev.settings.reminders=false;C.save();C.render()}
 };
 document.addEventListener("toggle",event=>{const n=event.target;if(n?.matches?.(".s4-feedback-center")){mentorFeedbackOpen=n.open;if(n.open)observeConsultations();return;}if(!n?.matches?.(".s4-history-conversation[data-story-history]"))return;const host=n.querySelector(".s4-history-content"),r=backstageState().stories?.[n.dataset.storyHistory];if(host)host.innerHTML=n.open&&r?backstageChat(r.lines,"history-"+n.dataset.storyHistory,{caption:r.caption}):"";},true);
-document.addEventListener("change",event=>{const input=event.target,key=input?.dataset?.bleachTrack;if(!bleachActive||C.preferenceSection!=="about"||!["sad","hero"].includes(key))return;const file=input.files?.[0];if(!file)return;bleachStop();if(bleachURLs[key])URL.revokeObjectURL(bleachURLs[key]);bleachAudio=null;bleachURLs[key]=URL.createObjectURL(file);bleachFiles[key]=file.name;bleachPlaying=false;C.render();});
-document.addEventListener("input",event=>{if(event.target?.dataset?.bleachVolume!==undefined&&bleachActive){bleachVolume=Math.max(0,Math.min(1,Number(event.target.value)||0));if(bleachAudio)bleachAudio.volume=bleachVolume;}});
+document.addEventListener("change",async event=>{
+ const input=event.target;if(!bleachActive||C.preferenceSection!=="about")return;
+ if(input?.dataset?.bleachChapter!==undefined){const n=Number(input.value),r=backstageState().stories[bleachId];if(!r||!bleachUnlocked(r.shown,n))return;bleachPlaying=false;bleachWaiting=false;bleachFinished=false;bleachStop();bleachChapter=n;bleachCursor=bleachChapters[n].from;if(n===bleachChapterFor(r.shown))bleachCursor=Math.min(r.shown,bleachChapters[n].to);C.render();return;}
+ if(input?.dataset?.bleachRate!==undefined){const v=Number(input.value);if(!bleachRates.includes(v))return;bleachRate=v;bleachSavePref();if(bleachPlaying){bleachStop();bleachStart();}return;}
+ const key=input?.dataset?.bleachTrack;if(!Object.hasOwn(bleachTrackNames,key))return;const file=input.files?.[0];if(!file)return;
+ bleachPlaying=false;bleachStop();bleachLoadToken++;if(bleachAudio){bleachAudio.removeAttribute("src");bleachAudio.load();}bleachAudioKey="";
+ if(bleachURLs[key])URL.revokeObjectURL(bleachURLs[key]);bleachURLs[key]=URL.createObjectURL(file);bleachFiles[key]=file.name;bleachAudioError="";
+ try{await bleachWriteTrack(key,file);}catch{bleachAudioError="Áudio disponível nesta sessão; não foi possível guardar no navegador.";}
+ if(bleachActive){C.render();bleachRefreshAudio();}
+});
+document.addEventListener("input",event=>{if(event.target?.dataset?.bleachVolume!==undefined&&bleachActive){bleachVolume=Math.max(0,Math.min(1,Number(event.target.value)||0));bleachSavePref();if(bleachAudio)bleachAudio.volume=bleachVolume;}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopBackstagePlayback();else if(backstageRoute==="about")startBackstagePlayback("configuracoes");});
 document.addEventListener("click",event=>{
  const b=event.target.closest("[data-s4]");if(!b)return;
