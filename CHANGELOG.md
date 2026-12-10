@@ -1,5 +1,9 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.17 — Seleção precisa no editor de lembretes
+- Preserva a seleção antes da interação com a barra de formatação; sem seleção válida, não aplica mudanças.
+- Checkboxes limitados às linhas selecionadas e não vazias; grupos independentes, títulos não selecionados e marcações anteriores preservados. Metadados antigos de linhas vazias deixam de produzir checkboxes.
+
 ## 6.16 — Bloqueio de execução futura dos estudos
 - Sessões futuras não podem ser concluídas, iniciadas ou receber registros reais; planejamento e rotação prevista preservados.
 - Validação na interface e no motor de estudos; sem reescrita automática do histórico.
