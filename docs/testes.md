@@ -33,3 +33,5 @@ Não presumir sucesso pelo nome de teste. CI e Pages independentes. Para documen
 Histórico global: `undo-history.test.mjs` valida criação, exclusão, anexos, conversão, reversão múltipla, falha de persistência, marcadores de auditoria e bloqueios. Ainda validar atalhos/edição nativa, aviso móvel exclusivo de exclusão efetiva (sem aviso em criação, edição, arquivamento ou conversão), arraste, todas as telas e sincronização real em Chromium/dispositivos.
 
 - 6.22: `backstage.test.mjs` cobre o Dia do Anime, 78 mensagens, recorrência anual, preferências, histórico e preservação da narrativa anterior; teste específico de calendário sem alterações operacionais.
+
+- 6.23: `backstage.test.mjs` verifica os 190 registros, seis atos, nomes, cues, janelas de 60 s, markup, histórico integral e isolamento acadêmico. A reprodução audiovisual real, autoplay, toque e legibilidade precisam de validação em navegador.
