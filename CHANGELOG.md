@@ -1,5 +1,10 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.18 — Bastidores com identidade narrativa
+- Repertório novo com 33 episódios principais (incluindo seis raros e duas histórias em duas partes), 17 conversas comemorativas reescritas e falas variadas, com humor, debates e personalidade própria.
+- Renovação diária estável, continuidade após leitura e eventos raros sem visitas repetidas; histórico legado preservado, limite ampliado para 120.
+- Balões maiores, parágrafos, agrupamento por personagem e leitura completa opcional; preserva indicadores, acessibilidade e separação do motor acadêmico.
+
 ## 6.17 — Seleção precisa no editor de lembretes
 - Preserva a seleção antes da interação com a barra de formatação; sem seleção válida, não aplica mudanças.
 - Checkboxes limitados às linhas selecionadas e não vazias; grupos independentes, títulos não selecionados e marcações anteriores preservados. Metadados antigos de linhas vazias deixam de produzir checkboxes.
