@@ -89,7 +89,14 @@ assert.match(html(),/data-value="done" title="Concluir"/,"botão de conclusão n
 
 
 assert.match(html(),/task-priority-high/,"prioridade permanece após ações de registro");
-S.quickRecord(task.id,C.addDays(today,1),"done");
+const future=C.addDays(today,1),eventsBefore=S.model.events.length;
+S.quickRecord(task.id,future,"done");
+assert.equal(S.model.records[task.id+"@"+future],undefined,"bloqueia conclusão futura");
+submit("s2-record",{id:task.id,date:future,status:"done",actualMin:"10"});
+assert.equal(S.model.records[task.id+"@"+future],undefined,"bloqueia registro detalhado futuro");
+assert.equal(S.model.events.length,eventsBefore,"tentativa não gera eventos");
+assert.equal(S.kindOn(future,"task").length,1,"consulta futura permanece");
+S.quickRecord(task.id,today,"done");
 assert.equal(S.kindOn(C.addDays(today,2),"task").length,0,"tarefa concluída deixa de aparecer");
 
 submit("s2-entry",{type:"habit",title:"Correr",date:today,estimatedMin:"30",repeat:"weekdays",repeatEnd:C.addDays(today,28),weekday:[String(C.parse(today).getDay())],numbered:"on"});
