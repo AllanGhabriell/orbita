@@ -37,3 +37,5 @@ Histórico global: `undo-history.test.mjs` valida criação, exclusão, anexos, 
 - 6.23: `backstage.test.mjs` verifica os 190 registros, seis atos, nomes, cues, janelas de 60 s, markup, histórico integral e isolamento acadêmico. A reprodução audiovisual real, autoplay, toque e legibilidade precisam de validação em navegador.
 
 - 6.24: `backstage.test.mjs` cobre limites dos seis capítulos, desbloqueio progressivo, ritmo proporcional, três seletores de áudio e pacote, seis interações, retenção do histórico e isolamento. Verificação real de áudio, toque e IndexedDB no navegador ainda necessária.
+
+- 6.25: regressão do especial cobre ausência de importação/volume, mapeamento das três faixas hospedadas, reprodução sob demanda, pausa e liberação com áudio simulado. Cabeçalhos dos três arquivos identificam M4A (ftyp M4A); extensões corrigidas sem recodificação. A decodificação e reprodução real em navegador dependem da verificação de publicação.

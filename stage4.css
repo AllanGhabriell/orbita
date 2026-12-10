@@ -647,8 +647,8 @@ body.motion-off .s4-seasonal-preview-motion{animation:none}
 .s4-bleach-compact button{min-width:32px;min-height:34px;padding:3px 6px!important;font-size:16px;line-height:1}
 .s4-bleach-compact button:last-child{margin-left:auto}
 .s4-bleach-interaction{display:flex;justify-content:center;padding:5px 0}.s4-bleach-interaction[hidden]{display:none!important}.s4-bleach-interaction button{min-height:38px;font-size:12px}
-.s4-bleach-settings{margin:4px 0;font-size:12px}.s4-bleach-settings summary{cursor:pointer}.s4-bleach-audio-status{font-size:10px;color:var(--muted);margin-left:5px}
-.s4-bleach-settings label{display:grid;gap:4px;margin:8px 0 2px;font-weight:600}.s4-bleach-settings input{max-width:100%;font-size:12px}.s4-bleach-settings small{color:var(--muted);overflow-wrap:anywhere}
 .s4-bleach-panel .s4-bleach-stage .s4-backstage-thread{max-height:clamp(240px,55dvh,650px)!important;min-height:180px}
 .s4-bleach-panel .s4-bleach-status{padding:3px 2px;font-size:10px}
 @media(max-width:380px){.s4-bleach-compact{gap:3px!important}.s4-bleach-compact select{max-width:85px}.s4-bleach-compact button{min-width:29px;padding:3px 4px!important}}
+
+.s4-bleach-audio-error{margin:4px 0;font-size:12px}.s4-bleach-audio-error[hidden]{display:none!important}
