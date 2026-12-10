@@ -1,5 +1,9 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.19 — Reinício dos Bastidores
+- Remoção definitiva dos roteiros antigos, seleção semanal e eventos de visita substituídos.
+- Reinício único da memória local e descarte dos indicadores de leitura da geração anterior; nova geração preservada nas recargas seguintes. Dados acadêmicos e consentimento real intactos.
+
 ## 6.18 — Bastidores com identidade narrativa
 - Repertório novo com 33 episódios principais (incluindo seis raros e duas histórias em duas partes), 17 conversas comemorativas reescritas e falas variadas, com humor, debates e personalidade própria.
 - Renovação diária estável, continuidade após leitura e eventos raros sem visitas repetidas; histórico legado preservado, limite ampliado para 120.
