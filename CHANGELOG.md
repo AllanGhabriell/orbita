@@ -1,5 +1,10 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.15 — Lembretes e integridade das datas
+- Contraste automático aprimorado e bordas opcionais nas imagens.
+- Formatação de observações com prévia e marcações circulares interativas, sem conclusão do lembrete.
+- Bloqueio de registros de execução de focos, secundárias e rotinas em datas futuras; planejamento preservado.
+
 ## 6.14 — Encerramento após atingir a meta e rótulo de revisão
 - O rótulo existente da sessão pendente distingue Estudo previsto de Revisão prevista, sem novos elementos ou mudanças na execução.
 - Encerrar parcial fica indisponível a partir da meta efetiva; conclusão preserva todo o tempo registrado e o avanço aplicável do ciclo.
