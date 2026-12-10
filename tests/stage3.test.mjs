@@ -21,12 +21,14 @@ const doc={
 const window={matchMedia:()=>({matches:false}),addEventListener(){}};
 const location={hash:"#inicio"};
 const fakeFormData=class{constructor(form){return form;}};
+let testNow=null;
+class TestDate extends Date{constructor(...args){super(...(args.length?args:testNow===null?[]:[testNow]));}static now(){return testNow===null?Date.now():testNow;}}
 const context={document:doc,window,location,
  localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},
  history:{replaceState(_a,_b,hash){location.hash=hash}},
  crypto:{randomUUID:()=>("test-"+(++idSeq))},FormData:fakeFormData,
  setTimeout:()=>1,clearTimeout(){},requestAnimationFrame(){},
- console,Date,Intl,structuredClone};
+ console,Date:TestDate,Intl,structuredClone};
 vm.createContext(context);
 for(const file of ["app.js","stage2.js","stage3.js"])vm.runInContext(read(file),context,{filename:file});
 const C=window.OrbitaCore, P=window.OrbitaStage2.inspect,T=window.OrbitaStage3.inspect;
@@ -179,7 +181,19 @@ assert.throws(()=>T.addBatchSessions({cycleId:batchCycle.id,fromDate:date,toDate
 const nextOpen=expected.find(d=>d>date);
 if(nextOpen){
  const dynamic=batch.find(x=>x.date===nextOpen);
- T.setSessionStatus(dynamic.id,"done",null,"");
+ const before=JSON.stringify(dynamic),cycleBefore=JSON.stringify(batchCycle),eventsBefore=T.model.events.length;
+ for(const status of ["done","progress","notdone"])assert.throws(()=>T.setSessionStatus(dynamic.id,status,null,""),/data futura/);
+ assert.throws(()=>T.setSessionStatus(dynamic.id,"pending",12,""),/data futura/);
+ assert.throws(()=>T.setSessionStatus(dynamic.id,"pending",null,"09:00"),/data futura/);
+ assert.equal(JSON.stringify(dynamic),before,"nenhuma alteração na sessão futura");
+ assert.equal(JSON.stringify(batchCycle),cycleBefore,"ciclo não avança");
+ assert.equal(T.model.events.length,eventsBefore,"não registra eventos");
+ C.state.date=nextOpen;C.render();
+ assert.doesNotMatch(element("view").innerHTML,/data-s3="quickDone"|data-s3="recordSession"/,"sem ações de execução na data futura");
+ C.state.date=date;C.render();
+ // Simulate the calendar reaching the planned day.
+ testNow=C.parse(nextOpen).getTime();
+ try{T.setSessionStatus(dynamic.id,"done",null,"");}finally{testNow=null;}
  assert.equal(dynamic.discipline,"Física","a matéria futura assume o assunto ativo só quando concluída");
  assert.equal(T.cycleState(batchCycle).id,batchMath.id,"próxima vaga segue a rotação real");
 }
