@@ -346,8 +346,8 @@ class AudioMock{constructor(){this.paused=true;calls.push("new");}set src(v){thi
 const fakeWindow={Audio:AudioMock,clearTimeout(){}},fakeDocument={querySelector:()=>null};
 const audioApi=new Function("window","document","bleachMusicFor",audioBlock+"\nreturn {track:bleachTrack,release:bleachRelease,stop:bleachStop,get:()=>bleachAudio};")(fakeWindow,fakeDocument,b.musicFor);
 assert.equal(calls.length,0,"não requisita áudio na inicialização");
-audioApi.track(0);await Promise.resolve();assert.equal(audioApi.get().src,"./on-the-precipice-of-defeat.mp3");assert.equal(audioApi.get().volume,.45);assert.equal(audioApi.get().loop,true);assert.equal(audioApi.get().playbackRate,1);
-audioApi.track(103);await Promise.resolve();assert.equal(audioApi.get().src,"./never-meant-to-belong.mp3");
-audioApi.track(130);await Promise.resolve();assert.equal(audioApi.get().src,"./number_one_bankai.mp3");
+audioApi.track(0);await Promise.resolve();assert.equal(audioApi.get().src,"./on-the-precipice-of-defeat.m4a");assert.equal(audioApi.get().volume,.45);assert.equal(audioApi.get().loop,true);assert.equal(audioApi.get().playbackRate,1);
+audioApi.track(103);await Promise.resolve();assert.equal(audioApi.get().src,"./never-meant-to-belong.m4a");
+audioApi.track(130);await Promise.resolve();assert.equal(audioApi.get().src,"./number_one_bankai.m4a");
 audioApi.stop();assert.equal(audioApi.get().paused,true);audioApi.release();assert.equal(audioApi.get(),null);assert.ok(calls.includes("release"));
 console.log("6.25: trilhas hospedadas sob demanda, volume fixo, pausa e liberação (áudio simulado).");

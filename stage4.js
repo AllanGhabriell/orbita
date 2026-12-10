@@ -1213,7 +1213,7 @@ const bleachSegment=i=>bleachSegments.find(x=>i>=x.from&&i<x.to);
 const bleachChapters=bleachLines.map(([p,t],i)=>p==="scene"&&/^[IVX]+ — /.test(t)?{from:i,title:t}:null).filter(Boolean).map((v,i,a)=>({...v,to:a[i+1]?.from??bleachLines.length}));
 const bleachGates={44:"Desembainhar Nozarashi",56:"Liberar Senbonzakura",62:"Redirecionar a energia",134:"Liberar Bankai",142:"Romper a quinta órbita",172:"Tocar o sino"};
 const bleachRates=[.5,.75,1,1.25,1.5,2];
-const bleachTracks=Object.freeze({ambient:"./on-the-precipice-of-defeat.mp3",sad:"./never-meant-to-belong.mp3",hero:"./number_one_bankai.mp3"});
+const bleachTracks=Object.freeze({ambient:"./on-the-precipice-of-defeat.m4a",sad:"./never-meant-to-belong.m4a",hero:"./number_one_bankai.m4a"});
 const bleachVolume=.45;
 function bleachDelay(i,text,rate=1){
  const words=String(text).trim().split(/\s+/).filter(Boolean).length;
