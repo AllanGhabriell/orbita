@@ -363,3 +363,34 @@ assert.equal(richNote.observationFormat.lines[0][2],1);
 assert.match(R.observationMarkup(richNote),/s8-checked-line/);
 R.toggleInlineCheck(richNote.id,8);assert.equal(richNote.observationFormat.lines[0][2],0);
 assert.equal(richNote.description,ftext);
+
+
+// 6.17 — independently formatted groups, blank lines, exact selection boundaries.
+const groupText="MATEMÁTICA — MÉTODO ACELERADO\n\nPRIORIDADE MÁXIMA\n• Introdução às Funções\n• Função Afim\n• Função Quadrática\n\nCONTEÚDOS ADIADOS\n• Módulo\n• Logaritmos\n• Geometria Analítica";
+const g=R.cleanFormat(groupText,null),a1=groupText.indexOf("• Introdução"),b1=groupText.indexOf("\n\nCONTEÚDOS"),a2=groupText.indexOf("• Módulo"),b2=groupText.length;
+const labels=d=>R.packFormat(d)?.lines.filter(x=>x[2]!==null).map(x=>groupText.slice(x[0],groupText.indexOf("\n",x[0])<0?groupText.length:groupText.indexOf("\n",x[0])))||[];
+assert.equal(R.applySelectionFormat(g,"check",a1,b1),true);
+assert.deepEqual(Array.from(labels(g)),["• Introdução às Funções","• Função Afim","• Função Quadrática"]);
+g.lines[a1].check=1;
+assert.equal(R.applySelectionFormat(g,"check",a2,b2),true);
+assert.deepEqual(Array.from(labels(g)),["• Introdução às Funções","• Função Afim","• Função Quadrática","• Módulo","• Logaritmos","• Geometria Analítica"]);
+assert.equal(g.lines[a1].check,1,"marcação do grupo anterior permanece");
+assert.equal(R.applySelectionFormat(g,"check",a1,b1),true,"remove só o primeiro grupo");
+assert.deepEqual(Array.from(labels(g)),["• Módulo","• Logaritmos","• Geometria Analítica"]);
+const beforeGroup=JSON.stringify(R.packFormat(g));
+for(const [a,b] of [[undefined,undefined],[a1,a1],[0,groupText.length+1],[-1,b1],[b1,b1+2]])assert.equal(R.applySelectionFormat(g,"check",a,b),false,"seleção inválida ou linhas vazias não altera nada");
+assert.equal(JSON.stringify(R.packFormat(g)),beforeGroup);
+const mixed=R.cleanFormat(groupText,null);
+R.applySelectionFormat(mixed,"check",a1,a1+5);mixed.lines[a1].check=1;
+R.applySelectionFormat(mixed,"check",a1,b1+2);
+assert.equal(mixed.lines[a1].check,1,"seleção mista conserva item marcado");
+assert.equal(labels(mixed).length,3);
+const legacyBlank=R.cleanFormat("Título\n\nItem",{source:"Título\n\nItem",runs:[],lines:[[0,"left",0],[7,"left",0],[8,"left",1]]});
+assert.equal(R.packFormat(legacyBlank).lines.length,2,"marcações antigas em branco não são renderizadas");
+const exact=R.cleanFormat(groupText,null);
+R.applySelectionFormat(exact,"bold",a2,a2+3);
+assert.equal(exact.flags.slice(a2,a2+3).every(x=>x===1),true);
+assert.equal(exact.flags.slice(0,a2).every(x=>x===0),true);
+assert.equal(exact.flags.slice(a2+3).every(x=>x===0),true);
+assert.equal(R.applySelectionFormat(exact,"center",a1,b1),true);
+assert.equal(R.packFormat(exact).lines.length,3);

@@ -144,18 +144,26 @@ function hasObservation(n){return !!n?.description;}
 // Legacy plain text remains canonical. Store only validated formatting metadata.
 const BOLD=1,ITALIC=2,UNDERLINE=4,STRIKE=8;
 function startsOf(text){const starts=[0];for(let i=0;i<text.length;i++)if(text[i]==="\n")starts.push(i+1);return starts;}
+function lineEnd(text,start){const end=text.indexOf("\n",start);return end<0?text.length:end;}
+function nonemptyLine(text,start){return text.slice(start,lineEnd(text,start)).trim().length>0;}
+function validSelection(text,a,b){return Number.isInteger(a)&&Number.isInteger(b)&&a>=0&&b<=text.length&&a<b;}
+function selectedLineStarts(text,a,b){
+ if(!validSelection(text,a,b))return [];
+ // Half-open selection: a newline alone or the next line's start is not content.
+ return startsOf(text).filter(start=>start<b&&lineEnd(text,start)>a&&nonemptyLine(text,start)&&text.slice(Math.max(start,a),Math.min(lineEnd(text,start),b)).trim().length>0);
+}
 function cleanFormat(text,raw){
  const flags=Array(text.length).fill(0),lines={};
  if(raw?.source===text){
   for(const r of Array.isArray(raw.runs)?raw.runs:[]){if(!Array.isArray(r)||!Number.isInteger(r[0])||!Number.isInteger(r[1])||!Number.isInteger(r[2])||r[0]<0||r[1]>text.length||r[1]<=r[0])continue;for(let i=r[0];i<r[1];i++)flags[i]|=r[2]&15;}
   const starts=new Set(startsOf(text));
-  for(const r of Array.isArray(raw.lines)?raw.lines:[]){if(!Array.isArray(r)||!starts.has(r[0]))continue;const align=["left","center","right"].includes(r[1])?r[1]:"left",check=[0,1].includes(r[2])?r[2]:null;if(align!=="left"||check!==null)lines[r[0]]={align,check};}
+  for(const r of Array.isArray(raw.lines)?raw.lines:[]){if(!Array.isArray(r)||!starts.has(r[0]))continue;const align=["left","center","right"].includes(r[1])?r[1]:"left",check=nonemptyLine(text,r[0])&&[0,1].includes(r[2])?r[2]:null;if(align!=="left"||check!==null)lines[r[0]]={align,check};}
  }
  return {text,flags,lines};
 }
 function packFormat(d){
  const runs=[],lines=[];for(let i=0;i<d.flags.length;){const mark=d.flags[i]&15;let j=i+1;while(j<d.flags.length&&(d.flags[j]&15)===mark)j++;if(mark)runs.push([i,j,mark]);i=j;}
- for(const k of startsOf(d.text)){const r=d.lines[k];if(r&&(r.align!=="left"||r.check!==null))lines.push([k,r.align,r.check]);}
+ for(const k of startsOf(d.text)){const r=d.lines[k];if(!r)continue;const check=nonemptyLine(d.text,k)&&[0,1].includes(r.check)?r.check:null;if(r.align!=="left"||check!==null)lines.push([k,r.align,check]);}
  return runs.length||lines.length?{source:d.text,runs,lines}:null;
 }
 function reviseFormat(d,text){
@@ -163,7 +171,7 @@ function reviseFormat(d,text){
  const old=d.text;let a=0,b=old.length,c=text.length;while(a<b&&a<c&&old[a]===text[a])a++;while(b>a&&c>a&&old[b-1]===text[c-1]){b--;c--;}
  const inherited=a>0&&old[a-1]!=="\n"?(d.flags[a-1]||0):0;
  const flags=d.flags.slice(0,a).concat(Array(c-a).fill(inherited),d.flags.slice(b));
- const lines={};for(const [key,r] of Object.entries(d.lines)){const k=Number(key);let pos;if(k<=a)pos=k;else if(k>=b)pos=k+c-b;else continue;pos=Math.max(0,Math.min(text.length,pos));const start=pos===0?0:text.lastIndexOf("\n",pos-1)+1;lines[start]={...r};}
+ const lines={};for(const [key,r] of Object.entries(d.lines)){const k=Number(key);let pos;if(k<=a)pos=k;else if(k>=b)pos=k+c-b;else continue;pos=Math.max(0,Math.min(text.length,pos));const start=pos===0?0:text.lastIndexOf("\n",pos-1)+1;lines[start]={...r,check:nonemptyLine(text,start)?r.check:null};}
  return {text,flags,lines};
 }
 function markedText(text,flags,offset){
@@ -184,13 +192,52 @@ function refreshFormatPreview(){
  imageDraft.format=reviseFormat(imageDraft.format,editor.value);
  const packed=packFormat(imageDraft.format);preview.hidden=!packed;preview.innerHTML=packed?observationMarkup({description:editor.value,observationFormat:packed},true):"";
 }
-function applyFormat(command){
- const editor=$("s8-description");if(!editor||!imageDraft?.format)return;
- let d=reviseFormat(imageDraft.format,editor.value),a=editor.selectionStart,b=editor.selectionEnd;
+// Formatting never falls back to the whole observation. The textarea range is
+// captured before the toolbar can move focus, including mouse and touch.
+function applySelectionFormat(d,command,a,b){
+ if(!validSelection(d.text,a,b))return false;
  const mark={bold:BOLD,italic:ITALIC,underline:UNDERLINE,strike:STRIKE}[command];
- if(mark){if(a===b){C.notify("Selecione o trecho que deseja formatar.");editor.focus();return;}const remove=d.flags.slice(a,b).every(f=>(f&mark)!==0);for(let i=a;i<b;i++)d.flags[i]=remove?d.flags[i]&~mark:d.flags[i]|mark;}
- else{const starts=startsOf(d.text),from=a===0?0:d.text.lastIndexOf("\n",a-1)+1,to=b>a?b-1:a;for(const k of starts.filter(k=>k>=from&&k<=to)){const r=d.lines[k]||{align:"left",check:null};if(command==="check")r.check=r.check===null?0:null;else if(["left","center","right"].includes(command))r.align=command;d.lines[k]=r;}}
- imageDraft.format=d;refreshFormatPreview();editor.focus();editor.setSelectionRange(a,b);
+ if(mark){
+  const remove=d.flags.slice(a,b).every(f=>(f&mark)!==0);
+  for(let i=a;i<b;i++)d.flags[i]=remove?d.flags[i]&~mark:d.flags[i]|mark;
+  return true;
+ }
+ if(command!=="check"&&!["left","center","right"].includes(command))return false;
+ const starts=selectedLineStarts(d.text,a,b);if(!starts.length)return false;
+ // In a mixed selection, add missing checkboxes and retain already checked items.
+ // Remove only when the whole selected group already has checkboxes.
+ const remove=command==="check"&&starts.every(k=>[0,1].includes(d.lines[k]?.check));
+ for(const k of starts){
+  const r=d.lines[k]||{align:"left",check:null};
+  if(command==="check")r.check=remove?null:[0,1].includes(r.check)?r.check:0;
+  else r.align=command;
+  if(r.align==="left"&&r.check===null)delete d.lines[k];else d.lines[k]=r;
+ }
+ return true;
+}
+function captureFormatSelection(editor){
+ if(!imageDraft?.form?.isConnected||editor?.id!=="s8-description"||!imageDraft.form.contains(editor))return null;
+ const a=editor.selectionStart,b=editor.selectionEnd,text=editor.value;
+ const range=validSelection(text,a,b)?{a,b,text,editor}:null;
+ imageDraft.formatSelection=range;
+ return range;
+}
+function prepareFormatActivation(event){
+ const button=event.target.closest?.('[data-s8="formatObservation"]'),editor=$("s8-description");
+ if(!button||!imageDraft?.form?.isConnected||!editor||!imageDraft.form.contains(button))return;
+ // Pointerdown happens before native focus/selection changes. A keyboard-focused
+ // toolbar retains the range recorded when leaving the textarea.
+ const range=document.activeElement===editor?captureFormatSelection(editor):imageDraft.formatSelection;
+ imageDraft.formatActivation={button,range};
+}
+function applyFormat(command,button){
+ const editor=$("s8-description");if(!editor||!imageDraft?.format||!imageDraft.form?.contains(editor))return;
+ const activation=imageDraft.formatActivation;imageDraft.formatActivation=null;
+ const range=activation?.button===button?activation.range:document.activeElement===editor?captureFormatSelection(editor):imageDraft.formatSelection;
+ if(!range||range.editor!==editor||range.text!==editor.value||!validSelection(editor.value,range.a,range.b)){C.notify("Selecione o trecho que deseja formatar.");editor.focus();return;}
+ const {a,b}=range,d=reviseFormat(imageDraft.format,editor.value);
+ if(!applySelectionFormat(d,command,a,b)){C.notify("Selecione uma linha com texto.");editor.focus();editor.setSelectionRange(a,b);return;}
+ imageDraft.format=d;refreshFormatPreview();editor.focus({preventScroll:true});editor.setSelectionRange(a,b);captureFormatSelection(editor);
 }
 function toggleInlineCheck(idValue,start){
  const n=note(idValue);if(!n)return;const d=cleanFormat(String(n.description||""),n.observationFormat),r=d.lines[start];if(!r||r.check===null)return;
@@ -919,7 +966,7 @@ document.addEventListener("click",ev=>{
   else if(action==="noteMenu")noteMenu(b.dataset.id,b);
   else if(action==="observation")toggleObservation(b.dataset.id);
  else if(action==="inlineCheck")toggleInlineCheck(b.dataset.id,Number(b.dataset.start));
- else if(action==="formatObservation")applyFormat(b.dataset.command);
+ else if(action==="formatObservation")applyFormat(b.dataset.command,b);
   else if(action==="quickColor")quickNoteOptions(b.dataset.id,action);
   else if(action==="quickPreset")selectColor(b.dataset.id,b.dataset.color);
   else if(action==="autoNoteColor"){const n=note(b.dataset.id);if(n){n.color=null;C.save();redraw();}}
@@ -981,14 +1028,13 @@ document.addEventListener("change",event=>{
 });
 document.addEventListener("paste",event=>{if(!imageDraft?.form?.isConnected||!["s8-description","s8-title"].includes(event.target?.id)||!imageDraft.form.contains(event.target))return;const clip=event.clipboardData;const items=Array.from(clip?.items||[]).filter(x=>x.kind==="file"&&x.type.startsWith("image/")).map(x=>x.getAsFile()).filter(Boolean);const files=items.length?items:Array.from(clip?.files||[]).filter(x=>x.type.startsWith("image/"));if(files.length){event.preventDefault();void addDraftImages(files,event.target.id==="s8-title"?"title":"observation");}});
 document.addEventListener("input",event=>{
- if(event.target?.id==="s8-description")refreshFormatPreview();
+ if(event.target?.id==="s8-description"){if(imageDraft)imageDraft.formatActivation=null;refreshFormatPreview();captureFormatSelection(event.target);}
  if(event.target?.name==="imageBorderWidth"){const out=event.target.parentElement?.querySelector("output");if(out)out.textContent=event.target.value+" px";}
  if(event.target?.dataset?.s8Pref&&["range","color"].includes(event.target.type)){setAppearance(event.target.dataset.s8Pref,event.target.value);return;}
  if(event.target?.id==="s8-zoom-slider"){setZoom(event.target.value);return;}
  if(event.target?.id==="s8-opacity-slider"){setOpacity(event.target.value);return;}
  if(event.target?.id==="s8-target-search")updateTargetSelect($("s8-link-scope")?.value||"today",true);
 });
-document.addEventListener("mousedown",ev=>{if(ev.target.closest?.('[data-s8="formatObservation"]'))ev.preventDefault();});
 document.addEventListener("pointerdown",ev=>{
  const select=ev.target.closest?.('[data-s8="selectMode"]');
  if(select?.dataset?.s8==="selectMode"&&ev.pointerType==="touch"){selectionHeld=false;selectionHold=setTimeout(()=>{selectionHeld=true;selectionMenu(select);},500);}
@@ -1013,6 +1059,18 @@ function endCardDrag(ev){
 }
 document.addEventListener("pointerup",ev=>{if(selectionHold!==null){clearTimeout(selectionHold);selectionHold=null;}endCardDrag(ev);pointerEnd(ev);});
 document.addEventListener("pointercancel",ev=>{if(selectionHold!==null){clearTimeout(selectionHold);selectionHold=null;}endCardDrag(ev);pointerEnd(ev);});
+document.addEventListener("pointerdown",prepareFormatActivation,true);
+document.addEventListener("pointercancel",()=>{if(imageDraft)imageDraft.formatActivation=null;},true);
+document.addEventListener("mousedown",ev=>{if(ev.target.closest?.('[data-s8="formatObservation"]')){if(!imageDraft?.formatActivation)prepareFormatActivation(ev);ev.preventDefault();}});
+for(const type of ["select","keyup","pointerup","focusout"])document.addEventListener(type,event=>{
+ if(event.target?.id==="s8-description"&&!imageDraft?.formatActivation)captureFormatSelection(event.target);
+},true);
+document.addEventListener("focusin",event=>{
+ if(!imageDraft?.form?.isConnected)return;
+ if(event.target?.id==="s8-description")return;
+ if(!event.target.closest?.(".s8-format-tools")){imageDraft.formatSelection=null;imageDraft.formatActivation=null;}
+},true);
+
 
 window.addEventListener?.("resize",()=>{closeContext();if($("s8-floating-root")){place();layoutNotes();}});
 document.addEventListener("submit",ev=>{
@@ -1069,6 +1127,6 @@ window.OrbitaStage8={togglePanel,dismissContext,dismissPanel,draftBusy:()=>!!(im
  }
  if(contextAnchor&&!contextAnchor.isConnected)closeContext();
  place();observeLayout();
-},inspect:{get notes(){return notes},get layout(){return ui},saveNote,noteImages,allNoteImages,linkify,cleanFormat,packFormat,reviseFormat,observationMarkup,toggleInlineCheck,contrastColor,borderWidth,selectRange,deleteSelected,get selectedIds(){return [...selectedNotes]},imageBudget,validImage,imageData,layoutColumns,compactPlacement,galleryMarkup,imageIndex,moveImage,remove,convertSubmit,age,sorted,togglePin,zoomBy,setZoom,setOpacity,selectAll,bulkEdit,moveNote,resetOrder,selectionAction,toggleSelection,toggleObservation,setAppearance,settingsMenu,toggleSettingsPreview,appearanceVars,selectColor,panelRect,position,headerSide,headerVertical,openPanel,closePanel,applyLayout,toggleLock,resetLayout,indicators,prune,jump,parseTarget,nextCandidate,bindNextNotes,targetRows,updateTargetSelect,linkLabel,selectedDateForLink,edit}};
+},inspect:{get notes(){return notes},get layout(){return ui},saveNote,noteImages,allNoteImages,linkify,cleanFormat,packFormat,reviseFormat,applySelectionFormat,selectedLineStarts,observationMarkup,toggleInlineCheck,contrastColor,borderWidth,selectRange,deleteSelected,get selectedIds(){return [...selectedNotes]},imageBudget,validImage,imageData,layoutColumns,compactPlacement,galleryMarkup,imageIndex,moveImage,remove,convertSubmit,age,sorted,togglePin,zoomBy,setZoom,setOpacity,selectAll,bulkEdit,moveNote,resetOrder,selectionAction,toggleSelection,toggleObservation,setAppearance,settingsMenu,toggleSettingsPreview,appearanceVars,selectColor,panelRect,position,headerSide,headerVertical,openPanel,closePanel,applyLayout,toggleLock,resetLayout,indicators,prune,jump,parseTarget,nextCandidate,bindNextNotes,targetRows,updateTargetSelect,linkLabel,selectedDateForLink,edit}};
 C.render();
 })();
