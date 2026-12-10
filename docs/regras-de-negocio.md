@@ -37,4 +37,4 @@ No computador: Ctrl+Z desfaz, Ctrl+Shift+Z refaz; nenhum botão global. No celul
 
 Ausência justificada é distinta de descanso. Data observada sem execução e sem compromissos pode ser descanso não programado. Datas sem evidência permanecem desconhecidas. Classificação considera execução efetiva. Filtros não alteram notas. Contexto observado na data é mesclável e não reconstitui períodos anteriores sem evidência.
 
-- A execução de focos, secundárias e rotinas não pode ser registrada em data posterior ao calendário local. Planejamento futuro não constitui execução. Marcações internas de lembretes não são registros de execução nem afetam a avaliação.
+- A execução de focos, secundárias, rotinas e sessões de estudo não pode ser registrada em data posterior ao calendário local. Planejamento futuro não constitui execução. Marcações internas de lembretes não são registros de execução nem afetam a avaliação.
