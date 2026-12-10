@@ -333,3 +333,7 @@ assert.ok(!b.panel().includes("Ler conversa completa"));
 assert.ok(b.controls({shown:0}).includes('value="1" disabled'));
 assert.ok(!b.controls({shown:25}).includes('value="1" disabled'));
 console.log("6.24: capítulos, desbloqueio, ritmo, trilhas e controles compactos.");
+
+assert.ok(b.panel().includes('data-bleach-pack'));
+assert.ok(source.includes('ORBAUDIO'));
+assert.ok(source.includes('bleachInstallTracks(tracks)'));
