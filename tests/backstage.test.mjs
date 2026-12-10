@@ -137,8 +137,7 @@ storage.clear();
 const legacy={seenProfiles:["hard"],hardSeen:true,daily:{date:"2026-12-10",id:"aposta",recent:["aposta"],count:9},stories:{"week-2026-12-06-1":{shown:1,lines:[["gentle","Antigo"]]},"daily-2026-12-10-aposta":{shown:1,lines:[["gentle","Visto antes da limpeza"]]}}};
 storage.set("orbita:backstage:v1",JSON.stringify(legacy));
 const resetGeneration=make();resetGeneration.mentor.backstageRead={"week-2026-12-06-1":{at:"x"},"daily-2026-12-10-aposta":{at:"x"},"festival-2026-12-25-christmas":{at:"x"}};
-const academicBefore=JSON.stringify(C.state);
-currentDay="2026-12-10";C.state.settings.seasonal={};const newScene=resetGeneration.current();
+currentDay="2026-12-10";C.state.settings.seasonal={};const academicBefore=JSON.stringify(C.state);const newScene=resetGeneration.current();
 assert.equal(storage.has("orbita:backstage:v1"),false);
 assert.equal(Object.keys(resetGeneration.memory().stories).length,0);
 assert.equal(resetGeneration.memory().daily.count,1);
@@ -153,4 +152,8 @@ resetGeneration.record(newScene.id,newScene.lines,newScene.caption);resetGenerat
 const reopen=make();assert.equal(reopen.current().id,newScene.id);assert.equal(reopen.memory().stories[newScene.id].shown,2);
 assert.ok(!reopen.history("another").includes("Visto antes da limpeza"));
 assert.equal(reopen.mentor.hardAdmitted,"preservado");
+assert.equal(JSON.stringify(C.state),academicBefore,"dados acadêmicos e preferências preservados");
+resetGeneration.mentor.backstageRead["week-2026-12-06-1"]={at:"x"};
+assert.equal(resetGeneration.unread(),false,"leitura nova permanece mesmo com retorno de chave antiga");
+assert.deepEqual(Object.keys(resetGeneration.mentor.backstageRead),[newScene.id]);
 console.log("6.19: reinício único, limpeza da geração antiga e persistência dos novos registros.");
