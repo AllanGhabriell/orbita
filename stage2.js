@@ -29,6 +29,7 @@ function notify(m){C.notify(m)}
 function save(){C.save()}
 function render(){C.render()}
 function go(r){C.go(r)}
+function canExecute(date){if(!validDate(date)||date>day()){notify("Não é possível registrar execução em um dia futuro.");return false;}return canChange(date);}
 function canChange(date){if(locked(date)){notify("Este dia já foi finalizado.");return false}return true}
 function find(id){return p.entries.find(x=>x.id===id)}
 function block(id){return p.blocks.find(x=>x.id===id)}
@@ -124,7 +125,7 @@ function itemRow(o,date,compact=false){
  const priority=o.type==="task"?(["high","medium","low"].includes(o.priority)?o.priority:"medium"):null;
  const priorityText={high:"Alta",medium:"Média",low:"Baixa"};
  const priorityBadge=priority?'<span class="task-priority task-priority-'+priority+'" title="Prioridade '+priorityText[priority]+'" aria-label="Prioridade '+priorityText[priority]+'"><span class="task-priority-dot" aria-hidden="true"></span>'+priorityText[priority]+'</span>':"";
- const controls=(compact||locked(date)?"":'<button class="btn small ghost s2-quick-status" data-s2="status" data-id="'+a(o.id)+'" data-date="'+date+'" data-value="'+(st==="done"?"pending":"done")+'" title="'+(st==="done"?"Desmarcar":"Concluir")+'">'+(st==="done"?"↶":"✓")+'</button><button class="btn small ghost" data-s2="status" data-id="'+a(o.id)+'" data-date="'+date+'" data-value="progress" title="Em andamento">◷</button>');
+ const controls=(compact||locked(date)||date>day()?"":'<button class="btn small ghost s2-quick-status" data-s2="status" data-id="'+a(o.id)+'" data-date="'+date+'" data-value="'+(st==="done"?"pending":"done")+'" title="'+(st==="done"?"Desmarcar":"Concluir")+'">'+(st==="done"?"↶":"✓")+'</button><button class="btn small ghost" data-s2="status" data-id="'+a(o.id)+'" data-date="'+date+'" data-value="progress" title="Em andamento">◷</button>');
  return '<div class="task-row '+(st==="done"?"task-done":"")+'" style="--task-color:'+a(color)+'"><div class="task-mark" data-status="'+a(st)+'" title="'+a(statusText(st))+'" aria-label="'+a(statusText(st))+'">'+(st==="done"?"✓":st==="progress"?"◷":st==="notdone"?"×":st==="moved"?"↷":"·")+'</div><div class="task-main"><div class="task-title">'+e(entryTitle(o))+' '+goalIcon+(o.reminderDescription?'<span class="s2-goal-icon" title="'+a(o.reminderDescription)+'" aria-label="Observação: '+a(o.reminderDescription)+'">ⓘ</span>':"")+taskAge+'</div><div class="task-meta">'+priorityBadge+blockLabel(o.blockId)+(desc?'<span>'+e(desc)+'</span>':"")+'<span class="orb-task-status">'+e(statusText(st))+'</span></div></div><div class="task-actions">'+controls+(window.OrbitaStage8?.indicatorFor?.({kind:"entry",id:o.id,date,status:st})||"")+'<button class="btn small ghost" data-s2="editEntry" data-id="'+a(o.id)+'" data-date="'+a(o.occurrenceDate||date)+'" title="Editar">✎</button><button class="btn small ghost" data-s2="moreEntry" data-id="'+a(o.id)+'" data-date="'+a(o.occurrenceDate||date)+'" title="Mais ações">⋯</button></div></div>';
 }
 function emptyList(message){return '<p class="note empty-inline">'+e(message)+'</p>';}
@@ -312,7 +313,7 @@ function updateEntry(data,original,editDate,scope){
  Object.assign(original,data);
 }
 function blockModal(id){const b=block(id)||{};C.openModal(id?"Editar bloco":"Novo bloco",'<form id="s2-block" class="section-stack"><input type="hidden" name="id" value="'+a(id||"")+'">'+formField("Nome do bloco","title",b.title||"","text",'required maxlength="80"')+'<div class="field"><label>Cor</label><input type="color" name="color" value="'+a(b.color||COLORS[0])+'" style="width:80px;height:43px"></div><div class="modal-footer"><button type="button" data-action="closeModal" class="btn ghost">Cancelar</button><button class="btn primary">Salvar</button></div></form>',"");}
-function statusModal(id,date){if(planningRoute())return;if(locked(date))return notify("Dia finalizado: registro em modo de consulta.");const x=find(id),r=p.records[uidKey(id,date)]||{};
+function statusModal(id,date){if(planningRoute())return;if(!canExecute(date))return;const x=find(id),r=p.records[uidKey(id,date)]||{};
  if(!x)return;
  C.openModal("Registrar execução",'<form id="s2-record" class="section-stack"><input type="hidden" name="id" value="'+a(id)+'"><input type="hidden" name="date" value="'+a(date)+'"><div class="field"><label>Situação</label><select name="status">'+[["pending","Pendente"],["progress","Em andamento"],["done","Concluída"],["notdone","Não realizada"]].map(([key,label])=>'<option value="'+key+'" '+(r.status===key?"selected":"")+'>'+label+'</option>').join("")+'</select></div>'+formField("Duração real (minutos, opcional)","actualMin",r.actualMin||"","number",'min="1" max="1440"')+(x.type==="habit"?formField("Horário real (opcional)","actualTime",r.actualTime||"","time"):"")+'<p class="note">A duração real não será preenchida automaticamente com a previsão.</p><div class="modal-footer"><button type="button" data-action="closeModal" class="btn ghost">Cancelar</button><button type="submit" class="btn primary">Salvar registro</button></div></form>',"");}
 function conversionSource(id,date){
@@ -354,7 +355,7 @@ function moreModal(id,date){
  const group=C.compactGroup||((label,items)=>items);
  C.openModal("Gerenciar atividade",'<div class="orb-menu-modal" data-orb-compact><div class="orb-manage-context"><strong>'+e(o.title)+'</strong><small>'+e(({focus:"Foco do dia",task:"Tarefa secundária",habit:"Rotina"})[x.type]||"Atividade")+' · '+e(fmt(date,false))+'</small></div>'+
  item("editEntry","Editar")+item("duplicateEntry","Copiar")+item("archiveEntry",x.archivedAt?"Reativar":"Arquivar")+item("deleteEntry","Excluir","orb-menu-danger")+
- (planningRoute()?"":item("recordDetail","Registro de execução"))+
+ (planningRoute()||date>day()?"":item("recordDetail","Registro de execução"))+
  group("Organizar",(!closed&&["focus","task"].includes(x.type)?item("linkGoal","Vincular objetivo")+item("convertEntry",x.type==="focus"?"Transformar em secundária":"Transformar em foco"):"")+(x.type==="focus"?item("moveFocus","Remanejar foco"):""))+'</div>',"");
 }
 
@@ -448,7 +449,7 @@ function deleteEntry(id,date,scope){
 function planningRoute(){return $("view")?.dataset?.area==="planejamento";}
 function quickRecord(id,date,status){
  if(planningRoute())return;
- if(!canChange(date))return;
+ if(!canExecute(date))return;
  const x=find(id);if(!x)return;
  const rec=p.records[uidKey(id,date)]||{};
  if(rec.status==="moved"&&status!=="moved")return notify("Este foco foi remanejado. Consulte o destino ou edite o planejamento.");
@@ -466,7 +467,7 @@ function closeStatusMenu(){
 }
 function quickStatusMenu(id,date,x=0,y=0,trigger=null){
  if(planningRoute())return;
- if(locked(date))return notify("Dia finalizado: não é possível alterar.");
+ if(!canExecute(date))return;
  const entry=find(id);if(!entry)return;
  closeStatusMenu();
  statusReturnFocus=trigger||document.activeElement||null;
@@ -544,7 +545,7 @@ function submission(id,data){
  }
  if(id==="s2-record"){
   if(planningRoute())return;
-  const item=String(data.get("id")),date=String(data.get("date"));if(!canChange(date))return;
+  const item=String(data.get("id")),date=String(data.get("date"));if(!canExecute(date))return;
   const status=String(data.get("status")),min=String(data.get("actualMin")||""),actualMin=min?Number(min):null;
   if(actualMin!==null&&(!Number.isInteger(actualMin)||actualMin<1||actualMin>1440))throw Error("Duração real inválida.");
   const actualTime=String(data.get("actualTime")||"");if(!["pending","progress","done","notdone"].includes(status))throw Error("Estado inválido.");
