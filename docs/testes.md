@@ -41,3 +41,5 @@ Histórico global: `undo-history.test.mjs` valida criação, exclusão, anexos, 
 - 6.25: regressão do especial cobre ausência de importação/volume, mapeamento das três faixas hospedadas, reprodução sob demanda, pausa e liberação com áudio simulado. Cabeçalhos dos três arquivos identificam M4A (ftyp M4A); extensões corrigidas sem recodificação. A decodificação e reprodução real em navegador dependem da verificação de publicação.
 
 - 6.26: regressão do especial cobre limites das cinco passagens musicais, leitura proporcional em seis velocidades, ausência de reinício na mesma faixa, retenção em espera e pausa/liberação com áudio simulado. Reprodução e volume gradual reais exigem navegador/aparelho.
+
+- 6.27: testes simulados da migração restrita à beta, segredo exato, indício somente após novo desbloqueio, histórico de outros episódios e persistência do novo progresso; validar criação pelo mural e recarga em navegador.

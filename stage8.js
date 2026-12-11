@@ -883,6 +883,7 @@ function saveNote(data,attachments,titleAttachments,formatDraft){
   if(existing){for(const k of Object.keys(existing))if(!Object.hasOwn(old,k))delete existing[k];Object.assign(existing,old);}else notes.pop();
   throw Error("Não foi possível salvar. Remova imagens ou libere espaço e tente novamente.");
  }
+ if(!existing)window.OrbitaStage4?.secretReminderCreated?.(title);
  bindNextNotes();C.save();imageDraft=null;C.closeModal();redraw();C.notify(existing?"Lembrete atualizado.":"Lembrete adicionado.");
 }
 function updateTargetSelect(scope,keepSelection=false){

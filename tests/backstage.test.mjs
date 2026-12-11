@@ -6,7 +6,7 @@ assert.ok(!block.includes("function weeklyBackstage"));assert.ok(!block.includes
 let currentDay="2026-12-01";
 const storage=new Map(),C={state:{settings:{}},preferenceSection:"about"},today=()=>currentDay,parse=d=>new Date(d+"T12:00:00"),add=(d,n)=>{const v=parse(d);v.setDate(v.getDate()+n);return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0")},esc=v=>String(v).replaceAll("<","&lt;");
 const rendered=[],header={insertAdjacentHTML:(p,s)=>rendered.push(s)},view={dataset:{},querySelector:()=>header};
-const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {bleach:{id:bleachId,lines:bleachLines,cues:bleachCues,segments:bleachSegments,delay:bleachDelay,chat:bleachChat,panel:bleachPanel,isBleach,chapters:bleachChapters,unlocked:bleachUnlocked,chapterFor:bleachChapterFor,musicFor:bleachMusicFor,gates:bleachGates,controls:bleachControls},admission:backstageAdmission,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup,occasions:seasonalOccasions,attachment:backstageAttachment,images:backstageImages,entry:backstageEntry,egg:backstageEgg,daily:dailyBackstage,narrative:narrativeEpisodes,narrativeRare,narrativeFestivals,cleanDaily:cleanDailyNarrative,current:currentBackstage,unread:backstageUnread,rememberRead:rememberBackstageRead,about:aboutBackstage,mentor:ev.mentor};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
+const make=()=>new Function("C","today","parse","add","localStorage","bossColors","bossNames","E","A","bossRobot","$","window","const ev={settings:{},mentor:{hardAdmitted:\"preservado\"}},state=C.state,mentorTone=()=>\"firm\";\n"+block+"\nreturn {unlockSpecial:secretReminderCreated,specialUnlocked,bleach:{id:bleachId,lines:bleachLines,cues:bleachCues,segments:bleachSegments,delay:bleachDelay,chat:bleachChat,panel:bleachPanel,isBleach,chapters:bleachChapters,unlocked:bleachUnlocked,chapterFor:bleachChapterFor,musicFor:bleachMusicFor,gates:bleachGates,controls:bleachControls},admission:backstageAdmission,section:backstageSection,chat:backstageChat,transition:transitionBackstage,dates:seasonalDates,easter:easterDate,options:seasonalOptions,conversation:seasonalConversation,reset:resetStory,encounter:storyEncounter,home:seasonalHome,memory:backstageState,record:storyRecord,reveal:storyReveal,delay:storyDelay,history:backstageHistory,label:seasonalLabelMarkup,occasions:seasonalOccasions,attachment:backstageAttachment,images:backstageImages,entry:backstageEntry,egg:backstageEgg,daily:dailyBackstage,narrative:narrativeEpisodes,narrativeRare,narrativeFestivals,cleanDaily:cleanDailyNarrative,current:currentBackstage,unread:backstageUnread,rememberRead:rememberBackstageRead,about:aboutBackstage,mentor:ev.mentor};")(C,today,parse,add,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{gentle:"green",firm:"blue",strict:"purple",hard:"red"},{gentle:"Compreensivo",firm:"Equilibrado",strict:"Exigente",hard:"Implacável"},esc,esc,p=>"<svg></svg>",()=>view,{matchMedia:()=>({matches:false})});
 const t=make();
 assert.equal(t.section("inicio"),"");assert.equal(t.section("planejamento"),"");assert.equal(t.section("configuracoes"),"about");C.preferenceSection="mentor";assert.equal(t.section("configuracoes"),"mentor");
 assert.ok(t.chat(t.narrative[0].lines,"x").includes("s4-backstage-bubble"));assert.ok(!t.chat(t.narrative[0].lines,"x").includes("<button"));
@@ -286,7 +286,11 @@ assert.ok(b.cues[b.lines.findIndex(x=>x[1]==="Senbonzakura Kageyoshi.")].fx==="p
 assert.deepEqual(b.segments.map(x=>x.track),["hero","hero","sad","hero","sad"]);
 for(const seg of b.segments){assert.ok(seg.from<seg.to&&seg.to<=b.lines.length);assert.equal(b.musicFor(seg.from),seg.track);}
 const beforeBeta=JSON.stringify(C.state);
-assert.ok(special.about().includes("Especial experimental"));
+assert.ok(!special.about().includes("bleachEnter"));
+assert.equal(special.unlockSpecial("glitch qualquer"),false);assert.equal(special.unlockSpecial("Bleach"),false);
+assert.equal(b.panel(),"");assert.equal(special.record(b.id,b.lines,"Especial"),null);
+assert.equal(special.unlockSpecial("glitch"),true);assert.equal(special.unlockSpecial("glitch"),false);
+assert.ok(special.about().includes("Indício especial"));assert.ok(!special.about().includes("Especial experimental"));
 assert.ok(!special.current().id.includes("bleach"));
 assert.ok(b.panel().includes("Reproduzir / retomar"));
 assert.ok(!b.panel().includes('data-bleach-track="hero"'));
@@ -363,3 +367,19 @@ const beforeManual=calls.length;audioApi.track(44);await Promise.resolve();const
 audioApi.stop(true);assert.equal(audioApi.get().paused,false,"espera/interação mantém música");audioApi.stop();assert.equal(audioApi.get().paused,true);audioApi.release();
 assert.ok(source.includes("bleachManual=true;bleachStop(true)"));assert.ok(source.includes("bleachPlaying||bleachManual||bleachWaiting"));assert.ok(source.includes("if(bleachPlaying){bleachStop(true);bleachStart();}"));
 console.log("6.26: seleção contextual, leitura proporcional, continuidade e liberação do áudio.");
+
+// 6.27: a migração retira somente a beta; acesso novo depende de um lembrete novo.
+{
+const oldStory="daily-v2-2026-12-10-outro",legacy="festival-v2-bleach-beta";
+const previous=JSON.parse(storage.get("orbita:backstage:v2"));
+delete previous.specialAccess;
+previous.stories={[legacy]:{lines:b.lines,shown:190,caption:"Beta",at:123},[oldStory]:{lines:[["gentle","Olá"]],shown:1,caption:"Outro",at:124}};
+storage.set("orbita:backstage:v2",JSON.stringify(previous));storage.set("orbita:bleach:settings",JSON.stringify({rate:2}));
+C.state.reminders=[{title:"glitch"}];
+const migrated=make();assert.equal(migrated.specialUnlocked(),false);assert.ok(!migrated.memory().stories[legacy]);assert.ok(migrated.memory().stories[oldStory]);assert.equal(migrated.memory().stories[oldStory].shown,1);assert.equal(storage.get("orbita:bleach:settings"),undefined);
+assert.ok(!migrated.about().includes("bleachEnter"));assert.ok(!migrated.history("x").includes(legacy));
+assert.equal(migrated.unlockSpecial(" GlItCh "),true);const fresh=make();assert.equal(fresh.specialUnlocked(),true);assert.ok(fresh.about().includes("Indício especial"));fresh.bleach.panel();assert.equal(fresh.memory().stories[b.id].shown,0);fresh.reveal(b.id,42);
+assert.equal(make().memory().stories[b.id].shown,42);assert.ok(make().about().includes("A órbita silenciosa"));
+assert.ok(make().memory().stories[oldStory]);delete C.state.reminders;
+}
+console.log("6.27: beta revogada, desbloqueio novo, histórico independente e migração única.");
