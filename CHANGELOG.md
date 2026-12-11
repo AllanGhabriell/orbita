@@ -2,7 +2,7 @@
 
 ## 6.27 — Especial oculto e encerramento da beta
 
-- Acesso direto experimental retirado. Um lembrete novo com a palavra secreta revela um indício discreto em Sobre, sem aviso adicional; lembretes existentes, edição e datas não desbloqueiam o especial.
+- Acesso direto experimental retirado. Um lembrete novo com o título secreto revela uma opção comum em Sobre, sem ícone, destaque ou aviso adicional; observação, lembretes existentes, edição e datas não desbloqueiam o especial. A palavra provisória anterior não concede acesso.
 - Progresso e preferências da beta reiniciados uma única vez no navegador; outros Bastidores e dados acadêmicos preservados. Após novo desbloqueio, progresso e histórico persistem normalmente.
 
 ## 6.26 — Direção musical e cadência do especial (beta)

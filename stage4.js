@@ -1140,7 +1140,7 @@ function resetStory(){
  backstageSwitch=null;backstageShown="";backstageAdmissionChoice=null;
  stopBackstagePlayback();backstageScrolls.clear();
  backstageEggActive=false;bleachActive=false;bleachPlaying=false;bleachRelease();
- backstageMemory={seenProfiles:[],hardSeen:false,stories:{},daily:cleanDailyNarrative(null),egg:cleanEggMemory(null),specialAccess:{generation:1,unlocked:false}};
+ backstageMemory={seenProfiles:[],hardSeen:false,stories:{},daily:cleanDailyNarrative(null),egg:cleanEggMemory(null),specialAccess:{generation:2,unlocked:false}};
  stopBackstagePlayback();
  saveBackstage();return backstageMemory;
 }
@@ -1317,16 +1317,16 @@ function backstageState(){
  let data={};try{localStorage.removeItem(legacyBackstageKey);}catch{}
  try{data=JSON.parse(localStorage.getItem(backstageKey)||"{}")||{};}catch{}
  if(!data||typeof data!=="object"||Array.isArray(data))data={};
- const access=data.specialAccess?.generation===1&&data.specialAccess.unlocked===true;
- backstageMemory={seenProfiles:Array.isArray(data.seenProfiles)?[...new Set(data.seenProfiles.filter(p=>Object.hasOwn(bossNames,p)))]:[],hardSeen:data.hardSeen===true,stories:cleanStoryHistory(data.stories),daily:cleanDailyNarrative(data.daily),egg:cleanEggMemory(data.egg),specialAccess:{generation:1,unlocked:access}};
+ const access=data.specialAccess?.generation===2&&data.specialAccess.unlocked===true;
+ backstageMemory={seenProfiles:Array.isArray(data.seenProfiles)?[...new Set(data.seenProfiles.filter(p=>Object.hasOwn(bossNames,p)))]:[],hardSeen:data.hardSeen===true,stories:cleanStoryHistory(data.stories),daily:cleanDailyNarrative(data.daily),egg:cleanEggMemory(data.egg),specialAccess:{generation:2,unlocked:access}};
  // The temporary beta is retired permanently; never infer access from old reminders or history.
  if(!access)delete backstageMemory.stories[bleachId];
- if(data.specialAccess?.generation!==1){try{localStorage.removeItem("orbita:bleach:settings");}catch{}}
+ if(data.specialAccess?.generation!==2){try{localStorage.removeItem("orbita:bleach:settings");}catch{}}
  saveBackstage();return backstageMemory;
 }
 function saveBackstage(){try{localStorage.setItem(backstageKey,JSON.stringify(backstageState()));}catch{}}
 function specialUnlocked(){return backstageState().specialAccess?.unlocked===true;}
-function secretReminderCreated(title){if(String(title).trim().toLowerCase()!=="glitch"||specialUnlocked())return false;backstageState().specialAccess.unlocked=true;saveBackstage();return true;}
+function secretReminderCreated(title){if(String(title).trim().toLowerCase()!=="bleach"||specialUnlocked())return false;backstageState().specialAccess.unlocked=true;saveBackstage();return true;}
 function pruneBackstageRead(){
  const old=ev.mentor.backstageRead;if(!old||typeof old!=="object")return;
  const entries=Object.entries(old),current=entries.filter(([id])=>validBackstageId(id));
@@ -1506,8 +1506,8 @@ function aboutBackstage(){
  const current=currentBackstage(true),id=current.id;backstageShown=id;
  const chat=backstageChat(current.lines,id,{play:true,caption:current.caption});
  const r=backstageState().stories?.[id],pending=r&&r.shown<r.lines.length;
- const special=specialUnlocked()?'<div class="s4-bleach-entry"><button type="button" class="btn small ghost" data-s4="bleachEnter">'+(backstageState().stories[bleachId]?.shown>0?"A órbita silenciosa":"Indício especial")+'</button></div>':"";
- return '<section class="card pref-card s4-backstage-panel">'+special+chat+'<div class="s4-backstage-controls"><button type="button" class="btn small ghost" data-s4="backstageRevealAll" '+(pending?"":"hidden")+' aria-label="Exibir toda a conversa">Ler conversa completa</button></div>'+backstageHistory(id)+'</section>';
+ const special=specialUnlocked()?'<button type="button" class="btn small ghost" data-s4="bleachEnter">A órbita silenciosa</button>':"";
+ return '<section class="card pref-card s4-backstage-panel">'+chat+'<div class="s4-backstage-controls">'+special+'<button type="button" class="btn small ghost" data-s4="backstageRevealAll" '+(pending?"":"hidden")+' aria-label="Exibir toda a conversa">Ler conversa completa</button></div>'+backstageHistory(id)+'</section>';
 }
 function mentorBackstage(){
  if(!backstageSwitch){

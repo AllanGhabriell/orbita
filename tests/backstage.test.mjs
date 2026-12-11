@@ -287,10 +287,10 @@ assert.deepEqual(b.segments.map(x=>x.track),["hero","hero","sad","hero","sad"]);
 for(const seg of b.segments){assert.ok(seg.from<seg.to&&seg.to<=b.lines.length);assert.equal(b.musicFor(seg.from),seg.track);}
 const beforeBeta=JSON.stringify(C.state);
 assert.ok(!special.about().includes("bleachEnter"));
-assert.equal(special.unlockSpecial("glitch qualquer"),false);assert.equal(special.unlockSpecial("Bleach"),false);
+assert.equal(special.unlockSpecial("glitch"),false);assert.equal(special.unlockSpecial("blitz"),false);assert.equal(special.unlockSpecial("Bleach qualquer"),false);
 assert.equal(b.panel(),"");assert.equal(special.record(b.id,b.lines,"Especial"),null);
-assert.equal(special.unlockSpecial("glitch"),true);assert.equal(special.unlockSpecial("glitch"),false);
-assert.ok(special.about().includes("Indício especial"));assert.ok(!special.about().includes("Especial experimental"));
+assert.equal(special.unlockSpecial("BLEACH"),true);assert.equal(special.unlockSpecial("bleach"),false);
+assert.ok(special.about().includes('class="btn small ghost" data-s4="bleachEnter">A órbita silenciosa</button>'));assert.ok(!special.about().includes("Indício especial"));assert.ok(!special.about().includes("Especial experimental"));
 assert.ok(!special.current().id.includes("bleach"));
 assert.ok(b.panel().includes("Reproduzir / retomar"));
 assert.ok(!b.panel().includes('data-bleach-track="hero"'));
@@ -375,11 +375,20 @@ const previous=JSON.parse(storage.get("orbita:backstage:v2"));
 delete previous.specialAccess;
 previous.stories={[legacy]:{lines:b.lines,shown:190,caption:"Beta",at:123},[oldStory]:{lines:[["gentle","Olá"]],shown:1,caption:"Outro",at:124}};
 storage.set("orbita:backstage:v2",JSON.stringify(previous));storage.set("orbita:bleach:settings",JSON.stringify({rate:2}));
-C.state.reminders=[{title:"glitch"}];
+C.state.reminders=[{title:"BLEACH"},{title:"Outro",description:"BLEACH"}];
 const migrated=make();assert.equal(migrated.specialUnlocked(),false);assert.ok(!migrated.memory().stories[legacy]);assert.ok(migrated.memory().stories[oldStory]);assert.equal(migrated.memory().stories[oldStory].shown,1);assert.equal(storage.get("orbita:bleach:settings"),undefined);
 assert.ok(!migrated.about().includes("bleachEnter"));assert.ok(!migrated.history("x").includes(legacy));
-assert.equal(migrated.unlockSpecial(" GlItCh "),true);const fresh=make();assert.equal(fresh.specialUnlocked(),true);assert.ok(fresh.about().includes("Indício especial"));fresh.bleach.panel();assert.equal(fresh.memory().stories[b.id].shown,0);fresh.reveal(b.id,42);
+assert.equal(migrated.unlockSpecial(" BlEaCh "),true);const fresh=make();assert.equal(fresh.specialUnlocked(),true);assert.ok(fresh.about().includes("A órbita silenciosa"));fresh.bleach.panel();assert.equal(fresh.memory().stories[b.id].shown,0);fresh.reveal(b.id,42);
 assert.equal(make().memory().stories[b.id].shown,42);assert.ok(make().about().includes("A órbita silenciosa"));
 assert.ok(make().memory().stories[oldStory]);delete C.state.reminders;
 }
 console.log("6.27: beta revogada, desbloqueio novo, histórico independente e migração única.");
+
+{
+ const saved=JSON.parse(storage.get("orbita:backstage:v2"));
+ saved.specialAccess={generation:1,unlocked:true};
+ storage.set("orbita:backstage:v2",JSON.stringify(saved));
+ const revoked=make();assert.equal(revoked.specialUnlocked(),false);assert.ok(!revoked.memory().stories[b.id]);assert.ok(!revoked.about().includes("bleachEnter"));
+ for(const spelling of ["bleach","BLEACH","BlEaCh"," Bleach "]){revoked.reset();assert.equal(revoked.unlockSpecial(spelling),true);assert.ok(revoked.about().includes('class="btn small ghost" data-s4="bleachEnter">A órbita silenciosa</button>'));assert.ok(!revoked.about().includes("Indício especial"));}
+}
+console.log("6.27: título BLEACH, sem distinção de caixa, sem destaque e revogação do código provisório.");
