@@ -28,7 +28,7 @@ function studyMs(r,at=timerNow()){if(timing.active?.sessionId===r.sessionId&&hel
 function pauseMs(r,at=timerNow()){if(timing.active?.sessionId===r.sessionId&&heldAt()!==null)at=Math.min(at,heldAt());return Math.max(0,Number(r.pauseMs)||0)+(timing.active?.sessionId===r.sessionId&&timing.active.phase==="paused"?Math.max(0,at-timing.active.since):0);}
 
 /* Editor de tempo: preservar registros, distinguir estudo, descanso e configuração. */
-let configRoute=false,configModal=false,configHold=null;
+let configRoute=false,configModal=false,configHold=null,idleSelection=null;
 function heldAt(){
  const a=timing.active;if(!a)return null;
  const n=configHold?.sessionId===a.sessionId?configHold.at:a.configurationAt;
@@ -58,7 +58,13 @@ function syncConfig(){
   }
  }else if(a.phase==="idle"){
   const delta=Math.max(0,at-a.since);r.unaccountedMs=(Number(r.unaccountedMs)||0)+delta;
-  if(delta)(r.excludedIntervals||=[]).push({start:a.since,end:at});
+  if(delta){
+    const span={start:a.since,end:at};
+    (r.excludedIntervals||=[]).push(span);
+    // A configuração interrompe a espera, mas não resolve a confirmação pendente.
+    (a.pendingIdleIntervals||=[]).push({...span});
+    a.idleStartedAt??=a.since;
+   }
  }
  const begin=Number.isFinite(recordStart)?Math.max(at,recordStart):at;
  if(end>begin)(r.administrativeIntervals||=[]).push({start:begin,end});
@@ -88,6 +94,50 @@ function checkEarlierStart(id,start){
 function editorTotals(r,at=timerNow()){
  return {study:studyMs(r,at),pause:pauseMs(r,at),ignore:(Number(r.unaccountedMs)||0)+(timing.active?.sessionId===r.sessionId&&timing.active.phase==="idle"?Math.max(0,at-timing.active.since):0)};
 }
+// Somente os intervalos ainda pendentes desta interrupção podem ser recuperados.
+function idleSpans(r,a=timing.active,at=timerNow()){
+ if(!r||a?.phase!=="idle"||a.sessionId!==r.sessionId)return {saved:[],spans:[],total:0};
+ const excluded=r.excludedIntervals||[],saved=[];
+ for(const q of a.pendingIdleIntervals||[]){
+  if(!Number.isFinite(q.start)||!Number.isFinite(q.end)||q.end<=q.start||q.end>a.since)continue;
+  const found=excluded.find(e=>e.start===q.start&&e.end===q.end);
+  if(found&&!saved.some(e=>q.start<e.end&&q.end>e.start))saved.push(found);
+ }
+ saved.sort((x,y)=>x.start-y.start);
+ const spans=[...saved,...(at>a.since?[{start:a.since,end:at}]:[])];
+ return {saved,spans,total:spans.reduce((n,q)=>n+q.end-q.start,0)};
+}
+function idlePlan(r,a,at,amount){
+ const {saved,spans,total}=idleSpans(r,a,at);
+ if(!Number.isFinite(amount)||amount<0||amount>total)throw Error("O tempo informado ultrapassa o período não contabilizado.");
+ const totals=editorTotals(r,at),credited=[],excluded=[];
+ if(amount>totals.ignore)throw Error("Não foi possível validar os intervalos desta interrupção.");
+ let remaining=amount;
+ // Correção parcial equivale à retomada mais recente, conforme o editor existente.
+ for(const q of [...spans].reverse()){
+  const length=q.end-q.start,credit=Math.min(length,remaining),cut=q.end-credit;
+  if(credit)credited.unshift({start:cut,end:q.end});
+  if(cut>q.start)excluded.unshift({start:q.start,end:cut});
+  remaining-=credit;
+ }
+ totals.study+=amount;totals.ignore=Math.max(0,totals.ignore-amount);
+ return {at,saved,credited,excluded,total,amount,totals,start:credited[0]?.start??at,end:credited.at(-1)?.end??at,idle:true};
+}
+function settleIdle(r,p,nextPhase){
+ r.studyMs=p.totals.study;r.pauseMs=p.totals.pause;r.unaccountedMs=p.totals.ignore;
+ r.excludedIntervals=[...(r.excludedIntervals||[]).filter(q=>!p.saved.includes(q)),...p.excluded];
+ for(const q of p.credited)noteEdit(r,"interval_corrected",{start:q.start,end:q.end,from:"ignore",to:"study",phaseBefore:"idle",phaseAfter:nextPhase,creditedStart:q.start,creditedEnd:q.end});
+ r.overtimeConfirmed=true;
+}
+function idleKey(a=timing.active){
+ return a?.phase==="idle"?a.sessionId+":"+(a.idleStartedAt??a.since):null;
+}
+function idleIncluded(){const key=idleKey();return !!key&&idleSelection===key;}
+function reviewIdle(){
+ const a=timing.active;if(a?.phase!=="idle")return;
+ const x=session(a.sessionId);if(x&&C.state.date!==x.date){C.state.date=x.date;persist();}
+ dismissAlarm();C.go("inicio");document.querySelector?.(".s7-timer")?.scrollIntoView?.({block:"nearest"});
+}
 // Não inventar posições quando registros legados só possuem totais.
 function editorTimeline(r,at=timerNow()){
  const a=timing.active?.sessionId===r.sessionId?timing.active:null,start=Date.parse(r.startedAt),end=a?at:Date.parse(r.finishedAt);
@@ -107,10 +157,12 @@ function editorTimeline(r,at=timerNow()){
  return out;
 }
 const editorLabels={study:"Estudo",pause:"Pausa",ignore:"Desconsiderado",administrative:"Configuração",gap:"Entre registros"};
-function quickPlan(kind,minutes){
- const a=timing.active,r=activeRecord(),at=timerNow(),amount=Number(minutes)*60000;
- if(!a||!r||!Number.isInteger(Number(minutes))||!Number.isFinite(amount)||amount<=0)throw Error("Informe os minutos que deseja corrigir.");
+function quickPlan(kind,minutes,seconds=0){
+ const a=timing.active,r=activeRecord(),at=timerNow(),precise=a?.phase==="idle"&&kind==="resume";
+ const sec=precise?Number(seconds||0):0,amount=Number(minutes)*60000+sec*1000;
+ if(!a||!r||!Number.isInteger(Number(minutes))||Number(minutes)<0||!Number.isInteger(sec)||sec<0||sec>59||!Number.isFinite(amount)||amount<=0)throw Error(precise?"Informe o tempo que deseja corrigir.":"Informe os minutos que deseja corrigir.");
  editableRecord(a.sessionId,true);
+ if(precise)return idlePlan(r,a,at,amount);
  const totals=editorTotals(r,at);
  if(kind==="start"){const end=Date.parse(r.startedAt),start=end-amount;checkEarlierStart(a.sessionId,start);totals.study+=amount;return {totals,start,end,at,to:"study"};}
  if(kind==="previousPause"){const p=[...r.pauses].reverse().find(q=>Number.isFinite(q.endedAt)&&q.endedAt>q.startedAt);if(!p||amount>p.endedAt-p.startedAt)throw Error("Confira o tempo da última pausa ou selecione um período em Avançado.");return {...rangePlan(p.endedAt-amount,p.endedAt,"study"),historical:true};}
@@ -123,14 +175,26 @@ function completeAdjustment(r,a,p,nextPhase){
  if(!["running","paused"].includes(nextPhase))throw Error("Escolha como continuar.");
  r.studyMs=p.totals.study;r.pauseMs=p.totals.pause;r.unaccountedMs=p.totals.ignore;
  noteEdit(r,"interval_corrected",{start:p.start,end:p.end,from:p.from,to:p.to,phaseBefore:a.phase,phaseAfter:nextPhase,...(p.to==="study"?{creditedStart:p.start,creditedEnd:p.end}:{})});
+ if(a.phase==="idle"){r.overtimeConfirmed=true;idleSelection=null;}
  if(nextPhase==="paused")r.pauses.push({startedAt:p.at,endedAt:null,kind:"rest",corrected:true});
  timing.active={sessionId:a.sessionId,phase:nextPhase,since:p.at,alertIndex:0,lastInteractionAt:p.at};
  if(timing.alarm)dismissAlarm();
  persist();C.closeModal();C.render();tick();C.notify("Tempo corrigido.");
 }
-function quickAdjustment(kind,minutes,nextPhase){
- const a=timing.active,r=activeRecord(),p=quickPlan(kind,minutes);
+function quickAdjustment(kind,minutes,nextPhase,seconds=0){
+ const a=timing.active,r=activeRecord(),p=quickPlan(kind,minutes,seconds);
  if(kind==="start")return editStart(a.sessionId,p.start);
+ if(p.idle){
+  if(!["running","paused"].includes(nextPhase))throw Error("Escolha como continuar.");
+  snapshotUndo([a.sessionId]);
+  settleIdle(r,p,nextPhase);
+  if(nextPhase==="paused")r.pauses.push({startedAt:p.at,endedAt:null,kind:"rest",corrected:true});
+  timing.active={sessionId:a.sessionId,phase:nextPhase,since:p.at,alertIndex:0,lastInteractionAt:p.at};
+  idleSelection=null;
+  if(timing.alarm)dismissAlarm();
+  persist();C.closeModal();C.render();tick();C.notify("Tempo corrigido.");
+  return;
+ }
  if(p.historical)return reclassifyRange(p.start,p.end,"study",a.phase==="paused"?"paused":"running");
  if(!["running","paused"].includes(nextPhase))throw Error("Escolha como continuar.");
  const oldPause=p.from==="pause"?r.pauses.at(-1):null;
@@ -201,7 +265,7 @@ function readRange(form){
 }
 function updateQuick(form){
  const target=form?.querySelector("[data-s7-quick-preview]");if(!target)return;
- try{const d=new FormData(form),p=quickPlan(String(d.get("kind")),d.get("minutes"));target.innerHTML=previewTotals(p.totals)+'<small>'+E(momentLabel(p.start)+" — "+momentLabel(p.end))+'</small>';}
+ try{const d=new FormData(form),p=quickPlan(String(d.get("kind")),d.get("minutes"),d.get("seconds"));target.innerHTML=previewTotals(p.totals)+(p.idle&&p.credited.length>1?"":'<small>'+E(momentLabel(p.start)+" — "+momentLabel(p.end))+'</small>');}
  catch(e){target.textContent=e.message;}
 }
 function updateRange(form){
@@ -373,13 +437,20 @@ function autoPauseForInactivity(){
  r.studyMs=studyMs(r,cutoff);
  r.corrections||(r.corrections=[]);
  r.corrections.push({type:"auto_idle_pause",registeredAt:clock(),effectiveAt:cutoff});
- timing.active={sessionId:a.sessionId,phase:"idle",since:cutoff,lastInteractionAt:last,alertIndex:0};
- if(timing.alarm)silenceAlarm();
+ timing.active={sessionId:a.sessionId,phase:"idle",since:cutoff,idleStartedAt:cutoff,lastInteractionAt:last,alertIndex:0};
+ idleSelection=null;
+ // Uma aba suspensa pode saltar diretamente da meta à interrupção. Entregar
+ // o aviso pendente sem recriar o alarme já dispensado ou silenciado.
+ if(!r.goalNotified){
+  r.goalNotified=true;persist();
+  alertUser("Contagem interrompida após a meta. Confira o tempo adicional.","finish");
+ }else if(timing.alarm)renderAlarm();
  persist();C.render();C.notify("Possível esquecimento após a meta: o excedente foi interrompido. O estudo planejado foi preservado.");
  return true;
 }
 function confirmOvertime(){
  const a=timing.active,r=activeRecord();
+ if(a?.phase==="idle"){reviewIdle();return;}
  if(!a||!r||a.phase!=="running")return;
  r.overtimeConfirmed=true;
  r.corrections||(r.corrections=[]);
@@ -388,14 +459,15 @@ function confirmOvertime(){
  if(timing.alarm)dismissAlarm();
  C.render();
 }
-function resumeIdle(){
+function resumeIdle(include=false){
  const a=timing.active,r=activeRecord();
  if(!a||!r||a.phase!=="idle")throw Error("Não existe interrupção automática para retomar.");
- const at=clock(),excluded=Math.max(0,at-a.since);
- r.unaccountedMs=(Number(r.unaccountedMs)||0)+excluded;
- r.corrections||(r.corrections=[]);r.corrections.push({type:"auto_idle_resumed",registeredAt:at,excludedMs:excluded});
+ editableRecord(a.sessionId,true);
+ const at=timerNow(),p=idlePlan(r,a,at,include===true?idleSpans(r,a,at).total:0);
+ settleIdle(r,p,"running");
+ noteEdit(r,"auto_idle_resumed",{excludedMs:p.total-p.amount,creditedMs:p.amount});
  timing.active={sessionId:a.sessionId,phase:"running",since:at,lastInteractionAt:at,alertIndex:0};
- r.overtimeConfirmed=true; // O clique explícito em continuar também confirma o excedente.
+ idleSelection=null;
  if(timing.alarm)dismissAlarm();
  persist();C.render();tick();
 }
@@ -492,7 +564,7 @@ function updateTabIndicator(){
   document.title=(a.demo?"🔔 TESTE DE ALARME":a.which==="pause"?"🔔 PAUSA LONGA":"🔔 TEMPO CONCLUÍDO")+" — Órbita";
   if(iconLink&&iconLink.getAttribute("href")!==alarmIcon)iconLink.setAttribute("href",alarmIcon);
  }else{
-  document.title=timing.active?(timing.active.phase==="paused"?"Ⅱ PAUSADO":"● EM ESTUDO")+" — Órbita":titleBase;
+  document.title=timing.active?(timing.active.phase==="paused"?"Ⅱ PAUSADO":timing.active.phase==="idle"?"ESTUDO INTERROMPIDO":"● EM ESTUDO")+" — Órbita":titleBase;
   if(iconLink&&iconLink.getAttribute("href")!==originalIcon)iconLink.setAttribute("href",originalIcon);
  }
 }
@@ -520,17 +592,17 @@ function renderAlarm(){
  if(!a||(!a.demo&&(!active||a.sessionId!==active.sessionId))){
   host.hidden=true;host.innerHTML="";updateTabIndicator();return;
  }
- const isPause=a.which==="pause",demo=!!a.demo;
- const title=demo?"Teste de alarme":isPause?(a.message?.startsWith("Sua pausa de ")?"Pausa programada concluída":"Pausa prolongada"):"Meta de estudo atingida";
+ const isPause=a.which==="pause",demo=!!a.demo,idle=!demo&&active?.phase==="idle";
+ const title=demo?"Teste de alarme":idle?"Estudo interrompido":isPause?(a.message?.startsWith("Sua pausa de ")?"Pausa programada concluída":"Pausa prolongada"):"Meta de estudo atingida";
  const x=!demo?session(a.sessionId):null,name=demo?"Órbita":x?.discipline||"Sessão de estudo";
  const silence=a.silenced?'<button class="btn small ghost" data-s7="alarmReplay">▶ Reproduzir som</button>':'<button class="btn small ghost" data-s7="alarmSilence">Silenciar alarme</button>';
- const actions=demo?'<button class="btn small primary" data-s7="alarmDismiss">Encerrar teste</button>':isPause?
+ const actions=demo?'<button class="btn small primary" data-s7="alarmDismiss">Encerrar teste</button>':idle?'<button class="btn small primary" data-s7="alarmReviewIdle">Revisar tempo</button>':isPause?
   '<button class="btn small primary" data-s7="alarmResume">Retomar estudo</button><button class="btn small ghost" data-s7="alarmCorrect">Corrigir horário</button><button class="btn small ghost" data-s7="alarmDismiss">Continuar pausado</button>':
   '<button class="btn small primary" data-s7="alarmContinue">Continuar estudando</button><button class="btn small ghost" data-s7="alarmFinish">Finalizar sessão</button>';
  host.hidden=false;
  host.innerHTML='<section class="s7-alarm-card '+(isPause?"s7-alarm-pause":"s7-alarm-finish")+'" role="alertdialog" aria-label="'+A(title)+'" aria-describedby="s7-alarm-desc">'+
  '<div class="s7-alarm-header"><span class="s7-alarm-symbol" aria-hidden="true">'+(isPause?"◷":"◉")+'</span><div><small>'+E(name)+'</small><h2>'+E(title)+'</h2></div><button type="button" class="s7-alarm-close" data-s7="alarmDismiss" aria-label="Dispensar aviso">×</button></div>'+
- '<p id="s7-alarm-desc">'+E(a.message)+'</p><div class="s7-alarm-actions">'+silence+actions+'</div>'+
+ '<p id="s7-alarm-desc">'+E(idle?"Confira o tempo não contabilizado no cronômetro.":a.message)+'</p><div class="s7-alarm-actions">'+silence+actions+'</div>'+
  (a.silenced?'<small class="s7-alarm-note">'+(a.autoSilenced?"Som desligado automaticamente por inatividade. O cronômetro não foi alterado.":"Som silenciado.")+'</small>':"")+'</section>';
  updateTabIndicator();
 }
@@ -690,22 +762,23 @@ function correction(timestamp){
  persist();C.closeModal();C.render();tick();C.notify("Horário corrigido. A alteração ficou registrada no histórico.");
 }
 function partialAvailable(r,at=timerNow()){return !!r&&studyMs(r,at)<Math.max(1,Number(r.goalMin)||90)*60000;}
-function finish(done,correctedEnd=null){
+function finish(done,correctedEnd=null,includeIdle=false,idleDecisionAt=null){
  const a=timing.active,r=activeRecord(),x=a&&session(a.sessionId);
  if(!a||!r||!x)throw Error("Sessão ativa não encontrada.");
  if(V?.isClosed?.(x.date))throw Error("O dia já está fechado.");
  autoPauseForInactivity();
  const current=timing.active;
- const at=correctedEnd===null?timerNow():Number(correctedEnd);
+ const at=correctedEnd===null?(current.phase==="idle"&&idleDecisionAt!==null?idleDecisionAt:timerNow()):Number(correctedEnd);
  if(!Number.isFinite(at)||at<current.since||at>timerNow())throw Error("Escolha um horário de encerramento no período atual.");
- const studied=studyMs(r,at),paused=pauseMs(r,at);
+ const idle=current.phase==="idle"?idlePlan(r,current,at,includeIdle===true?idleSpans(r,current,at).total:0):null;
+ const studied=idle?idle.totals.study:studyMs(r,at),paused=pauseMs(r,at);
  if(!done&&!partialAvailable(r,at))throw Error("Meta atingida. Conclua a sessão.");
  if(studied<1000&&!window.confirm("Menos de um segundo de estudo registrado. Encerrar mesmo assim?"))return;
  stopPauseReminder();pauseReminderSilenced=false;
  // A etapa do ciclo somente avança após conclusão confirmada.
  T.setSessionStatus(x.id,done?"done":"progress",studied?Math.max(1,Math.round(studied/60000)):null,x.actualTime||"");
  r.studyMs=studied;r.pauseMs=paused;
- if(current.phase==="idle")r.unaccountedMs=(Number(r.unaccountedMs)||0)+Math.max(0,at-current.since);
+ if(idle){settleIdle(r,idle,"finished");idleSelection=null;}
  if(a.phase==="paused"&&r.pauses.at(-1)?.endedAt===null)r.pauses.at(-1).endedAt=at;
  if(correctedEnd!==null)noteEdit(r,"end_corrected",{effectiveAt:at,previousExpectedAt:timerNow()});
  r.finishedAt=new Date(at).toISOString();r.status=done?"done":"partial";r.recordedActualMin=x.actualMin;
@@ -808,11 +881,13 @@ function correctModal(){
  const rows=editorTimeline(r,at),editable=rows?.filter(q=>["study","pause","ignore"].includes(q.kind))||[],selected=editable.at(-1);
  const choices=current.phase==="paused"?[["resume","Esqueci de retomar"],["start","Esqueci de iniciar"],["ignore","Desconsiderar pausa"]]:current.phase==="running"?[["start","Esqueci de iniciar"],["pause","Esqueci de pausar"],["ignore","Desconsiderar período"]]:[["resume","Estudei durante a interrupção"],["start","Esqueci de iniciar"],["pause","Registrar pausa"]];
  if(current.phase==="running"&&editable.some(q=>q.kind==="pause"))choices.splice(1,0,["previousPause","Corrigir última pausa"]);
- const start=Date.parse(r.startedAt),kind=choices[0][0],minutes=kind==="start"?5:Math.max(1,Math.min(5,Math.floor((at-current.since)/60000)));
- let initial=previewTotals(totals);try{const p=quickPlan(kind,minutes);initial=previewTotals(p.totals)+'<small>'+E(momentLabel(p.start)+" — "+momentLabel(p.end))+'</small>';}catch(e){initial=E(e.message);}
+ const precise=current.phase==="idle",pending=precise?idleSpans(r,current,at).total:0;
+ const start=Date.parse(r.startedAt),kind=choices[0][0],minutes=precise?Math.floor(pending/60000):kind==="start"?5:Math.max(1,Math.min(5,Math.floor((at-current.since)/60000)));
+ const seconds=precise?Math.floor(pending%60000/1000):0;
+ let initial=previewTotals(totals);try{const p=quickPlan(kind,minutes,seconds);initial=previewTotals(p.totals)+'<small>'+E(momentLabel(p.start)+" — "+momentLabel(p.end))+'</small>';}catch(e){initial=E(e.message);}
  C.openModal("Corrigir tempo do cronômetro",'<div class="section-stack" data-s7-editor>'+
  '<form id="s7-quick-form" class="section-stack"><div class="field"><label for="s7-quick-kind">Corrigir tempo</label><select name="kind" id="s7-quick-kind">'+choices.map(([v,l])=>option(v,l,kind)).join("")+'</select></div>'+
- '<div class="field"><label for="s7-quick-minutes">Minutos a corrigir</label><div class="s7-quick-adjust"><button type="button" class="btn small ghost" data-s7="quickDelta" data-minutes="-1" aria-label="Diminuir um minuto">−</button><input id="s7-quick-minutes" name="minutes" type="number" inputmode="numeric" min="1" step="1" value="'+minutes+'" required><button type="button" class="btn small ghost" data-s7="quickDelta" data-minutes="1" aria-label="Acrescentar um minuto">+</button></div><div class="row">'+[1,5,10,15].map(n=>'<button type="button" class="btn small ghost" data-s7="quickPreset" data-minutes="'+n+'">'+n+' min</button>').join("")+'</div></div>'+
+ '<div class="field"><label for="s7-quick-minutes">Minutos a corrigir</label><div class="s7-quick-adjust"><button type="button" class="btn small ghost" data-s7="quickDelta" data-minutes="-1" aria-label="Diminuir um minuto">−</button><input id="s7-quick-minutes" name="minutes" type="number" inputmode="numeric" min="'+(precise?0:1)+'" step="1" value="'+minutes+'" required><button type="button" class="btn small ghost" data-s7="quickDelta" data-minutes="1" aria-label="Acrescentar um minuto">+</button></div>'+(precise?'<div class="field s7-idle-seconds" data-s7-idle-seconds><label for="s7-quick-seconds">Segundos</label><input id="s7-quick-seconds" name="seconds" type="number" inputmode="numeric" min="0" max="59" step="1" value="'+seconds+'" required></div>':"")+'<div class="row">'+[1,5,10,15].map(n=>'<button type="button" class="btn small ghost" data-s7="quickPreset" data-minutes="'+n+'">'+n+' min</button>').join("")+'</div></div>'+
  '<div data-s7-quick-next '+(kind==="start"?"hidden":"")+'>'+next("running")+'</div>'+
  '<div class="s7-allocation-preview" data-s7-quick-preview role="status" aria-live="polite">'+initial+'</div><div class="modal-footer"><button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="submit" class="btn primary">Salvar correção</button></div></form>'+
  '<details class="pref-root"><summary>Configurações avançadas</summary><div class="section-stack">'+
@@ -857,11 +932,12 @@ function finishChoices(){
  (allowPartial?'<button type="button" class="btn ghost" data-s7="partial">Encerrar parcial</button>':"")+
  '<button type="button" class="btn primary" data-s7="finish">Concluir sessão</button></div></div>');
 }
-function askFinish(done){
+function askFinish(done,includeIdle=false){
  const a=timing.active;if(!a)return;
  if(!done&&!partialAvailable(activeRecord()))return finishChoices();
+ const idleDecisionAt=a.phase==="idle"?timerNow():null;
  if(!window.confirm(done?"Concluir a sessão e avançar o ciclo, quando aplicável?":"Encerrar e salvar o tempo parcial sem avançar o ciclo?"))return;
- finish(done);
+ finish(done,null,includeIdle,idleDecisionAt);
 }
 
 // Gerenciamento reversível: o planejamento nunca é apagado ao descartar a cronometragem.
@@ -879,6 +955,11 @@ function snapshotUndo(ids){
   const r=record(id),x=session(id),saved=copy(r);
   if(saved&&timing.active?.sessionId===id){
    saved.studyMs=studyMs(r,at);saved.pauseMs=pauseMs(r,at);
+   if(timing.active.phase==="idle"&&at>timing.active.since){
+    const span={start:timing.active.since,end:at};
+    saved.unaccountedMs=(Number(saved.unaccountedMs)||0)+span.end-span.start;
+    (saved.excludedIntervals||=[]).push(span);
+   }
    if(timing.active.phase==="paused"&&saved.pauses?.at(-1)?.endedAt===null)saved.pauses.at(-1).endedAt=at;
   }
   return {id,record:saved,actualMin:x?.actualMin??null};
@@ -893,8 +974,14 @@ function undo(){
   session(item.id).actualMin=item.actualMin;
  }
  if(lastUndo.active){
-  const a=lastUndo.active;
-  timing.active={...a,since:timerNow(),lastInteractionAt:timerNow(),alertIndex:0};delete timing.active.configurationAt;
+  const a=lastUndo.active,at=timerNow();
+  if(a.phase==="idle"&&lastUndo.snapshotAt>a.since){
+   a.idleStartedAt??=a.since;
+   (a.pendingIdleIntervals||=[]).push({start:a.since,end:lastUndo.snapshotAt});
+  }
+  if(a.phase==="idle"&&at>lastUndo.snapshotAt)(record(a.sessionId).administrativeIntervals||=[]).push({start:lastUndo.snapshotAt,end:at});
+  timing.active={...a,since:at,lastInteractionAt:at,alertIndex:0};delete timing.active.configurationAt;
+  idleSelection=null;
   if(a.phase==="paused")timing.records[a.sessionId]?.pauses?.push({startedAt:timerNow(),endedAt:null,kind:"other",corrected:true});
  }else if(timing.active&&lastUndo.ids.includes(timing.active.sessionId))timing.active=null;
  lastUndo=null;
@@ -1127,6 +1214,14 @@ function manageModal(id){
 }
 
 function historicalStudyMs(r,index){const x=session(r.sessionId),c=x&&window.OrbitaStage4?.inspect?.studyCorrection?.(x.date,x.id,index);return c?Number(c.minutes||0)*60000:studyMs(r);}
+function dayPauseMs(date){
+ // A mesma fonte de pausas reais do cronômetro; períodos desconsiderados não entram.
+ const frozen=root.evolution?.closed?.[date];
+ if(frozen)return (frozen.studies||[]).reduce((n,x)=>n+Math.max(0,Number(x.timing?.pauseMs)||0),0);
+ return Object.values(timing.records).reduce((n,r)=>{
+  const x=session(r.sessionId);return n+(x?.date===date&&!x.archived?pauseMs(r):0);
+ },0);
+}
 function metrics(filter){
  const entries=Object.values(timing.records).filter(r=>{
   const x=session(r.sessionId);return x&&(!filter||(!filter.from||x.date>=filter.from)&&(!filter.to||x.date<=filter.to));
@@ -1191,11 +1286,11 @@ function ring(){
  const studied=studyMs(r),paused=pauseMs(r),percent=Math.min(100,Math.max(0,studied/goal*100));
  const gradient=correctedGradient(r,goal);
  const stateLabel=a.phase==="idle"?"Interrompido por inatividade":a.phase==="paused"?"Pausado":"Em estudo";
- const subtitle=a.phase==="idle"?"Contagem interrompida. Confirme para continuar.":"";
- return '<section class="card s7-timer '+(a.phase==="paused"?"s7-paused":"s7-running")+'"><div class="s7-head"><div><h2 title="Cronômetro da sessão">'+E(stateLabel)+'</h2>'+(subtitle?'<p>'+E(subtitle)+'</p>':"")+'</div><span class="status">'+E(session(a.sessionId)?.discipline||"Estudo")+'</span></div>'+
- '<div class="s7-main"><div class="s7-circle" id="s7-circle" style="--s7-progress:'+percent+'%'+(gradient?";--s7-corrected-gradient:"+A(gradient):"")+'"><div class="s7-circle-inner"><small>'+(a.phase==="idle"?"ESTUDO INTERROMPIDO":a.phase==="paused"?"PAUSA ATUAL":"TEMPO RESTANTE")+'</small><strong data-s7-el="clock">'+fmtMs(a.phase==="paused"?pausedElapsed(a):Math.max(0,goal-studied))+'</strong><span>'+'Meta '+E(duration(goal))+'</span></div></div>'+
- '<div class="s7-controls"><div class="s7-quick"><span>Estudado: <strong data-s7-el="study">'+fmtMs(studied)+'</strong></span><span>Pausas: <strong data-s7-el="pause">'+fmtMs(paused)+'</strong></span>'+(Number(r.unaccountedMs)>0?'<span>Desconsiderado: <strong>'+fmtMs(r.unaccountedMs)+'</strong></span>':"")+'</div>'+(a.phase==="paused"&&r.pauses.at(-1)?.plannedMinutes?'<small class="note">Pausa programada · <span data-s7-el="pauseLeft">'+fmtMs(Math.max(0,r.pauses.at(-1).plannedMinutes*60000-pausedElapsed(a)))+'</span> restantes'+(r.pauses.at(-1).reason?' · '+E(r.pauses.at(-1).reason):"")+'</small>':"")+
- (a.phase==="idle"?'<div class="s7-idle-alert"><strong>Contagem interrompida após a meta.</strong><p>O excedente não será contabilizado até você confirmar. Se estudou durante a ausência, use a correção.</p><button class="btn primary" data-s7="resumeIdle">▶ Continuar estudo</button><button class="btn small ghost" data-s7="correct">Corrigir tempo</button></div>':
+ const idle=a.phase==="idle",pending=idle?idleSpans(r,a):null,ignored=Math.max(0,(Number(r.unaccountedMs)||0)-(pending?.saved.reduce((n,q)=>n+q.end-q.start,0)||0));
+ return '<section class="card s7-timer '+(idle?"s7-idle":a.phase==="paused"?"s7-paused":"s7-running")+'"><div class="s7-head"><div><h2 title="Cronômetro da sessão">'+E(stateLabel)+'</h2></div><span class="status">'+E(session(a.sessionId)?.discipline||"Estudo")+'</span></div>'+
+ '<div class="s7-main"><div class="s7-circle" id="s7-circle" style="--s7-progress:'+percent+'%'+(gradient?";--s7-corrected-gradient:"+A(gradient):"")+'"><div class="s7-circle-inner"><small>'+(idle?"NÃO CONTABILIZADO":a.phase==="paused"?"PAUSA ATUAL":"TEMPO RESTANTE")+'</small><strong data-s7-el="clock">'+fmtMs(idle?pending.total:a.phase==="paused"?pausedElapsed(a):Math.max(0,goal-studied))+'</strong><span>'+'Meta '+E(duration(goal))+'</span></div></div>'+
+ '<div class="s7-controls"><div class="s7-quick"><span>Estudado: <strong data-s7-el="study">'+fmtMs(studied)+'</strong></span><span>Pausas: <strong data-s7-el="pause">'+fmtMs(paused)+'</strong></span>'+(ignored>0?'<span>Desconsiderado: <strong>'+fmtMs(ignored)+'</strong></span>':"")+'</div>'+(a.phase==="paused"&&r.pauses.at(-1)?.plannedMinutes?'<small class="note">Pausa programada · <span data-s7-el="pauseLeft">'+fmtMs(Math.max(0,r.pauses.at(-1).plannedMinutes*60000-pausedElapsed(a)))+'</span> restantes'+(r.pauses.at(-1).reason?' · '+E(r.pauses.at(-1).reason):"")+'</small>':"")+
+ (idle?'<div class="s7-idle-alert"><label class="s7-idle-choice"><input type="checkbox" data-s7-idle-include '+(idleIncluded()?'checked':'')+'> Considerar tempo adicional</label><div class="s7-idle-actions"><button type="button" class="btn small primary" data-s7="resumeIdle">Continuar estudo</button><button type="button" class="btn small ghost" data-s7="finishIdle">Finalizar sessão</button><button type="button" class="btn small ghost" data-s7="correct">Corrigir tempo</button></div></div>':
  timerMenus())+
  '</div></div>' +
  (r.mode!=="continuous"?'<p class="note">Modo '+E(r.mode==="pomodoro"?"Pomodoro":"personalizado")+' · Blocos sugeridos de '+E(String(r.mode==="pomodoro"?25:settings().blockMin))+' min e descanso de '+E(String(r.mode==="pomodoro"?5:settings().restMin))+' min. Respeite suas pausas programadas.</p>':"")+
@@ -1321,7 +1416,12 @@ function tick(){
  const el=$('s7-circle');
  if(el){el.style.setProperty("--s7-progress",Math.min(100,studied/goal*100)+"%");const gradient=correctedGradient(r,goal);if(gradient)el.style.setProperty("--s7-corrected-gradient",gradient);else el.style.removeProperty?.("--s7-corrected-gradient");}
  const clockEl=document.querySelector('[data-s7-el="clock"]');
- if(clockEl)clockEl.textContent=fmtMs(a.phase==="paused"?pausedElapsed(a):Math.max(0,goal-studied));
+ if(clockEl)clockEl.textContent=fmtMs(a.phase==="idle"?idleSpans(r,a).total:a.phase==="paused"?pausedElapsed(a):Math.max(0,goal-studied));
+ const dayPause=document.querySelector('[data-s7-el="dayPause"]');
+ if(dayPause&&x?.date===C.state.date&&a.phase==="paused"){
+  const label=C.hoursLabel?C.hoursLabel(dayPauseMs(x.date)/3600000):duration(dayPauseMs(x.date));
+  if(dayPause.textContent!==label){dayPause.textContent=label;dayPause.parentElement?.setAttribute("aria-label","Pausas: "+label);}
+ }
  const sEl=document.querySelector('[data-s7-el="study"]'),pEl=document.querySelector('[data-s7-el="pause"]');
  if(sEl)sEl.textContent=fmtMs(studied);
  if(pEl)pEl.textContent=fmtMs(paused);
@@ -1432,13 +1532,14 @@ document.addEventListener("click",e=>{
   else if(act==="resume")resume();
   else if(act==="silencePauseReminder")silencePauseReminder();
   else if(act==="replayPauseReminder")replayPauseReminder();
-  else if(act==="resumeIdle")resumeIdle();
+  else if(act==="resumeIdle")resumeIdle(idleIncluded());
+   else if(act==="finishIdle")askFinish(true,idleIncluded());
   else if(act==="finishNotDone")finishAsNotDone();
   else if(act==="finishChoices")finishChoices();
   else if(act==="finish")askFinish(true);
   else if(act==="partial")askFinish(false);
   else if(act==="correct")correctModal();
-  else if(act==="quickDelta"||act==="quickPreset"){const form=b.closest("#s7-quick-form"),input=form?.querySelector('[name="minutes"]');if(input){input.value=String(Math.max(1,act==="quickPreset"?Number(b.dataset.minutes):Number(input.value)+Number(b.dataset.minutes)));updateQuick(form);}}
+  else if(act==="quickDelta"||act==="quickPreset"){const form=b.closest("#s7-quick-form"),input=form?.querySelector('[name="minutes"]');if(input){input.value=String(Math.max(Number(input.min)||0,act==="quickPreset"?Number(b.dataset.minutes):Number(input.value)+Number(b.dataset.minutes)));if(act==="quickPreset"){const sec=form.querySelector('[name="seconds"]');if(sec)sec.value="0";}updateQuick(form);}}
   else if(act==="manage")manageModal(b.dataset.id);
   else if(act==="editTotals")editTotalsModal(b.dataset.id);
   else if(act==="editStart")editStartModal(b.dataset.id);
@@ -1457,9 +1558,10 @@ document.addEventListener("click",e=>{
   else if(act==="alarmReplay")replayAlarm();
   else if(act==="alarmDismiss")dismissAlarm();
   else if(act==="alarmContinue")confirmOvertime();
+   else if(act==="alarmReviewIdle")reviewIdle();
   else if(act==="alarmResume"){if(timing.active?.phase==="paused")resume();else dismissAlarm();}
   else if(act==="alarmCorrect")correctModal();
-  else if(act==="alarmFinish")askFinish(true);
+  else if(act==="alarmFinish"){if(timing.active?.phase==="idle")reviewIdle();else askFinish(true);}
   else if(act==="notification"){
    if(settings().desktopNotifications){settings().desktopNotifications=false;persist();C.render();C.notify("Notificações do dispositivo desativadas.");}
    else if(!window.Notification||!window.isSecureContext)C.notify("Notificações do dispositivo indisponíveis neste navegador.");
@@ -1497,7 +1599,7 @@ document.addEventListener("submit",e=>{
  e.preventDefault();
  const data=new FormData(e.target);
  try{
-  if(id==="s7-quick-form")quickAdjustment(String(data.get("kind")),data.get("minutes"),String(data.get("nextPhase")||"running"));
+  if(id==="s7-quick-form")quickAdjustment(String(data.get("kind")),data.get("minutes"),String(data.get("nextPhase")||"running"),data.get("seconds"));
   else if(id==="s7-range-form"){const d=readRange(e.target);reclassifyRange(d.start,d.end,d.kind,d.next);}
   else if(id==="s7-end-form"){const a=timing.active;if(!a)throw Error("Cronômetro indisponível.");finish(data.get("status")==="done",readMoment(data.get("end"),[a.since,timerNow()]));if(!timing.active)C.closeModal();}
   else if(id==="s7-correction-form"){const a=timing.active;if(!a)throw Error("Cronômetro indisponível.");correction(readMoment(data.get("moment"),[a.since,timerNow()]));}
@@ -1512,10 +1614,11 @@ document.addEventListener("submit",e=>{
  }catch(err){C.notify(err.message||"Confira os valores informados.");}
 });
 document.addEventListener("input",e=>{const el=e.target,totals=el?.closest?.("#s7-correct-totals"),quick=el?.closest?.("#s7-quick-form"),range=el?.closest?.("#s7-range-form");if(totals)updateTotalsPreview(totals);if(quick)updateQuick(quick);if(range)updateRange(range);});
-document.addEventListener("change",e=>{const el=e.target,quick=el?.closest?.("#s7-quick-form"),range=el?.closest?.("#s7-range-form");if(quick){if(el.name==="kind"){const section=quick.querySelector("[data-s7-quick-next]");if(section)section.hidden=el.value==="start";const phase=quick.querySelector('[name="nextPhase"]');if(phase&&el.value==="resume")phase.value="running";}updateQuick(quick);}if(range){if(el.name==="interval"){const chosen=el.selectedOptions?.[0];if(chosen){range.querySelector('[name="start"]').value=chosen.dataset.start;range.querySelector('[name="end"]').value=chosen.dataset.end;}}updateRange(range);}});
+document.addEventListener("change",e=>{const el=e.target,quick=el?.closest?.("#s7-quick-form"),range=el?.closest?.("#s7-range-form");if(quick){if(el.name==="kind"){const sec=quick.querySelector("[data-s7-idle-seconds]"),min=quick.querySelector('[name="minutes"]');if(sec){sec.hidden=el.value!=="resume";sec.querySelector("input").disabled=sec.hidden;if(min){min.min=sec.hidden?"1":"0";if(sec.hidden&&Number(min.value)<1)min.value="1";}}const section=quick.querySelector("[data-s7-quick-next]");if(section)section.hidden=el.value==="start";const phase=quick.querySelector('[name="nextPhase"]');if(phase&&el.value==="resume")phase.value="running";}updateQuick(quick);}if(range){if(el.name==="interval"){const chosen=el.selectedOptions?.[0];if(chosen){range.querySelector('[name="start"]').value=chosen.dataset.start;range.querySelector('[name="end"]').value=chosen.dataset.end;}}updateRange(range);}});
 for(const type of ["pointerdown","keydown","touchstart"]){document.addEventListener(type,noteActivity,{passive:true});}
 document.addEventListener("change",e=>{
  const el=e.target;if(!el)return;
+ if(el.hasAttribute?.("data-s7-idle-include")){idleSelection=el.checked?idleKey():null;return;}
  if(el.id==="s7-current-kind"){changePause(el.value);return;}
  if(el.id==="s7-upload-finish"||el.id==="s7-upload-pause"){
   const which=el.id==="s7-upload-finish"?"finish":"pause",file=el.files?.[0];
@@ -1550,6 +1653,6 @@ document.addEventListener("change",e=>{
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopEffect();tick();});
 window.addEventListener("focus",tick);
 setInterval(tick,1000);
-window.OrbitaStage7={keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},configurationRoute,configurationModal,quickPlan,quickAdjustment,editorTimeline,rangePlan,reclassifyRange,correctedGradient,editStart,hardPauseEligible,hardPauseTick,playEffect,stopDiaryEffect,effectAllowed,effectBuffer,bossCue,syncBossTrack,previewSelected,resetSound,tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
+window.OrbitaStage7={keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},configurationRoute,configurationModal,quickPlan,quickAdjustment,editorTimeline,rangePlan,reclassifyRange,correctedGradient,editStart,hardPauseEligible,hardPauseTick,playEffect,stopDiaryEffect,effectAllowed,effectBuffer,bossCue,syncBossTrack,previewSelected,resetSound,tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,dayPauseMs,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
 C.render();renderAlarm();if(timing.active?.phase==="paused")startPauseReminder();if(timing.alarm&&!timing.alarm.silenced&&!autoSilenceAlarm()){alarmSound(timing.alarm.which);scheduleAlarmTimeout();}tick();
 })();

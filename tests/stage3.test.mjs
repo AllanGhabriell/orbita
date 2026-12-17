@@ -275,7 +275,11 @@ assert.doesNotMatch(homeVisual,/Tempo não informado|planejada\(s\)|reais regist
 assert.match(homeVisual,/study-daily-subject/,"matéria como contexto da sessão");
 assert.match(homeVisual,/Concluir<\/button>/,"ação de conclusão permanece explícita");
 assert.match(homeVisual,/Registrar<\/button>/,"ação de registro permanece explícita");
-for(const label of ["Planejadas","Concluídas","Parciais","Não realizadas","Registrado"])assert.ok(homeVisual.includes(label),"resumo mantém "+label);
+for(const label of ["Planejadas","Concluídas","Registrado","Pausas"])assert.ok(homeVisual.includes('aria-label="'+label+':'),"resumo mantém "+label);
+for(const [label,status] of [["Parciais","progress"],["Não realizadas","notdone"]]){
+ const count=T.model.sessions.filter(x=>x.date===date&&!x.archived&&x.status===status).length;
+ assert.equal(homeVisual.includes('aria-label="'+label+':'),count>0,"resumo só exibe "+label+" quando existem");
+}
 assert.match(homeVisual,/study-session-status/,"estado da sessão é legível sem hover");
 const reviewMethod=T.saveMethod({title:"Revisão",description:""});
 const studyMethod=T.saveMethod({title:"Estudo",description:""});

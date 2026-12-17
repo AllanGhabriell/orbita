@@ -598,3 +598,77 @@ test("configuração durante pausa não retoma estudo nem aumenta descanso",()=>
   else{assert.throws(()=>h.stage.finish(false),/Meta atingida/);assert.equal(h.state.timing.active.sessionId,"math-1");h.stage.finish(true);assert.equal(h.item.status,"done");assert.equal(h.item.actualMin,minutes);}
  }
 });
+
+test("interrupção: tempo visível, confirmação integral precisa e alarme após salto de relógio",()=>{
+ const h=harness(),t=h.stage; t.model.settings.autoPauseMinutes=10;t.start("math-1");
+ h.setTime(100*60000+100000);t.tick();
+ const r=t.model.records["math-1"];
+ assert.equal(t.model.active.phase,"idle");
+ assert.equal(r.studyMs,100*60000);
+ assert.equal(r.goalNotified,true,"aviso não é perdido se o navegador saltar a meta");
+ assert.equal(t.model.alarm.silenced,false);
+ assert.match(h.alarmHost.innerHTML,/Estudo interrompido/);
+ assert.match(h.alarmHost.innerHTML,/alarmReviewIdle/);
+ const panel=h.decorate("inicio","<!--s7-study-timer-->");
+ assert.match(panel,/NÃO CONTABILIZADO/);assert.match(panel,/00:01:40/);
+ assert.match(panel,/Considerar tempo adicional/);
+ assert.equal(r.unaccountedMs||0,0,"prévia não altera o registro");
+ t.resumeIdle(true);
+ assert.equal(r.studyMs,100*60000+100000);assert.equal(r.unaccountedMs,0);assert.equal(r.pauseMs,0);
+ assert.equal(t.model.active.phase,"running");assert.equal(r.overtimeConfirmed,true);
+ assert.equal(r.corrections.at(-1).creditedMs,100000);
+ assert.ok(t.editorTimeline(r),"cronologia verificável depois de recuperar");
+ assert.throws(()=>t.resumeIdle(true),/interrupção automática/);
+});
+test("interrupção: finalização com e sem confirmação preserva sessão e intervalos",()=>{
+ for(const include of [false,true]){
+  const h=harness(),t=h.stage;t.model.settings.autoPauseMinutes=10;t.start("math-1");
+  h.setTime(100*60000+100000);t.tick();t.finish(true,null,include);
+  const r=t.model.records["math-1"];
+  assert.equal(r.studyMs,100*60000+(include?100000:0));
+  assert.equal(r.unaccountedMs,include?0:100000);
+  assert.equal(r.pauseMs,0);assert.equal(h.item.actualMin,include?102:100);
+  assert.equal(h.item.status,"done");assert.equal(t.model.active,null);
+  assert.ok(t.editorTimeline(r));
+ }
+});
+test("interrupção: correção parcial aceita segundos, limita ao disponível e mantém cronologia",()=>{
+ const h=harness(),t=h.stage;t.model.settings.autoPauseMinutes=10;t.start("math-1");
+ h.setTime(100*60000+100000);t.tick();
+ t.correctModal();assert.match(h.modal,/id="s7-quick-seconds"/);assert.match(h.modal,/name="seconds"[^>]*value="40"/);
+ assert.throws(()=>t.quickAdjustment("resume",2,"running",0),/ultrapassa/);
+ const r=t.model.records["math-1"];t.quickAdjustment("resume",0,"running",40);
+ assert.equal(r.studyMs,100*60000+40000);assert.equal(r.unaccountedMs,60000);assert.equal(r.pauseMs,0);
+ assert.equal(r.excludedIntervals[0].end-r.excludedIntervals[0].start,60000);
+ assert.equal(r.overtimeConfirmed,true);assert.ok(t.editorTimeline(r));
+ t.undo();assert.equal(t.model.active.phase,"idle");assert.equal(t.model.records["math-1"].studyMs,100*60000);
+ assert.match(h.decorate("inicio","<!--s7-study-timer-->"),/00:01:40/);
+});
+test("interrupção: abrir e fechar configuração/editor não perde o tempo pendente nem conta tempo administrativo",()=>{
+ const h=harness(),t=h.stage;t.model.settings.autoPauseMinutes=10;t.start("math-1");
+ h.setTime(100*60000+40000);t.tick();
+ t.configurationModal(true);h.setTime(100*60000+160000);t.configurationModal(false);
+ h.setTime(100*60000+220000);
+ const panel=h.decorate("inicio","<!--s7-study-timer-->");assert.match(panel,/00:01:40/);
+ t.resumeIdle(true);const r=t.model.records["math-1"];
+ assert.equal(r.studyMs,100*60000+100000);assert.equal(r.unaccountedMs,0);assert.equal(r.pauseMs,0);
+ assert.ok(t.editorTimeline(r));assert.equal(r.administrativeIntervals[0].end-r.administrativeIntervals[0].start,120000);
+});
+test("proteção preserva alarme já silenciado e não o silencia antes do prazo normal",()=>{
+ for(const silence of [false,true]){
+  const h=harness(),t=h.stage;t.model.settings.autoPauseMinutes=10;t.start("math-1");
+  h.setTime(90*60000);t.tick();
+  if(silence)t.silenceAlarm();
+  h.setTime(100*60000);t.tick();assert.equal(t.model.alarm.silenced,silence);
+  h.setTime(105*60000);t.tick();assert.equal(t.model.alarm.silenced,true);
+ }
+});
+test("pausas do dia acumulam todos os registros e somente pausas reais",()=>{
+ const h=harness(),t=h.stage;t.model.settings.autoPauseMinutes=10;t.start("math-1");
+ h.setTime(600000);t.pause("rest");h.setTime(900000);
+ t.model.records["physics-2"]={sessionId:"physics-2",pauseMs:120000,unaccountedMs:900000};
+ assert.equal(t.dayPauseMs("2026-11-04"),420000);
+ assert.equal(t.dayPauseMs("2026-11-03"),0);
+ t.resume();h.setTime(105*60000);t.tick();h.setTime(110*60000);t.tick();
+ assert.equal(t.dayPauseMs("2026-11-04"),420000);
+});

@@ -1,5 +1,11 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.28 — Tempo adicional e resumo diário
+- Interrupção automática exibe tempo não contabilizado, com confirmação integral ao retomar ou finalizar e recuperação parcial em minutos e segundos pelo editor existente. Tempo de configuração e descanso permanecem separados.
+- Aviso da meta preservado diante de interrupção e atraso do navegador, sem desrespeitar silêncio configurado; aviso interrompido encaminha à revisão do cronômetro.
+- Estudos de hoje omite indicadores de parciais e não realizadas quando zerados; pausa total da data ao lado do tempo registrado, atualizada durante pausa ativa.
+- Sem alteração nas regras de progressão, avaliação, configurações, sincronização ou outras telas.
+
 ## 6.27 — Especial oculto e encerramento da beta
 
 - Acesso direto experimental retirado. Um lembrete novo com o título secreto revela uma opção comum em Sobre, sem ícone, destaque ou aviso adicional; observação, lembretes existentes, edição e datas não desbloqueiam o especial. A palavra provisória anterior não concede acesso.

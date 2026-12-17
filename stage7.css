@@ -166,9 +166,17 @@ body[data-theme=light] .s7-alarm-card{background:#fff;box-shadow:0 16px 46px rgb
 .s7-total-input span{font-size:12px;color:var(--muted)}
 
 /* Interrupção automática de estudo não é descanso. */
-.s7-idle-alert{display:flex;flex-direction:column;gap:9px;border:1px solid var(--warning);border-radius:12px;padding:13px;background:var(--surface2);margin:8px 0}
-.s7-idle-alert strong{font-size:13px}.s7-idle-alert p{font-size:12px;line-height:1.55;margin:0;color:var(--muted)}
-.s7-idle-alert .btn{align-self:flex-start}
+.s7-timer.s7-idle{border-color:var(--warning)}
+.s7-idle .s7-head h2,.s7-idle .s7-circle-inner small{color:var(--warning)}
+.s7-idle-alert{display:grid;gap:7px;width:100%;min-width:0}
+.s7-idle-choice{display:flex;align-items:center;gap:7px;min-height:28px;font-size:12px;cursor:pointer}
+.s7-idle-choice input{width:16px;height:16px;flex:0 0 16px;margin:0;accent-color:var(--accent)}
+.s7-idle-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.s7-idle-actions .btn{min-height:36px;white-space:normal;padding:5px 9px;font-size:12px;flex:0 1 auto}
+.s7-idle-seconds{display:flex;align-items:center;gap:8px;margin-top:5px}
+.s7-idle-seconds[hidden]{display:none}
+.s7-idle-seconds input{max-width:90px}
+@media(max-width:600px){.s7-idle-actions .btn{min-height:40px}.s7-idle-choice{min-height:36px}}
 
 /* Órbita 5.06: manter a disposição do cronômetro, mas com três controles principais. */
 .s7-primary-actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:9px;width:100%}
