@@ -728,3 +728,18 @@ body.motion-off .orb-boot-orbit{animation:none}
 @media(max-width:500px){#view[data-area="configuracoes"] .pref-root>.pref-detail-body{margin-left:5px;padding-left:8px}#view[data-area="configuracoes"] .pref-topic>.pref-detail-body{margin-left:5px;padding-left:8px}}
 @media(prefers-reduced-motion:reduce){#view[data-area="configuracoes"] .pref-chevron{transition:none}}
 body.motion-off #view[data-area="configuracoes"] .pref-chevron{transition:none}
+
+/* Academic notation remains selectable, wraps on narrow screens and inherits the theme. */
+.orb-math{display:inline-block;max-width:100%;overflow-x:auto;vertical-align:middle;line-height:1.4;font-size:1em;word-break:normal;white-space:normal}
+.orb-math-block{display:block;text-align:center;margin:.35em 0}
+.orb-text-link{color:inherit;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.orb-text-preview{max-width:100%;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:.88em;color:var(--text)}
+.orb-text-preview[hidden]{display:none}
+.orb-text-heading{font-weight:650;margin:.35em 0 .1em}
+.orb-md-line{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.orb-md-table{overflow-x:auto;max-width:100%;margin:.3em 0}
+.orb-md-table table{border-collapse:collapse;min-width:0;font-size:inherit}
+.orb-md-table th,.orb-md-table td{border:1px solid currentColor;padding:.2em .45em;text-align:left}
+.orb-text-preview pre,.s8-observation pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font:inherit;font-family:monospace}
+.orb-text-preview blockquote,.s8-observation blockquote{margin:.25em 0;padding-left:.6em;border-left:2px solid currentColor}
+.orb-text-preview,.s8-format-preview{max-height:min(35vh,300px);overflow:auto}

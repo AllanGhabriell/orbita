@@ -179,10 +179,10 @@ function markedText(text,flags,offset){
 }
 function observationMarkup(n,preview=false){
  const d=cleanFormat(String(n.description||""),n.observationFormat);
- if(!packFormat(d))return '<p class="s8-observation">'+linkify(d.text)+'</p>';
+ if(!packFormat(d)){if(window.OrbitaText?.blockNotation(d.text))return '<div class="s8-observation">'+window.OrbitaText.longHTML(d.text)+'</div>';return '<p class="s8-observation">'+linkify(d.text,E,true)+'</p>';}
  return '<div class="s8-observation s8-rich-observation">'+startsOf(d.text).map((start,index,all)=>{
   const end=index+1<all.length?all[index+1]-1:d.text.length,r=d.lines[start]||{},check=r.check;
-  const body=linkify(d.text.slice(start,end),(value,offset)=>markedText(value,d.flags,start+offset))||"&#160;";
+  const body=linkify(d.text.slice(start,end),(value,offset)=>markedText(value,d.flags,start+offset),true)||"&#160;";
   const button=check===0||check===1?'<button type="button" class="s8-inline-check" '+(preview?'disabled':'data-s8="inlineCheck" data-id="'+A(n.id)+'" data-start="'+start+'"')+' role="checkbox" aria-checked="'+(check===1)+'" aria-label="'+(check===1?"Desmarcar item":"Marcar item")+'">'+(check===1?"✓":"")+'</button>':"";
   return '<div class="s8-rich-line'+(check===1?' s8-checked-line':'')+'" style="text-align:'+ (["center","right"].includes(r.align)?r.align:"left")+'">'+button+'<span class="s8-rich-text">'+body+'</span></div>';
  }).join("")+'</div>';
@@ -190,7 +190,7 @@ function observationMarkup(n,preview=false){
 function refreshFormatPreview(){
  const editor=$("s8-description"),preview=$("s8-format-preview");if(!imageDraft?.format||!editor||!preview||typeof editor.value!=="string")return;
  imageDraft.format=reviseFormat(imageDraft.format,editor.value);
- const packed=packFormat(imageDraft.format);preview.hidden=!packed;preview.innerHTML=packed?observationMarkup({description:editor.value,observationFormat:packed},true):"";
+ const packed=packFormat(imageDraft.format),show=!!packed||!!window.OrbitaText?.hasNotation(editor.value,{markdown:true})||!!window.OrbitaText?.blockNotation(editor.value);preview.hidden=!show;preview.innerHTML=show?observationMarkup({description:editor.value,observationFormat:packed},true):"";
 }
 // Formatting never falls back to the whole observation. The textarea range is
 // captured before the toolbar can move focus, including mouse and touch.
@@ -761,8 +761,9 @@ function observeLayout(){
  }
 }
 
-// Only HTTP(S) links are recognized. Keep the stored text unchanged and escape all markup.
-function linkify(value,format=E){
+// Shared academic rendering. Legacy fallback preserves HTTP(S) links in standalone tests.
+function linkify(value,format=E,markdown=false){
+ if(window.OrbitaText)return window.OrbitaText.html(value,{markdown},format);
  const source=String(value??""),pattern=/(?:https?:\/\/|www\.)[^\s<>"'\x60]+/giu;
  let result="",last=0;
  for(const match of source.matchAll(pattern)){
@@ -835,7 +836,7 @@ function edit(idValue,preselected){
  '<div class="field"><label for="s8-title">Título</label><div class="s8-composer"><input id="s8-title" name="title" maxlength="140" required value="'+A(n?.title||"")+'" placeholder="O que você quer lembrar?">'+
  '<div class="s8-image-edit-list" id="s8-image-edit-list-title">'+imageEditorMarkup(titleAttachments,"title")+'</div>'+
  '<div class="s8-composer-tools"><small id="s8-image-edit-status-title" aria-live="polite"></small><button type="button" class="s8-composer-attach" data-s8="chooseImages" data-area="title" aria-label="Adicionar imagens ao título" title="Adicionar imagens ao título">'+glyph("imageAdd")+'</button><input class="s8-image-file" id="s8-image-input-title" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple tabindex="-1" aria-label="Selecionar imagens do título"></div></div></div>'+
- '<div class="field"><label for="s8-description">Observações (opcional)</label><div class="s8-composer" id="s8-composer"><textarea id="s8-description" name="description" maxlength="1200" rows="3" placeholder="'+(mobileMural()?"Escreva ou adicione uma imagem…":"Escreva ou cole uma imagem (Ctrl + V)…")+'">'+E(n?.description||"")+'</textarea>'+
+ '<div class="field"><label for="s8-description">Observações (opcional)</label><div class="s8-composer" id="s8-composer"><textarea id="s8-description" name="description" rows="3" placeholder="'+(mobileMural()?"Escreva ou adicione uma imagem…":"Escreva ou cole uma imagem (Ctrl + V)…")+'">'+E(n?.description||"")+'</textarea>'+
  '<div class="s8-format-tools" role="group" aria-label="Formatar observação">'+[["bold","B","Negrito"],["italic","I","Itálico"],["underline","U","Sublinhado"],["strike","S","Riscado"],["left","<svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M2 3h12M2 7h8M2 11h12M2 15h8\" stroke=\"currentColor\" fill=\"none\"/></svg>","Alinhar à esquerda"],["center","<svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M2 3h12M4 7h8M2 11h12M4 15h8\" stroke=\"currentColor\" fill=\"none\"/></svg>","Centralizar"],["right","<svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M2 3h12M6 7h8M2 11h12M6 15h8\" stroke=\"currentColor\" fill=\"none\"/></svg>","Alinhar à direita"],["check","○","Adicionar ou remover marcação"]].map(([cmd,label,title])=>'<button type="button" data-s8="formatObservation" data-command="'+cmd+'" class="s8-format-'+cmd+'" title="'+title+'" aria-label="'+title+'">'+label+'</button>').join("")+'</div><div id="s8-format-preview" class="s8-format-preview" hidden></div>'+
  '<div class="s8-image-edit-list" id="s8-image-edit-list">'+imageEditorMarkup(attachments)+'</div>'+
  '<div class="s8-composer-tools"><small id="s8-image-edit-status" aria-live="polite">'+(attachments.length?attachments.length+'/'+IMAGE_LIMIT+' imagens':'')+'</small><button type="button" class="s8-composer-attach" data-s8="chooseImages" data-area="observation" aria-label="Adicionar imagens à observação" title="Adicionar imagens de uma pasta">'+glyph("imageAdd")+'</button><input class="s8-image-file" id="s8-image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple tabindex="-1" aria-label="Selecionar arquivos de imagem"></div></div></div>'+
@@ -855,7 +856,7 @@ function edit(idValue,preselected){
 }
 function saveNote(data,attachments,titleAttachments,formatDraft){
  const title=String(data.get("title")||"").trim().slice(0,140);
- const description=String(data.get("description")||"").trim().slice(0,1200);
+ const description=String(data.get("description")||"");
  const priority=notePriority(data.get("priority"));
  const icon=String(data.get("icon")||"pin"),scope=String(data.get("linkScope")||"");
  const link=parseTarget(scope==="none"?"none":data.get("target"));

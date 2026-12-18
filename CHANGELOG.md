@@ -1,5 +1,11 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.29 — Texto acadêmico
+- Removido o limite de 1.200 caracteres das observações de lembretes, no campo e no salvamento. Conteúdo original preservado, incluindo quebras de linha, Unicode e formatação por seleção.
+- Apresentação compartilhada de links, comandos matemáticos, LaTeX e Markdown. KaTeX/MathML local, prévia contextual, fonte editável e cópia da notação original. Busca de registros reconhece equivalências comuns de fórmulas.
+- Diário preserva links e converte fórmulas LaTeX coladas com anotação MathML; paginação mantém expressões e caracteres compostos íntegros. Cache da release inclui o módulo e dependências.
+- Metadados, anexos, títulos, campos técnicos, limites de armazenamento, regras acadêmicas e sincronização mantidos.
+
 ## 6.28 — Tempo adicional e resumo diário
 - Interrupção automática exibe tempo não contabilizado, com confirmação integral ao retomar ou finalizar e recuperação parcial em minutos e segundos pelo editor existente. Tempo de configuração e descanso permanecem separados.
 - Aviso da meta preservado diante de interrupção e atraso do navegador, sem desrespeitar silêncio configurado; aviso interrompido encaminha à revisão do cronômetro.

@@ -1,9 +1,9 @@
 /* Órbita: bootstrap offline-first, sem dependência de servidor no primeiro uso. */
 (async function(){
 "use strict";
-window.ORBITA_VERSION="6.28";
+window.ORBITA_VERSION="6.29";
 for(const node of document.querySelectorAll('[aria-label="Versão do Órbita"]'))node.textContent="v"+window.ORBITA_VERSION;
-const RELEASE="20261217-v6-28-tempo-adicional";
+const RELEASE="20261218-v6-29-texto-academico";
 window.OrbitaBootState="loading";
 window.OrbitaRelease=RELEASE;
 let bootReady;window.OrbitaBootReady=new Promise(resolve=>{bootReady=resolve;});
@@ -121,9 +121,10 @@ function bootFailure(err){
 // Deferred boot runs after the render-blocking stylesheets. Fail closed if a release stylesheet is missing.
 const styles=Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
 if(styles.some(link=>!link.sheet||!link.href.includes("?v="+RELEASE))){bootFailure(Error("Estilos da versão incompletos."));return;}
-for(const file of ["config.js","smart-date.js","app.js","stage2.js","stage3.js","stage4.js","stage5.js","stage6.js","stage7.js","stage8.js","stage9.js","stage10.js","stage11.js","mobile.js","undo.js"]){
+for(const file of ["config.js","smart-date.js","assets/katex/katex.js","assets/katex/mhchem.js","academic-text.js","app.js","stage2.js","stage3.js","stage4.js","stage5.js","stage6.js","stage7.js","stage8.js","stage9.js","stage10.js","stage11.js","mobile.js","undo.js"]){
  try{
   await load("./"+file+"?v="+RELEASE);
+  if(file==="academic-text.js"&&window.OrbitaText?.release!==RELEASE)throw Error("Versão incompatível do editor.");
   if(file==="app.js"&&window.OrbitaCore?.release!==RELEASE)throw Error("Versão incompatível do núcleo.");
   if(file==="stage3.js"&&window.OrbitaStage3?.release!==RELEASE)throw Error("Versão incompatível de Estudos.");
   if(file==="stage10.js"&&window.OrbitaAgenda?.release!==RELEASE)throw Error("Versão incompatível da Agenda.");
@@ -135,6 +136,7 @@ if(!window.OrbitaAgenda?.decorate||!window.OrbitaStage3?.decorate||!window.Orbit
 try{
  window.OrbitaBootState="ready";
  window.OrbitaCore.render();
+ window.OrbitaText.install();
  bootReady();
 }catch(err){bootFailure(err);return;}
 if("serviceWorker" in navigator&&location.protocol==="https:"){

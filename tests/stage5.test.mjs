@@ -50,7 +50,8 @@ window.OrbitaCore.go("configuracoes");
 assert.ok(!node("view").innerHTML.includes("Conectar Supabase"),"formulário retirado");
 assert.ok(!node("view").innerHTML.includes("Publishable key"),"chave não exibida em campo");
 const boot=read("boot.js"),worker=read("sw.js");
-assert.match(boot,/"config\.js","smart-date\.js","app\.js"/,"configuração carrega antes do aplicativo");
+const bootModules=JSON.parse(boot.match(/for\(const file of (\[[^\n]+\])\)/)[1]);
+assert.ok(bootModules.indexOf("config.js")>=0&&bootModules.indexOf("config.js")<bootModules.indexOf("app.js")&&bootModules.indexOf("smart-date.js")<bootModules.indexOf("app.js"),"configuração carrega antes do aplicativo");
 assert.ok(worker.includes('"./config.js?v='+boot.match(/const RELEASE="([^"]+)"/)[1]+'"'),"configuração da release disponível offline");
 assert.ok(window.OrbitaCore.state.goals.length===0,"não gera usuário falso");
 

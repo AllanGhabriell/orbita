@@ -8,6 +8,7 @@ Base inicial consolidada: aplicativo 6.00. Este índice é o ponto de navegaçã
 | Preferências de trabalho do proprietário | [Preferências](preferencias-do-proprietario.md) |
 | Regras compartilhadas e integridade | [Contratos](regras-de-negocio.md) |
 | Mapa técnico e dependências | [Arquitetura](arquitetura.md) |
+| Texto, links, notação e formatação | [Texto acadêmico](texto-academico.md) |
 | Interface, temas e mobile | [Design](design.md) |
 | Atualizações e publicação | [Manutenção](manutencao.md) |
 | Persistência, conflitos, privacidade | [Dados e sincronização](dados-e-sincronizacao.md) |

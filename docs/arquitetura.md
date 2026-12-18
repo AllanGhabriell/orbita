@@ -15,6 +15,7 @@ Aplicativo estático/PWA, JS nativo, GitHub Pages, documento local e sincroniza�
 | stage7.js / css | Cronômetro, pausas, correções, sons, notificações |
 | stage8.js / css | Mural, anexos, seleção, importância, vínculos e indicadores |
 | stage9.js | Relatório factual para o Conselho |
+| academic-text.js, assets/katex/ | Apresentação acadêmica compartilhada, prévia e análise de expressões e links |
 | smart-date.js | Campos de data/hora, atalhos e validação |
 | supabase/migrations/ | SQL de persistência, RPC, RLS e integridade |
 | tests/ | Verificações simuladas e Chromium |

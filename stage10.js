@@ -212,7 +212,7 @@ function distance(a,b){
  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])m[i][j]=Math.min(m[i][j],m[i-2][j-2]+1);}
  return m[a.length][b.length];
 }
-function exactMatch(title,q){return words(q).every(w=>norm(title).includes(w));}
+function exactMatch(title,q){const t=typeof window==="undefined"?null:window.OrbitaText;const query=String(q||"").trim();if(t&&query&&(/[√⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉≠≤≥±∞∈∉∪∩]/u.test(query)||t.hasNotation(query))){if(t.searchText(title).includes(t.searchText(query)))return true;if(!words(query).length)return false;}return words(q).every(w=>norm(title).includes(w));}
 function similarMatch(title,q){const target=words(title);return words(q).every(w=>norm(title).includes(w)||w.length>=4&&w.length<=60&&target.some(t=>Math.abs(t.length-w.length)<=2&&distance(t,w)<=(w.length>=7?2:1)));}
 function matchTextRows(rows,q,label){const exact=rows.filter(r=>exactMatch(label(r),q));if(exact.length||!words(q).length)return {list:exact,similar:false};const list=rows.filter(r=>similarMatch(label(r),q));return {list,similar:!!list.length};}
 function searchRecords(records,s){
@@ -263,11 +263,14 @@ const richFonts=["Arial","Georgia","Verdana","Times New Roman","Courier New","Tr
 function cleanRich(html){
  if(typeof document.createElement!=="function")throw Error("Editor indisponível.");
  const tpl=document.createElement("template");tpl.innerHTML=String(html||"").slice(0,150000);
- const allowed=new Set(["P","DIV","BR","B","STRONG","I","EM","U","S","STRIKE","SPAN","FONT","H1","H2","H3","UL","OL","LI","BLOCKQUOTE","SUB","SUP"]);
+ const allowed=new Set(["A","P","DIV","BR","B","STRONG","I","EM","U","S","STRIKE","SPAN","FONT","H1","H2","H3","UL","OL","LI","BLOCKQUOTE","SUB","SUP"]);
  const drop=new Set(["SCRIPT","STYLE","IFRAME","OBJECT","EMBED","SVG","MATH","IMG","VIDEO","AUDIO","LINK","META","FORM","INPUT","BUTTON","TEMPLATE"]);
  function renderNode(n){
-  if(n.nodeType===3)return e(n.nodeValue||"");if(n.nodeType!==1||drop.has(n.tagName))return "";
+  if(n.nodeType===3)return e(n.nodeValue||"");if(n.nodeType!==1)return "";
+  if(n.matches?.(".katex,math")){const source=n.querySelector("annotation[encoding=\"application/x-tex\"]")?.textContent;if(source)return e("\\("+source+"\\)");}
+  if(drop.has(n.tagName.toUpperCase()))return "";
   const body=Array.from(n.childNodes).map(renderNode).join("");if(!allowed.has(n.tagName))return body;
+  if(n.tagName==="A"){const href=window.OrbitaText?.safeURL(n.getAttribute("href")||"");return href?'<a href="'+a(href)+'" target="_blank" rel="noopener noreferrer">'+body+'</a>':body;}
   const tag=n.tagName==="FONT"?"span":n.tagName.toLowerCase();if(tag==="br")return "<br>";
   const st=n.style||{},styles=[];
   for(const k of ["color","backgroundColor"]){const v=safeColor(st[k]||(k==="color"?n.getAttribute("color"):""));if(v)styles.push((k==="color"?"color":"background-color")+":"+v);}
@@ -348,8 +351,9 @@ function bookFragment(node,n){
 function bookBlocks(d){
  const blocks=[];
  for(const n of diaryNotes(d)){
-  if(n.title){const h=document.createElement("h2");h.className="book-note-title";h.textContent=n.title;blocks.push({node:h,n});}
+  if(n.title){const h=document.createElement("h2");h.className="book-note-title";h.textContent=n.title;window.OrbitaText?.enhance(h);blocks.push({node:h,n});}
   const tpl=document.createElement("template");tpl.innerHTML=noteMarkup(n);
+  window.OrbitaText?.enhance(tpl.content,{markdown:true});
   for(const node of Array.from(tpl.content.childNodes)){
    if(node.nodeType===3){if(!node.nodeValue)continue;const p=document.createElement("p");p.textContent=node.nodeValue;blocks.push({node:p,n});}
    else if(node.nodeType===1){blocks.push({node,n});}
@@ -365,7 +369,8 @@ function bookBoundaries(root){
  const out=[],walker=document.createTreeWalker(root,5);
  while(walker.nextNode()){
   const node=walker.currentNode;
-  if(node.nodeType===3){let offset=0;for(const ch of node.nodeValue||""){offset+=ch.length;out.push({node,offset,ch});}}
+  if(node.nodeType===3&&!node.parentElement?.closest("[data-orb-source]")){let offset=0;for(const ch of (typeof Intl.Segmenter==="function"?Array.from(new Intl.Segmenter("pt",{granularity:"grapheme"}).segment(node.nodeValue||""),item=>item.segment):Array.from(node.nodeValue||""))){offset+=ch.length;out.push({node,offset,ch});}}
+  else if(node.nodeType===1&&node.hasAttribute("data-orb-source")&&!node.parentElement?.closest("[data-orb-source]")){const parent=node.parentNode;out.push({node:parent,offset:Array.prototype.indexOf.call(parent.childNodes,node)+1,ch:""});}
   else if(node.tagName==="BR"){const parent=node.parentNode;out.push({node:parent,offset:Array.prototype.indexOf.call(parent.childNodes,node)+1,ch:"\n"});}
  }
  return out;
@@ -455,6 +460,11 @@ function draftImages(){
  return (diaryDraft?.images||[]).map((x,i)=>'<div><img src="'+a(x.src)+'" alt="'+a(x.name||"Imagem")+'">'+button("×","diaryRemoveImage",'data-index="'+i+'" aria-label="Remover imagem"')+'</div>').join("");
 }
 let richRange=null;
+function diarySourceText(ed){
+ const math=ed.querySelectorAll(".katex, math");if(!math.length)return ed.innerText;
+ const clone=ed.cloneNode(true);for(const n of clone.querySelectorAll(".katex, math")){if(n.parentElement?.closest(".katex, math"))continue;const source=n.querySelector('annotation[encoding="application/x-tex"]')?.textContent;if(source)n.replaceWith(document.createTextNode("\\("+source+"\\)"));}
+ const wrapper=document.createElement("div");wrapper.style.cssText="position:absolute;left:-10000px;opacity:0;pointer-events:none";wrapper.append(clone);document.body.append(wrapper);try{return clone.innerText;}finally{wrapper.remove();}
+}
 function richEditor(){return document.getElementById("agenda-diary-note");}
 function rememberRange(){const ed=richEditor(),sel=window.getSelection?.();if(ed&&sel?.rangeCount&&ed.contains(sel.anchorNode)&&ed.contains(sel.focusNode))richRange=sel.getRangeAt(0).cloneRange();}
 function restoreRange(){const ed=richEditor();if(!ed)return null;ed.focus();const sel=window.getSelection();if(richRange&&ed.contains(richRange.commonAncestorContainer)){sel.removeAllRanges();sel.addRange(richRange);}return ed;}
@@ -765,7 +775,7 @@ document.addEventListener("submit",ev=>{
  const f=ev.target;
  if(editing()&&["agenda-diary-editor","agenda-diary-title-form"].includes(f.id)){
   ev.preventDefault();const fd=new FormData(f);
-  try{if(f.id==="agenda-diary-title-form")setDiaryTitle(f.dataset.date,fd.get("title"));else{if(!diaryDraft||diaryDraft.busy)return;const ed=richEditor();saveDiaryNote(f.dataset.date,f.dataset.id,{title:fd.get("title"),text:ed.innerText,html:ed.innerHTML,format:"rich",background:diaryDraft.background,images:diaryDraft.images});diaryDraft=null;}C.render();diaryModal(f.dataset.date);}catch(err){C.notify(err.message);}return;
+  try{if(f.id==="agenda-diary-title-form")setDiaryTitle(f.dataset.date,fd.get("title"));else{if(!diaryDraft||diaryDraft.busy)return;const ed=richEditor();saveDiaryNote(f.dataset.date,f.dataset.id,{title:fd.get("title"),text:diarySourceText(ed),html:ed.innerHTML,format:"rich",background:diaryDraft.background,images:diaryDraft.images});diaryDraft=null;}C.render();diaryModal(f.dataset.date);}catch(err){C.notify(err.message);}return;
  }
  if(editing()&&["agenda-exception-form","agenda-copy-form","agenda-message-form"].includes(f.id)){
   ev.preventDefault();const fd=new FormData(f);
@@ -779,6 +789,6 @@ document.addEventListener("submit",ev=>{
  const data=new FormData(f),raw=String(data.get("score")??"");
  try{put(f.dataset.date,f.dataset.kind==="score"?{score:raw===""?null:Number(raw),comment:String(data.get("text")||"")}:{note:String(data.get("text")||"")});if(f.dataset.return==="diary")diaryModal(f.dataset.date);else C.closeModal();C.render();}catch(err){C.notify(err.message);}
 });
-window.OrbitaAgenda={openDiary(){diaryModal(C.state.date);},release:"20261217-v6-28-tempo-adicional",decorate,currentWeek,shiftDate,navigateKey,hideNav,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:()=>menuClose(true),inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,canPrevious,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,matchTextRows,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
+window.OrbitaAgenda={openDiary(){diaryModal(C.state.date);},release:"20261218-v6-29-texto-academico",decorate,currentWeek,shiftDate,navigateKey,hideNav,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:()=>menuClose(true),inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,canPrevious,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,matchTextRows,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
 C.render();
 })();
