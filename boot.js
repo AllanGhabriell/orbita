@@ -1,9 +1,9 @@
 /* Órbita: bootstrap offline-first, sem dependência de servidor no primeiro uso. */
 (async function(){
 "use strict";
-window.ORBITA_VERSION="6.29";
+window.ORBITA_VERSION="6.30";
 for(const node of document.querySelectorAll('[aria-label="Versão do Órbita"]'))node.textContent="v"+window.ORBITA_VERSION;
-const RELEASE="20261218-v6-29-texto-academico";
+const RELEASE="20261218-v6-30-cronometro-bastidores";
 window.OrbitaBootState="loading";
 window.OrbitaRelease=RELEASE;
 let bootReady;window.OrbitaBootReady=new Promise(resolve=>{bootReady=resolve;});

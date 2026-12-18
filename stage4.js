@@ -1358,21 +1358,29 @@ function backstageEntry(at=Date.now(),day=today()){
 }
 function cleanDailyNarrative(raw){
  const valid=new Set(narrativeEpisodes.map(x=>x.id)),d=raw&&typeof raw==="object"?raw:{};
- return {date:/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")?d.date:"",id:valid.has(d.id)?d.id:"",next:valid.has(d.next)&&narrativeParts.has(d.next)?d.next:"",recent:Array.isArray(d.recent)?[...new Set(d.recent.filter(x=>valid.has(x)))].slice(-narrativeEpisodes.length):[],count:Math.max(0,Math.min(1000000,Math.floor(Number(d.count)||0)))};
+ const validDay=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x);
+ return {due:validDay(d.due)?d.due:"",releases:Array.isArray(d.releases)?d.releases.filter(validDay).slice(-7):[],date:/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")?d.date:"",id:valid.has(d.id)?d.id:"",next:valid.has(d.next)&&narrativeParts.has(d.next)?d.next:"",recent:Array.isArray(d.recent)?[...new Set(d.recent.filter(x=>valid.has(x)))].slice(-narrativeEpisodes.length):[],count:Math.max(0,Math.min(1000000,Math.floor(Number(d.count)||0)))};
 }
 function dailyBackstage(day=today(),random=Math.random){
  const m=backstageState(),d=m.daily||(m.daily=cleanDailyNarrative(null));
  let current=narrativeEpisodes.find(x=>x.id===d.id);
- if(d.date===day&&current)return current;
+ // Keep the original episode and read key between releases, including after reload.
+ const schedule=()=>add(d.date,2+Math.floor(random()*4));
+ if(current&&!d.due){d.due=schedule();saveBackstage();}
+ if(current&&day<d.due)return current;
+ const cutoff=add(day,-6);
+ const history=Object.keys(m.stories||{}).filter(k=>k.startsWith("daily-v2-")).map(k=>k.slice(9,19));
+ const recent=[...new Set([...d.releases,...history,d.date].filter(x=>x>=cutoff&&x<=day))].sort();
+ if(current&&recent.length>=3)return current;
  const prior=current&&m.stories?.["daily-v2-"+d.date+"-"+current.id];
  const next=prior&&prior.shown>0&&d.next?narrativeEpisodes.find(x=>x.id===d.next):null;
- const rare=(d.count+1)%7===0;
+ const rare=!!current&&!next&&random()<1/7;
  const pool=narrativeEpisodes.filter(x=>!narrativeParts.has(x.id)&&narrativeRare.has(x.id)===rare);
  const alternatives=pool.filter(x=>!d.recent.includes(x.id));
  const eligible=alternatives.length?alternatives:pool.filter(x=>x.id!==d.id);
  current=next||eligible[Math.min(eligible.length-1,Math.max(0,Math.floor(random()*eligible.length)))]||pool[0];
  if(!next&&!alternatives.length)d.recent=d.recent.filter(id=>!pool.some(x=>x.id===id));
- d.date=day;d.id=current.id;d.next=narrativeContinuation[current.id]||"";d.count++;d.recent=[...d.recent.filter(x=>x!==current.id),current.id].slice(-narrativeEpisodes.length);
+ d.date=day;d.due=schedule();d.releases=[...recent,day];d.id=current.id;d.next=narrativeContinuation[current.id]||"";d.count++;d.recent=[...d.recent.filter(x=>x!==current.id),current.id].slice(-narrativeEpisodes.length);
  saveBackstage();return current;
 }
 const STORY_LIMIT=120;
@@ -1490,7 +1498,7 @@ function currentBackstage(includeEgg=false){
  const day=today(),m=backstageState(),festival=seasonalConversation(day);
  if(includeEgg&&backstageEggActive&&!festival)return backstageEgg;
  if(festival){const old=m.stories?.[festival.id];return {id:festival.id,lines:old?.lines||festival.lines,caption:old?.caption||festival.title};}
- const current=dailyBackstage(day),id="daily-v2-"+day+"-"+current.id,old=m.stories?.[id];
+ const current=dailyBackstage(day),id="daily-v2-"+m.daily.date+"-"+current.id,old=m.stories?.[id];
  return {id,lines:old?.lines||current.lines,caption:old?.caption||current.title};
 }
 function backstageIsUnread(id){pruneBackstageRead();return validBackstageId(id)&&!ev.mentor.backstageRead?.[id];}

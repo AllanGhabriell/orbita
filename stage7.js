@@ -775,6 +775,8 @@ function finish(done,correctedEnd=null,includeIdle=false,idleDecisionAt=null){
  if(!done&&!partialAvailable(r,at))throw Error("Meta atingida. Conclua a sessão.");
  if(studied<1000&&!window.confirm("Menos de um segundo de estudo registrado. Encerrar mesmo assim?"))return;
  stopPauseReminder();pauseReminderSilenced=false;
+ // Capture the live interval before the final status advances the cycle.
+ if(done)window.OrbitaUndo?.captureFinish(correctedEnd===null?at:timerNow());
  // A etapa do ciclo somente avança após conclusão confirmada.
  T.setSessionStatus(x.id,done?"done":"progress",studied?Math.max(1,Math.round(studied/60000)):null,x.actualTime||"");
  r.studyMs=studied;r.pauseMs=paused;
@@ -785,7 +787,7 @@ function finish(done,correctedEnd=null,includeIdle=false,idleDecisionAt=null){
  if(!done){r.mentorSegments||=[];if(!r.mentorSegments.some(e=>e.kind==="partial"&&e.at===at))r.mentorSegments.push({kind:"partial",at});}
  timing.active=null;
  if(timing.alarm)dismissAlarm();
- persist();C.render();tick();playEffect("finish");C.notify(done?"Sessão concluída e tempo registrado.":"Tempo parcial salvo; a etapa do ciclo não avançou.");
+ persist();if(document.querySelector?.('#modal-host [data-s7="finish"],#modal-host [data-s7="finishIdle"]'))C.closeModal();C.render();tick();playEffect("finish");C.notify(done?"Sessão concluída e tempo registrado.":"Tempo parcial salvo; a etapa do ciclo não avançou.");
 }
 function correctRestMinutes(minutes,seconds=0){
  const a=timing.active,r=activeRecord();
@@ -1653,6 +1655,12 @@ document.addEventListener("change",e=>{
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopEffect();tick();});
 window.addEventListener("focus",tick);
 setInterval(tick,1000);
-window.OrbitaStage7={keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},configurationRoute,configurationModal,quickPlan,quickAdjustment,editorTimeline,rangePlan,reclassifyRange,correctedGradient,editStart,hardPauseEligible,hardPauseTick,playEffect,stopDiaryEffect,effectAllowed,effectBuffer,bossCue,syncBossTrack,previewSelected,resetSound,tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,dayPauseMs,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
+function restoreFinishEffects(){
+ lastUndo=null;idleSelection=null;configHold=null;pauseReminderSilenced=false;
+ stopPauseReminder();stopAlarmAudio();stopAlarmTimeout();renderAlarm();
+ if(timing.active?.phase==="paused")startPauseReminder();
+ tick();
+}
+window.OrbitaStage7={restoreFinishEffects,keyboard,dismissOverlay(){const panel=Array.from(document.querySelectorAll?.('.s7-flyout:not([hidden])')||[]).find(p=>p.getClientRects?.().length);if(!panel)return false;closeTimerMenus();document.getElementById(panel.dataset.anchor)?.focus?.();return true;},decorate,inspect:{get model(){return timing},configurationRoute,configurationModal,quickPlan,quickAdjustment,editorTimeline,rangePlan,reclassifyRange,correctedGradient,editStart,hardPauseEligible,hardPauseTick,playEffect,stopDiaryEffect,effectAllowed,effectBuffer,bossCue,syncBossTrack,previewSelected,resetSound,tick,autoPauseForInactivity,resumeIdle,confirmOvertime,alertUser,silenceAlarm,dismissAlarm,replayAlarm,renderAlarm,showDemoAlarm,compactWav,upload,metrics,dayPauseMs,historyHtml,historyRows,studyMs,pauseMs,start,pause,resume,correction,correctRestMinutes,reallocateCurrent,correctSessionTotals,correctModal,autoSilenceAlarm,noteActivity,finish,finishChoices,finishAsNotDone,startPauseReminder,stopPauseReminder,togglePauseSound,silencePauseReminder,replayPauseReminder,resetTimer,discardTimer,cancelAccidentalPause,resetCurrentPause,syncManualRecord,removeDeletedSession,get activeSessionId(){return timing.active?.sessionId||null},editTotals,editPause,deletePause,clearPauses,moveRecord,undo,sessionMenu,hasActiveForDate:date=>timing.active&&session(timing.active.sessionId)?.date===date,fmtMs}};
 C.render();renderAlarm();if(timing.active?.phase==="paused")startPauseReminder();if(timing.alarm&&!timing.alarm.silenced&&!autoSilenceAlarm()){alarmSound(timing.alarm.which);scheduleAlarmTimeout();}tick();
 })();

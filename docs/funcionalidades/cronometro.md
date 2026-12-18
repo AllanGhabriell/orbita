@@ -28,3 +28,7 @@ O DOM HTML pode sobrescrever form.id com um controle name=id. Identificar formul
 
 ## Correção durante a sessão
 A correção básica ajusta minutos diretamente: início antecipado, retomada esquecida, pausa esquecida ou desconsideração. Avançado permite informar horários exatos, selecionar intervalos históricos, reclassificar estudo/pausa/tempo desconsiderado, ajustar totais ou encerrar. A prévia não salva dados. Não há teto arbitrário; os limites decorrem da cronologia, do registro e de sobreposição com outras sessões. Dados legados sem cronologia verificável mantêm correção por totais, sem fabricar horários. Abrir configurações ou o editor suspende a contagem e sair restaura o estado apropriado; o intervalo administrativo não é estudo nem descanso. O destaque opcional na circunferência representa a parte corrigida verificável e não altera duração ou layout. Ver Preferências → Interface.
+
+## Desfazer conclusão cronometrada
+
+No computador, Ctrl+Z após concluir restaura a sessão ativa, o passo do ciclo, o tempo efetivo, a meta e as pausas. A fase anterior é retomada a partir do comando. O intervalo desde a conclusão é administrativo. Uma pausa dividida mantém sua duração acumulada e a interrupção automática continua pendente de decisão. Ctrl+Shift+Z reaplica a conclusão original enquanto o estado restaurado permanecer compatível. O histórico é local à aba, em memória, com as proteções de data, concorrência e salvamento do [histórico global](../regras-de-negocio.md).

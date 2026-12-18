@@ -44,3 +44,5 @@ Histórico global: `undo-history.test.mjs` valida criação, exclusão, anexos, 
 - 6.26: regressão do especial cobre limites das cinco passagens musicais, leitura proporcional em seis velocidades, ausência de reinício na mesma faixa, retenção em espera e pausa/liberação com áudio simulado. Reprodução e volume gradual reais exigem navegador/aparelho.
 
 - 6.27: testes simulados da migração restrita à beta, título BLEACH exato sem distinção de caixa, opção comum sem destaque somente após novo desbloqueio, revogação da autorização provisória, histórico de outros episódios e persistência do novo progresso; validar criação pelo mural e recarga em navegador.
+
+- browser-undo-finish cobre conclusão real, pausa, tempo, ciclo, desfazer e refazer em Chromium. backstage simula 120 dias, recargas, teto móvel, continuidade e Natal com o limite atingido.

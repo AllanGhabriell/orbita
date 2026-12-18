@@ -105,17 +105,38 @@ const firstDate="2026-12-01";
 const firstStory=fresh.daily(firstDate,()=>0);
 assert.equal(fresh.daily(firstDate,()=>.99).id,firstStory.id,"sem rerrolar na mesma data");
 assert.equal(make().daily(firstDate,()=>.99).id,firstStory.id,"persistência na recarga");
-const nextStory=fresh.daily("2026-12-02",()=>0);
+assert.equal(fresh.daily("2026-12-02",()=>0).id,firstStory.id);
+const nextStory=fresh.daily("2026-12-03",()=>0);
 assert.notEqual(nextStory.id,firstStory.id);
-for(let n=3;n<=7;n++)fresh.daily("2026-12-0"+n,()=>0);
-assert.ok(fresh.narrativeRare.has(fresh.memory().daily.id),"evento raro temporal, sem visitas");
+assert.ok(fresh.narrativeRare.has(nextStory.id));
+for(let n=4;n<=7;n++)fresh.daily("2026-12-0"+n,()=>0);
+assert.equal(fresh.memory().daily.count,3);
+const days=[];
+fresh.reset();
+for(let i=0;i<120;i++){
+ const d=add(firstDate,i),prev=fresh.memory().daily.count;
+ fresh.daily(d,()=>0);
+ if(prev!==fresh.memory().daily.count)days.push(i);
+ assert.ok(days.filter(x=>x>i-7).length<=3);
+}
+assert.equal(days[3],7);
+assert.equal(days.length,52);
+fresh.reset();fresh.daily(firstDate,()=>.99);
+assert.equal(fresh.memory().daily.due,"2026-12-06");
+assert.equal(make().daily("2026-12-05",()=>0).id,fresh.memory().daily.id);
+currentDay="2026-12-20";fresh.reset();
+for(const n of [20,22,24])fresh.daily("2026-12-"+n,()=>0);
+currentDay="2026-12-25";assert.match(fresh.current().id,/^festival-v2-/);
+assert.equal(fresh.memory().daily.count,3);
+currentDay="2026-12-26";assert.equal(fresh.current().id,"daily-v2-2026-12-24-"+fresh.memory().daily.id);
+
 fresh.reset();
 const opening=fresh.narrative.filter(x=>!["conselho2","misterio2"].includes(x.id)&&!fresh.narrativeRare.has(x.id));
 const index=opening.findIndex(x=>x.id==="conselho");
 assert.equal(fresh.daily(firstDate,()=> (index+.1)/opening.length).id,"conselho");
 const dailyId="daily-v2-"+firstDate+"-conselho";
 fresh.record(dailyId,fresh.narrative.find(x=>x.id==="conselho").lines,"A eleição — parte 1");fresh.reveal(dailyId,4);
-assert.equal(fresh.daily("2026-12-02",()=>0).id,"conselho2");
+assert.equal(fresh.daily("2026-12-03",()=>0).id,"conselho2");
 assert.equal(make().memory().stories[dailyId].shown,4);
 assert.ok(fresh.history("daily-other").includes(dailyId));
 const grouped=fresh.chat([["gentle","Primeira"],["gentle","Segunda"],["hard","Terceira"]],"test");
@@ -125,11 +146,11 @@ assert.match(nowStory.id,/^daily-v2-2026-12-10-/);
 assert.ok(fresh.about().includes("backstageRevealAll"));
 assert.equal(fresh.rememberRead(nowStory.id),true);
 assert.equal(fresh.unread(),false);
-currentDay="2026-12-11";assert.equal(fresh.unread(),true);
+currentDay="2026-12-11";assert.equal(fresh.unread(),false);assert.equal(fresh.current().id,nowStory.id);
 currentDay="2026-12-25";assert.equal(fresh.current().caption,"Amigo secreto dos Bastidores");
 assert.equal(fresh.current().id,"festival-v2-2026-12-25-christmas");
 C.state.settings.seasonal={voices:false};assert.match(fresh.current().id,/^daily-/);
-console.log("6.18: repertório autoral, renovação diária, raros, sequência, memória e comemorações.");
+console.log("6.18: repertório autoral, intervalos variáveis, raros, sequência, memória e comemorações.");
 
 
 // Reinício da geração, inclusive quem já consultou os episódios da 6.18.

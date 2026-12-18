@@ -1,5 +1,10 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.30 — Cronômetro e Bastidores
+
+- Ctrl+Z restaura a sessão cronometrada após conclusão, com fase, tempo, pausas e posição no ciclo. A espera até desfazer fica fora do estudo e do descanso.
+- Bastidores mantém a conversa entre liberações e sorteia intervalos com até três episódios comuns em sete dias. Datas especiais continuam independentes. Histórico e leituras preservados.
+
 ## 6.29 — Texto acadêmico
 - Removido o limite de 1.200 caracteres das observações de lembretes, no campo e no salvamento. Conteúdo original preservado, incluindo quebras de linha, Unicode e formatação por seleção.
 - Apresentação compartilhada de links, comandos matemáticos, LaTeX e Markdown. KaTeX/MathML local, prévia contextual, fonte editável e cópia da notação original. Busca de registros reconhece equivalências comuns de fórmulas.

@@ -40,3 +40,22 @@ assertNode.equal(deletionIntent(click({orbDelete:"true"})),true);
 assertNode.equal(deletionIntent(click({agenda:"diaryEdit"})),false);
 assertNode.equal(deletionIntent({type:"submit",target:{getAttribute:()=>"org-study-form",dataset:{act:"deleteFolder"}}}),true);
 assertNode.equal(actualRemoval([{path:"planner.overrides",before:"{}",after:'{"id@date":{"removed":true}}'}],["[]"],['[{"kind":"entry_deleted","scope":"one"}]']),true);
+
+// Completion is the only transition allowed to reopen a live timer.
+for(const conflict of ["failure","closed","other","date","idle"]){
+ const date="2026-12-18",active={sessionId:"a",phase:"idle",since:1000};
+ const state={studies:{sessions:[{id:"a",date,status:"progress"}],events:[]},timing:{active,records:{a:{studyMs:5000,pauseMs:0}}},evolution:{closed:{}}};
+ const h=createHistory(state,()=>conflict!=="failure",{today:()=>conflict==="date"?"2026-12-19":date,now:()=>9000});
+ h.begin();h.captureFinish(4000);state.studies.sessions[0].status="done";
+ state.timing.records.a.status="done";state.timing.active=null;h.prepare();h.saved();h.finish();
+ if(conflict==="other")state.timing.active={sessionId:"b"};
+ if(conflict==="closed")state.evolution.closed[date]={};
+ const before=JSON.stringify(state);
+ assertNode.equal(h.undo(),conflict==="idle");
+ if(conflict==="idle"){
+  assertNode.equal(state.timing.active.since,9000);
+  assertNode.equal(state.timing.records.a.studyMs,5000);
+  assertNode.equal(state.timing.records.a.unaccountedMs,3000);
+  assertNode.deepEqual(state.timing.active.pendingIdleIntervals,[{start:1000,end:4000}]);
+ }else assertNode.equal(JSON.stringify(state),before);
+}
