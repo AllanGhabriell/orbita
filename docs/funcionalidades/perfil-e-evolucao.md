@@ -1,6 +1,8 @@
 # Perfil e Evolução
 
-Consulta e análise, não execução. Seções Objetivos, Orientador, Estatísticas, Estudos, Cronômetro. Objetivos com etapas sob demanda na linha, filtros e menu; listas compactas/paginadas. Relatório para o Conselho no fim.
+Consulta e análise, não execução. Seções Objetivos, Orientador, Estatísticas, Estudos, Cronômetro. Objetivos com etapas sob demanda na linha, filtros e menu; listas compactas/paginadas. Relatório para IA no fim. Geração local, prévia, cópia e download TXT sem envio automático.
+
+O relatório destaca hoje e a semana conforme a preferência de início. Compara o tempo registrado até hoje com os mesmos dias da semana passada e contrasta as duas semanas completas anteriores. Sinaliza dados insuficientes quando falta duração de sessões realizadas. A variação das horas não mede aprendizagem. Inclui objetivos e etapas, avaliação geral, acumulado por matéria e séries semanais do histórico disponível, com detalhes dos últimos 30 dias. Preserva fechamentos, aplica retificações e identifica cronômetro ativo como provisório.
 
 filtros são exclusivamente de consulta; ausência de tempo registrado não equivale a zero. Dicas são sugestões baseadas em registros, não avaliação da aprendizagem nem obrigação. Nenhuma mudança nas regras do Orientador ou snapshots.
 

@@ -7,7 +7,7 @@
 
 - A data termina automaticamente na virada do calendário local, sem exigir confirmação antecipada. Dias anteriores com compromissos aguardam revisão; confirmação explícita e cronológica torna os dados definitivos e somente leitura. Cronômetro ativo impede confirmação da data correspondente; nenhum tempo é truncado automaticamente.
 
-- Revisão provisória não equivale a conclusão definitiva. Novas confirmações preservam a avaliação original junto ao snapshot; registros antigos sem avaliação armazenada exibem análise retrospectiva identificada, sem reescrever o histórico. A confirmação individual e em lote mantém os registros ausentes como ausentes. Relatórios usam dados reais e distinguem registros faltantes. Relatório para o Conselho factual, sem alterar registros.
+- Revisão provisória não equivale a conclusão definitiva. Novas confirmações preservam a avaliação original junto ao snapshot; registros antigos sem avaliação armazenada exibem análise retrospectiva identificada, sem reescrever o histórico. A confirmação individual e em lote mantém os registros ausentes como ausentes. Relatórios usam dados reais e distinguem registros faltantes. Relatório para IA factual, sem alterar registros.
 
 - Histórico não inventa datas de criação nem converte ausência de registro em fato confirmado. O Orientador pode avaliar provisoriamente compromissos sem conclusão depois do término do dia, sem reescrever o registro. A carga usa o cálculo existente, evitando duplicação de focos vinculados a estudos.
 

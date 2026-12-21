@@ -1,5 +1,9 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.31 — Relatório para IA
+
+- Perfil mantém a prévia, cópia e download TXT. Hoje e a evolução semanal aparecem primeiro, com períodos comparáveis, objetivos, resultados de questões, histórico por matéria e semanas anteriores.
+
 ## 6.30 — Cronômetro e Bastidores
 
 - Ctrl+Z restaura a sessão cronometrada após conclusão, com fase, tempo, pausas e posição no ciclo. A espera até desfazer fica fora do estudo e do descanso.

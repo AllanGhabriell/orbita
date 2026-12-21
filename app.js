@@ -135,7 +135,7 @@ if(window.OrbitaStage5&&typeof window.OrbitaStage5.decorate==="function")content
 if(window.OrbitaStage6&&typeof window.OrbitaStage6.decorate==="function")content=window.OrbitaStage6.decorate(route,content);
  if(window.OrbitaStage7&&typeof window.OrbitaStage7.decorate==="function")content=window.OrbitaStage7.decorate(route,content);
  if(window.OrbitaStage8&&typeof window.OrbitaStage8.decorate==="function")content=window.OrbitaStage8.decorate(route,content);
-if(window.OrbitaCouncilExport?.decorate)content=window.OrbitaCouncilExport.decorate(route,content);
+if(window.OrbitaAIExport?.decorate)content=window.OrbitaAIExport.decorate(route,content);
  if(window.OrbitaAgenda?.decorate)content=window.OrbitaAgenda.decorate(route,content);
  if(window.OrbitaOrganize?.decorate)content=window.OrbitaOrganize.decorate(route,content);
 }
@@ -558,6 +558,6 @@ function handleCompactKey(ev){
 }
 window.matchMedia?.("(prefers-color-scheme: light)")?.addEventListener?.("change",()=>{if(state.settings.theme==="system")render();});
 window.addEventListener("resize",()=>{for(const root of document.querySelectorAll(".orb-menu-popup[data-orb-compact]")){const r=root.getBoundingClientRect(),opened=root.querySelector('.orb-menu-group-trigger[aria-expanded="true"]');if(opened){compactClose(root);opened.focus?.({preventScroll:true});}compactPosition(root,r.left,r.top);}});
-window.OrbitaCore={prefSwitch,prefRow,prefSelect,compactGroup,compactPosition,handleCompactKey,release:"20261218-v6-30-cronometro-bastidores",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dismissUndoToast,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
+window.OrbitaCore={prefSwitch,prefRow,prefSelect,compactGroup,compactPosition,handleCompactKey,release:"20261221-v6-31-relatorio-ia",get state(){return state},get preferenceSection(){return preferenceSection},openPreferences,save,render,go,openModal,closeModal,notify,dismissUndoToast,dateLabel,iso,parse,addDays,today,esc,attr,tag,btn,hoursLabel,resolveAvailability,availabilityMinutes,availabilityReady,activeGoal,firstDayOfWeek,dateNavigator,refreshCalendarDay};
 save();render();
 })();

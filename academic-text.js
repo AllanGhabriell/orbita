@@ -248,5 +248,5 @@ function install(){
   e.clipboardData.setData("text/plain",tmp.textContent);e.preventDefault();
  });
 }
-window.OrbitaText={release:"20261218-v6-30-cronometro-bastidores",tokens,html,longHTML,blockNotation,hasNotation,enhance,searchText,safeURL,install};
+window.OrbitaText={release:"20261221-v6-31-relatorio-ia",tokens,html,longHTML,blockNotation,hasNotation,enhance,searchText,safeURL,install};
 })();
