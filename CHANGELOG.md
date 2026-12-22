@@ -1,5 +1,9 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.34 — Atalhos do Diário no Início
+
+- A leitura fica junto de Meu dia quando há notas. O atalho entre Orientador e tema abre uma nova anotação na data exibida e retorna ao Início ao salvar. A estrela de data especial permanece na data.
+
 ## 6.33 — Diário anual e editor
 
 - Biblioteca por ano, capítulos mensais, calendário, busca, marcadores e retomada de leitura. Folha de consulta no Início apenas em datas com anotações.

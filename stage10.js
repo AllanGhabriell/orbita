@@ -474,11 +474,22 @@ function bookMatches(year,query,marks=localBook("marks"+year)||[]){
  const dates=query?journalDates(query):marks;
  document.querySelector(".journal-matches").innerHTML=dates.filter(x=>x.startsWith(year)&&diaryNotes(x).length).map(x=>button(dateText(x)+" · "+(record(x).title||diaryNotes(x)[0].title||"Anotações"),"readDay",'data-date="'+a(x)+'"')).join("")||(query?"Nenhuma anotação encontrada.":"");
 }
-function homeLeaf(d,base){
- if(!validDate(d)||!diaryNotes(d).length)return base;
- const label="Ler diário de "+dateText(d);
- const leaf='<button type="button" class="journal-leaf" data-agenda="homeLeaf" aria-label="'+label+'" title="'+label+'"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4"/></svg></button>';
- return base.replace("</h1>",leaf+"</h1>");
+function homeJournalControls(route){
+ const title=document.getElementById("top-title")?.parentElement,theme=document.getElementById("theme-switch");
+ if(!title||!theme)return;
+ const date=C.state.date,home=route==="inicio";
+ function control(action,visible,label,path,anchor,position){
+  const selector='[data-agenda="'+action+'"]';
+  let el=document.querySelector(selector);
+  if(!visible){el?.remove();return;}
+  if(!el){
+   anchor.insertAdjacentHTML(position,'<button type="button" class="icon-button '+(action==="homeLeaf"?"journal-leaf":"journal-write")+'" data-agenda="'+action+'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg></button>');
+   el=document.querySelector(selector);
+  }
+  el.title=label+" · "+dateText(date);el.setAttribute("aria-label",el.title);
+ }
+ control("homeLeaf",home&&validDate(date)&&diaryNotes(date).length>0,"Ler diário","M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4",title,"beforeend");
+ control("homeWrite",home,"Escrever no diário","M12 3H5a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-7M9 15l1-4 8.5-8.5a1.4 1.4 0 0 1 2 0l1 1a1.4 1.4 0 0 1 0 2L13 14zM17 4l3 3",theme,"beforebegin");
 }
 function openLeaf(){
  const d=C.state.date,notes=diaryNotes(d);if(!notes.length)return;
@@ -1028,7 +1039,7 @@ function deliveryModal(id=""){
  const m=id?messages()[id]:dueMessages()[0];if(!m||m.deliveredAt||m.date>day())return;
  shownMessages.add(m.id);C.openModal("Mensagem do passado",'<div class="section-stack"><small>Escrita em '+e(dateText(stampDate(m.createdAt)))+'</small><p class="agenda-text">'+e(m.text)+'</p><div class="modal-footer">'+button("Guardar no diário","keepMessage",'data-id="'+a(m.id)+'"')+button("Fechar","ackMessage",'data-id="'+a(m.id)+'"',"btn primary")+'</div></div>');
 }
-function afterRender(route){paintNav();
+function afterRender(route){paintNav();homeJournalControls(route);
  if(deliveryTimer!==null){clearTimeout(deliveryTimer);deliveryTimer=null;}
  if(route!=="inicio"||C.state.date!==day())return;
  const m=dueMessages().find(x=>x.display==="modal"&&!shownMessages.has(x.id));if(!m)return;
@@ -1055,7 +1066,7 @@ function toolbar(d){
  return '<div class="agenda-toolbar"><div class="agenda-nav"><div class="date-nav">'+button("‹","period",'aria-label="Período anterior" data-step="-1" '+(!canPrevious(d)?"disabled":""),"btn square")+'<button class="btn date-button" data-action="jumpDate" title="Escolher data">'+e(periodTitle(d))+' ▾</button>'+button("›","period",'aria-label="Próximo período" data-step="1"',"btn square")+'</div>'+button("Hoje","today")+'</div><div class="agenda-tools">'+iconBtn("search","Buscar","search")+iconBtn("filter","Exibição","settings")+iconBtn("mail","Mensagens para o futuro","messages")+'<select class="agenda-view-select" aria-label="Visualização" data-agenda-view><option value="day" '+(mode==="day"?"selected":"")+'>Dia</option><option value="week" '+(mode==="week"?"selected":"")+'>Semana</option><option value="month" '+(mode==="month"?"selected":"")+'>Mês</option></select></div></div>';
 }
 function decorate(route,base){
- if(route==="inicio")return homeMessages()+homeLeaf(C.state.date,base)+comparison(C.state.date);
+ if(route==="inicio")return homeMessages()+base+comparison(C.state.date);
  if(route==="diario")route="planejamento";
  if(route!=="planejamento")return base;
  const d=C.state.date;
@@ -1129,6 +1140,9 @@ function updateSearch(){const r=document.getElementById("agenda-results");if(r)r
 function settingsModal(){
  C.openModal("Exibição",'<div class="agenda-settings">'+[["load","Carga no calendário"],["done","Concluídas"],["focus","Focos"],["task","Secundárias"],["habit","Rotinas"],["habitsInAll","Expandir rotinas em Tudo"]].map(([k,l])=>'<label class="checkline"><span>'+l+'</span><input type="checkbox" data-agenda-pref="'+k+'" '+(prefs[k]?"checked":"")+'></label>').join("")+'</div><div class="modal-footer">'+button("Retenção","retention","","btn ghost")+'</div>');
 }
+function homeEditor(target){
+ return document.getElementById("view")?.dataset.route==="inicio"&&!!target?.closest?.("#agenda-diary-editor");
+}
 function editing(){return document.getElementById("view")?.dataset.route==="planejamento";}
 function modal(kind,d=C.state.date,returnDiary=false){
  const r=record(d),score=kind==="score";
@@ -1165,7 +1179,12 @@ document.addEventListener("click",ev=>{
  if(inMenu&&!b){setTimeout(menuClose,0);return;}
  if(!b)return;
  const act=b.dataset.agenda;
- if(!editing()){
+ if(homeEditor(b)&&act==="diaryDate"){ev.preventDefault();C.closeModal();return;}
+ if(!editing()&&!homeEditor(b)){
+  if(act==="homeWrite"&&document.getElementById("view")?.dataset.route==="inicio"){
+   if(validDate(C.state.date)&&!diaryDraftActive())diaryEditor(C.state.date);
+   return;
+  }
   if(act==="homeLeaf"&&document.getElementById("view")?.dataset.route==="inicio")return openLeaf();
   if(document.getElementById("view")?.dataset.route!=="inicio"||!["openDelivery","ackMessage","keepMessage"].includes(act))return;
   ev.preventDefault();try{if(act==="openDelivery")deliveryModal(dueMessages().find(m=>m.display!=="fixed")?.id||"");else if(acknowledge(b.dataset.id,act==="keepMessage")){C.closeModal();C.render();}}catch(err){C.notify(err.message);}return;
@@ -1238,10 +1257,10 @@ document.addEventListener("click",ev=>{
  else if(act==="score")modal(act);
  else if(act==="clear"){try{put(b.dataset.date,b.dataset.kind==="score"?{score:null,comment:""}:{note:""});C.closeModal();C.render();}catch(err){C.notify(err.message);}}
 });
-document.addEventListener("input",ev=>{if(!editing())return;if(ev.target.id==="journal-search")return bookMatches(document.getElementById("journal-year").value,ev.target.value);const type=String(ev.inputType||"");if(!ev.isComposing&&(ev.target?.id==="agenda-diary-note"||ev.target?.matches?.('#agenda-diary-editor [name="title"]'))){if(type.startsWith("delete"))window.OrbitaStage7?.inspect?.playEffect?.("erase");else if(["insertText","insertCompositionText","insertLineBreak","insertParagraph"].includes(type))window.OrbitaStage7?.inspect?.playEffect?.("write");}if(ev.target?.id==="agenda-diary-note"){const n=ev.target;if(prefs.writingEffect){n.classList.remove("writing");void n.offsetWidth;n.classList.add("writing");}rememberRange();return;}if(ev.target?.id==="agenda-score"){const out=document.getElementById("agenda-score-value");if(out)out.textContent=scoreLabel(Number(ev.target.value));const hidden=document.getElementById("agenda-score-saved");if(hidden)hidden.value=ev.target.value;document.querySelector('[data-agenda="scoreSelect"]')?.remove();return;}if(ev.target?.id==="agenda-diary-query"){diaryQuery=ev.target.value;diaryPage=0;const n=document.getElementById("agenda-diary-list");if(n)n.innerHTML=diaryList();return;}const k=ev.target?.dataset?.search;if(k==="q"){searchState.q=ev.target.value;searchState.page=0;updateSearch();}});
+document.addEventListener("input",ev=>{if(!editing()&&!homeEditor(ev.target))return;if(ev.target.id==="journal-search")return bookMatches(document.getElementById("journal-year").value,ev.target.value);const type=String(ev.inputType||"");if(!ev.isComposing&&(ev.target?.id==="agenda-diary-note"||ev.target?.matches?.('#agenda-diary-editor [name="title"]'))){if(type.startsWith("delete"))window.OrbitaStage7?.inspect?.playEffect?.("erase");else if(["insertText","insertCompositionText","insertLineBreak","insertParagraph"].includes(type))window.OrbitaStage7?.inspect?.playEffect?.("write");}if(ev.target?.id==="agenda-diary-note"){const n=ev.target;if(prefs.writingEffect){n.classList.remove("writing");void n.offsetWidth;n.classList.add("writing");}rememberRange();return;}if(ev.target?.id==="agenda-score"){const out=document.getElementById("agenda-score-value");if(out)out.textContent=scoreLabel(Number(ev.target.value));const hidden=document.getElementById("agenda-score-saved");if(hidden)hidden.value=ev.target.value;document.querySelector('[data-agenda="scoreSelect"]')?.remove();return;}if(ev.target?.id==="agenda-diary-query"){diaryQuery=ev.target.value;diaryPage=0;const n=document.getElementById("agenda-diary-list");if(n)n.innerHTML=diaryList();return;}const k=ev.target?.dataset?.search;if(k==="q"){searchState.q=ev.target.value;searchState.page=0;updateSearch();}});
 document.addEventListener("focusout",ev=>{if(ev.target?.id==="agenda-diary-note"||ev.target?.matches?.('#agenda-diary-editor [name="title"]'))window.OrbitaStage7?.inspect?.stopDiaryEffect?.();});
 document.addEventListener("change",ev=>{
- if(!editing())return;const t=ev.target,k=t?.dataset?.search,p=t?.dataset?.agendaPref;
+ if(!editing()&&!homeEditor(ev.target))return;const t=ev.target,k=t?.dataset?.search,p=t?.dataset?.agendaPref;
  if(t?.id==="journal-year"){library(t.value+"-01");return;}
  if(t?.dataset?.rich){diaryFormat(t.dataset.rich,t.value);return;}
  if(t?.id==="agenda-diary-file"){void attachDiary(Array.from(t.files||[]));t.value="";return;}
@@ -1254,9 +1273,10 @@ document.addEventListener("change",ev=>{
 });
 document.addEventListener("submit",ev=>{
  const f=ev.target;
- if(editing()&&["agenda-diary-editor","agenda-diary-title-form"].includes(f.id)){
+ const fromHome=homeEditor(f);
+ if(fromHome||editing()&&["agenda-diary-editor","agenda-diary-title-form"].includes(f.id)){
   ev.preventDefault();const fd=new FormData(f);
-  try{if(f.id==="agenda-diary-title-form")setDiaryTitle(f.dataset.date,fd.get("title"));else{if(!diaryDraft||diaryDraft.busy)return;const ed=richEditor();saveDiaryNote(f.dataset.date,f.dataset.id,{title:fd.get("title"),text:diarySourceText(ed),html:ed.innerHTML,format:"rich",background:diaryDraft.background,paper:diaryDraft.paper,images:presentImages()});clearRecovery();diaryDraft=null;}C.render();diaryModal(f.dataset.date);}catch(err){C.notify(err.message);}return;
+  try{if(f.id==="agenda-diary-title-form")setDiaryTitle(f.dataset.date,fd.get("title"));else{if(!diaryDraft||diaryDraft.busy)return;const ed=richEditor();saveDiaryNote(f.dataset.date,f.dataset.id,{title:fd.get("title"),text:diarySourceText(ed),html:ed.innerHTML,format:"rich",background:diaryDraft.background,paper:diaryDraft.paper,images:presentImages()});clearRecovery();diaryDraft=null;}C.render();if(fromHome)C.closeModal();else diaryModal(f.dataset.date);}catch(err){C.notify(err.message);}return;
  }
  if(editing()&&["agenda-exception-form","agenda-copy-form","agenda-message-form"].includes(f.id)){
   ev.preventDefault();const fd=new FormData(f);
@@ -1270,6 +1290,6 @@ document.addEventListener("submit",ev=>{
  const data=new FormData(f),raw=String(data.get("score")??"");
  try{put(f.dataset.date,f.dataset.kind==="score"?{score:raw===""?null:Number(raw),comment:String(data.get("text")||"")}:{note:String(data.get("text")||"")});if(f.dataset.return==="diary")diaryModal(f.dataset.date);else C.closeModal();C.render();}catch(err){C.notify(err.message);}
 });
-window.OrbitaAgenda={openDiary(){diaryModal(C.state.date);},release:"20261221-v6-33-diario",decorate,currentWeek,shiftDate,navigateKey,hideNav,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:()=>menuClose(true),inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,canPrevious,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,matchTextRows,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
+window.OrbitaAgenda={openDiary(){diaryModal(C.state.date);},release:"20261221-v6-34-atalhos-diario",decorate,currentWeek,shiftDate,navigateKey,hideNav,afterRender,diaryDraftActive,diaryCanLeave,dismissOverlay:()=>menuClose(true),inspect:{put,record,weekly,history,comparison,validScore,periodTitle,stepDate,canPrevious,registry,dayEvents,searchRecords,setArchived,eraseEntry,erasureBlock,evidenceRows,retentionMonths,setRetention,retentionCandidates,runRetention,setPinned,pinned,searchResult,matchTextRows,distance,addException,removeException,exceptions,journalDates,diaryNotes,saveDiaryNote,removeDiaryNote,setDiaryTitle,diaryMarkup,bookDates,bookMove,safeColor,usageLevel,saveMessage,dueMessages,acknowledge}};
 C.render();
 })();

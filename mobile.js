@@ -302,6 +302,6 @@ window.addEventListener("blur",()=>{clearDrag();cancelGesture();stopNavHold();})
 window.addEventListener("pagehide",()=>stopNavHold());
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopNavHold();});
 window.addEventListener("resize",()=>{const old=mobile;if(applyMode()!==old){clearDrag();cancelGesture();C.render();}});
-window.OrbitaMobile={release:"20261221-v6-33-diario",afterRender,inspect:{classify,calendarColumns,get active(){return mobile}}};
+window.OrbitaMobile={release:"20261221-v6-34-atalhos-diario",afterRender,inspect:{classify,calendarColumns,get active(){return mobile}}};
 applyMode();
 })();

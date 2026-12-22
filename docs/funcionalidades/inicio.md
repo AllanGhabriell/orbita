@@ -9,4 +9,4 @@
 - Mensagem futura aparece apenas na data prevista, sem alterar layout habitual.
 - Código: app.js, stage2/3/4/7/8/10, estilos compartilhados. Testes: browser-date-hold, browser-navigation-568, browser-study-queue, browser-timer, browser-sync-indicator, browser-all-sections-boot.
 
-- A folha do [Diário](diario.md) permite ler somente as anotações da data exibida, inclusive hoje. Sem notas, o ícone não aparece.
+- A folha do [Diário](diario.md) permite ler somente as anotações da data exibida, inclusive hoje. Aparece junto a Meu dia somente com notas. O atalho de escrita no cabeçalho permanece disponível para a data selecionada. A estrela comemorativa permanece na data.
