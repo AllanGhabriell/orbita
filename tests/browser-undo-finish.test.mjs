@@ -6,7 +6,7 @@ import {resolve,extname,sep} from "node:path";
 import {spawnSync} from "node:child_process";
 import puppeteer from "puppeteer-core";
 
-test("Ctrl+Z restaura sessão e ciclo, inclusive em pausa",async()=>{
+for(const mode of ["Ctrl+Z","botão","toque"])test(mode+" restaura sessão e ciclo, inclusive em pausa",async()=>{
  const chrome=["google-chrome","google-chrome-stable","chromium","chromium-browser"].map(name=>spawnSync("which",[name],{encoding:"utf8"})).find(r=>r.status===0)?.stdout.trim();
  if(!chrome)throw Error("Chromium não encontrado");
  const root=resolve(new URL("../",import.meta.url).pathname);
@@ -27,6 +27,10 @@ test("Ctrl+Z restaura sessão e ciclo, inclusive em pausa",async()=>{
  try{
   browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
   const page=await browser.newPage(),errors=[];
+  if(mode==="toque"){
+   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+   await page.setUserAgent("Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36");
+  }
   page.on("pageerror",err=>errors.push(err.message));
   await page.goto("http://127.0.0.1:"+server.address().port+"/index.html#inicio",{waitUntil:"load"});
   await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage7,{timeout:20000});
@@ -39,6 +43,21 @@ test("Ctrl+Z restaura sessão e ciclo, inclusive em pausa",async()=>{
    t.model.sessions.push({id:"browser-test-study",date,kind:"cycle",cycleId:"c",subjectId:"a",stepNo:1,plannedMin:90,status:"pending",discipline:"Matemática",area:"ENEM",archived:false,createdAt:new Date().toISOString()});
    c.save();c.go("inicio");
   });
+  if(mode==="botão"){
+   await page.evaluate(()=>{
+    const c=window.OrbitaCore;
+    c.state.studies.sessions.push({id:"manual",date:c.today(),kind:"supplement",plannedMin:50,status:"progress",actualMin:20,discipline:"Teste",area:"ENEM",archived:false});
+    c.save();c.render();
+   });
+   const manual='[data-s3="quickDone"][data-id="manual"]';
+   await page.click(manual);
+   assert.equal(await page.evaluate(()=>window.OrbitaUndo.undoCompletion("browser-test-study")),false);
+   await page.click(manual);
+   assert.deepEqual(await page.evaluate(()=>{
+    const x=window.OrbitaCore.state.studies.sessions.find(x=>x.id==="manual");
+    return [x.status,x.actualMin];
+   }),["progress",20]);
+  }
   await page.waitForSelector('[data-s7="start"][data-id="browser-test-study"]');
   await page.click('[data-s7="start"][data-id="browser-test-study"]');
   await page.waitForSelector(".s7-timer.s7-running");
@@ -62,11 +81,16 @@ test("Ctrl+Z restaura sessão e ciclo, inclusive em pausa",async()=>{
    await page.click('.s7-timer [data-s7="finishChoices"]');
    page.once("dialog",d=>d.accept());await page.click('#modal-host [data-s7="finish"]');
    const done=await state();assert.equal(done.status,"done");assert.equal(done.step,2);assert.equal(done.modal,false);
-   await new Promise(r=>setTimeout(r,150));await shortcut(false);
+   await new Promise(r=>setTimeout(r,150));
+   const button='[data-s3="quickDone"][data-id="browser-test-study"]';
+   if(mode==="Ctrl+Z")await shortcut(false);
+   else if(mode==="toque")await page.tap(button);
+   else await page.click(button);
    const restored=await state();assert.equal(restored.phase,phase,JSON.stringify(restored));assert.equal(restored.step,1);assert.equal(restored.status,"progress");
    assert.ok(restored.study>=57*60000&&Math.abs(restored.study-done.study)<100);assert.equal(restored.goal,90);
    assert.ok(restored.gap.end-restored.gap.start>=100);assert.equal(restored.since,restored.gap.end);
    if(phase==="paused"){assert.ok(restored.pause>=8000);assert.equal(restored.pauses.at(-1).kind,"preparation");assert.equal(restored.pauses.at(-1).endedAt,null);}
+   if(mode==="toque")continue;
    await shortcut(true);assert.equal((await state()).step,2);assert.equal((await state()).study,done.study);
    await shortcut(false);assert.equal((await state()).phase,phase);
   }

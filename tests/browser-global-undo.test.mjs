@@ -28,7 +28,7 @@ try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  const url="http://127.0.0.1:"+address.port+"/index.html#inicio";
  async function setup(mobile){
-  const page=await browser.newPage();
+  const context=await browser.createBrowserContext(),page=await context.newPage();
   await page.setViewport(mobile?{width:390,height:844,deviceScaleFactor:1,isMobile:true,hasTouch:true}:{width:1180,height:850});
   if(mobile)await page.setUserAgent("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36");
   await page.goto(url,{waitUntil:"load"});
@@ -77,6 +77,7 @@ try{
  assert.equal(await phone.evaluate(()=>window.OrbitaCore.state.reminders[0].title),"Lembrete móvel");
  assert.equal(await phone.$('[data-action="undoToast"]'),null);
  await phone.click("[data-s8-card]");await phone.waitForSelector('[data-s8="edit"]',{visible:true});await phone.click('[data-s8="edit"]');await phone.waitForSelector("#s8-note-form");
+ await phone.focus('#s8-note-form input[name="title"]');await phone.keyboard.press("End");
  await phone.type('#s8-note-form input[name="title"]'," editado");await phone.click('#s8-note-form button[type="submit"]');
  await phone.waitForFunction(()=>window.OrbitaCore.state.reminders[0]?.title.endsWith(" editado"));
  await new Promise(r=>setTimeout(r,100));assert.equal(await phone.$('[data-action="undoToast"]'),null,"editing does not offer mobile undo");

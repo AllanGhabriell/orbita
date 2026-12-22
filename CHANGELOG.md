@@ -1,5 +1,9 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.32 — Desfazer conclusão
+
+- O botão Desfazer da sessão usa a mesma restauração do Ctrl+Z para a última conclusão daquela sessão, inclusive ao tocar no celular. Preserva tempo, meta, pausas e ciclo.
+
 ## 6.31 — Relatório para IA
 
 - Perfil mantém a prévia, cópia e download TXT. Hoje e a evolução semanal aparecem primeiro, com períodos comparáveis, objetivos, resultados de questões, histórico por matéria e semanas anteriores.

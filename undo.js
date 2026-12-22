@@ -206,6 +206,30 @@ function installUndo(window,document){
   }
  }
  function invalidate(){if(timer!==null)window.clearTimeout(timer);timer=null;mobileTarget=null;C.dismissUndoToast?.();h.invalidate();}
+ function replay(redo=false,expected=null){
+  const prior=C.state.timing?.active;
+  if(!(redo?h.redo():h.undo(expected)))return false;
+  C.render();
+  if(prior!==C.state.timing?.active)window.OrbitaStage7?.restoreFinishEffects?.();
+  return true;
+ }
+ function undoCompletion(sessionId){
+  const entry=h.latest;
+  if(!entry)return false;
+  // Only consume the last action when it completed this exact session.
+  if(entry.timer){
+   if(entry.timer.active.sessionId!==sessionId)return false;
+  }else{
+   const change=entry.changes.find(c=>c.path==="studies.sessions");
+   if(!change)return false;
+   const find=json=>JSON.parse(json||"[]")?.find(x=>x.id===sessionId);
+   const before=find(change.before);
+   if(!before||before.status==="done"||find(change.after)?.status!=="done")return false;
+  }
+  finish();
+  if(!replay(false,entry.id))C.notify("Não foi possível desfazer a conclusão com segurança.");
+  return true;
+ }
  function capture(ev){
   if(window.OrbitaBootState!=="ready")return;
   if(ev.type==="keydown"){
@@ -215,8 +239,7 @@ function installUndo(window,document){
     if(mobile()||blocked(ev.target))return;
     finish();ev.preventDefault();ev.stopImmediatePropagation();
     if(ev.repeat)return;
-    const prior=C.state.timing?.active;
-    const ok=ev.shiftKey?h.redo():h.undo();if(ok){C.render();if(prior!==C.state.timing?.active)window.OrbitaStage7?.restoreFinishEffects?.();}
+    replay(ev.shiftKey);
     return;
    }
    if(editable(ev.target)||!["delete","backspace"].includes(key))return;
@@ -225,7 +248,7 @@ function installUndo(window,document){
   if(ev.type==="click"&&!ev.target?.closest?.("button,[data-action],[data-s2],[data-s3],[data-s4],[data-s6],[data-s7],[data-s8],[data-agenda],[data-org]"))return;
   finish();h.begin(deletionIntent(ev));timer=window.setTimeout(finish,0);
  }
- const api={mobile,mobileUndo,captureFinish:h.captureFinish,prepare:()=>h.prepare(),saved:json=>h.saved(json),note:m=>h.note(m),invalidate,effectiveEvents,inspect:h};
+ const api={mobile,mobileUndo,undoCompletion,captureFinish:h.captureFinish,prepare:()=>h.prepare(),saved:json=>h.saved(json),note:m=>h.note(m),invalidate,effectiveEvents,inspect:h};
  window.OrbitaUndo=api;
  for(const name of ["click","submit","change","pointerup","drop","keydown","contextmenu"])window.addEventListener(name,capture,true);
  window.addEventListener("storage",ev=>{if(ev.key==="orbita:stage1:v1"||ev.key===null)invalidate();});

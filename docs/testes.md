@@ -45,4 +45,4 @@ Histórico global: `undo-history.test.mjs` valida criação, exclusão, anexos, 
 
 - 6.27: testes simulados da migração restrita à beta, título BLEACH exato sem distinção de caixa, opção comum sem destaque somente após novo desbloqueio, revogação da autorização provisória, histórico de outros episódios e persistência do novo progresso; validar criação pelo mural e recarga em navegador.
 
-- browser-undo-finish cobre conclusão real, pausa, tempo, ciclo, desfazer e refazer em Chromium. backstage simula 120 dias, recargas, teto móvel, continuidade e Natal com o limite atingido.
+- browser-undo-finish cobre Ctrl+Z, clique e toque, conclusão manual e cronometrada, pausa, tempo, ciclo, desfazer e refazer em Chromium. backstage simula 120 dias, recargas, teto móvel, continuidade e Natal com o limite atingido.
