@@ -1,5 +1,10 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.33 — Diário anual e editor
+
+- Biblioteca por ano, capítulos mensais, calendário, busca, marcadores e retomada de leitura. Folha de consulta no Início apenas em datas com anotações.
+- Editor com abas recolhíveis, cores adaptativas, formatos de texto e papel, fotos no corpo da nota, revisão, histórico textual e recuperação de rascunhos na aba. Quatro fontes adicionais disponíveis offline.
+
 ## 6.32 — Desfazer conclusão
 
 - O botão Desfazer da sessão usa a mesma restauração do Ctrl+Z para a última conclusão daquela sessão, inclusive ao tocar no celular. Preserva tempo, meta, pausas e ciclo.
