@@ -672,3 +672,138 @@ test("pausas do dia acumulam todos os registros e somente pausas reais",()=>{
  t.resume();h.setTime(105*60000);t.tick();h.setTime(110*60000);t.tick();
  assert.equal(t.dayPauseMs("2026-11-04"),420000);
 });
+
+test("editor interligado: início, estudo e pausas recalculam entre si e permitem desfazer",()=>{
+ const h=harness(),t=h.stage;
+ t.start("math-1");
+ h.setTime(5*60000);t.pause("rest");
+ h.setTime(10*60000);
+ // Editar estudo para 40 min com pausa atual de 5 min => início recua 45 min antes de agora
+ const planStudy=t.linkedEditPlan("math-1",{mode:"study",studyMs:40*60000,pauseMs:5*60000});
+ assert.equal(planStudy.nextStudy,40*60000);
+ assert.equal(planStudy.nextPause,5*60000);
+ assert.equal(planStudy.nextStart,baseTime+10*60000-45*60000);
+ // Editar início diretamente => recalcula estudo mantendo pausa fixa
+ const planStart=t.linkedEditPlan("math-1",{mode:"start",start:baseTime-30*60000});
+ assert.equal(planStart.nextPause,5*60000);
+ assert.equal(planStart.nextStudy,35*60000);
+ // Editar pausa => mantém início fixo e recalcula estudo
+ const planPause=t.linkedEditPlan("math-1",{mode:"pause",start:baseTime,pauseMs:2*60000});
+ assert.equal(planPause.nextStart,baseTime);
+ assert.equal(planPause.nextStudy,8*60000);
+ // Aplicar 40 min mesmo com pausa atual curta (sem erro "ultrapassa o período atual")
+ t.applyLinkedEdit("math-1",{mode:"study",studyMs:40*60000,pauseMs:5*60000,nextPhase:"running"});
+ const r=t.model.records["math-1"];
+ assert.equal(r.studyMs,40*60000);
+ assert.equal(r.pauseMs,5*60000);
+ assert.equal(t.model.active.phase,"running");
+ // Também permite mover início PARA FRENTE (reduzindo estudo)
+ const laterStart=baseTime+10*60000-20*60000;
+ t.applyLinkedEdit("math-1",{mode:"start",start:laterStart,nextPhase:"running"});
+ assert.equal(t.model.records["math-1"].studyMs,15*60000);
+ // Desfazer restaura 40 min
+ t.undo();
+ assert.equal(t.model.records["math-1"].studyMs,40*60000);
+});
+
+test("editor interligado: pausa de 11,5 s não contradiz exibição 0h00 e exige confirmação para zerar",()=>{
+ const h=harness(),t=h.stage;
+ t.start("math-1");
+ h.setTime(15*60000);t.pause("rest");
+ h.setTime(15*60000+11567);t.finish(false);
+ const r=t.model.records["math-1"];
+ assert.equal(r.pauseMs,11567);
+ // Modal exibe segundos exatos (00:00:11), nunca 0h00 enganoso
+ t.editTotalsModal("math-1");
+ assert.match(h.modal,/00:00:11/);
+ assert.doesNotMatch(h.modal,/somam 0h00/);
+ // editTotals rejeita com mensagem precisa em HH:MM:SS
+ assert.throws(()=>t.editTotals("math-1",15,0),/00:00:11/);
+ // Editor interligado exige confirmação explícita antes de reduzir pausas detalhadas
+ assert.throws(()=>t.applyLinkedEdit("math-1",{mode:"pause",pauseMs:0}),/00:00:11/);
+ // Com confirmação explícita, ajusta pausas sem transformar em estudo indevido? No modo pause a diferença é explícita
+ t.applyLinkedEdit("math-1",{mode:"pause",pauseMs:0,confirmPauses:true});
+ assert.equal(r.pauseMs,0);
+ assert.equal(r.pauses.length,0);
+ // Desfazer restaura as pausas detalhadas
+ t.undo();
+ assert.equal(t.model.records["math-1"].pauseMs,11567);
+ assert.equal(t.model.records["math-1"].pauses.length,1);
+});
+
+test("conflito de horários informa sessão, intervalo, sobreposição e horário livre",()=>{
+ const h=harness(),t=h.stage;
+ // Sessão 1 (physics-2) encerrada com milissegundos quebrados: ...:00.503
+ const otherEndMs=baseTime-20*60000+503;
+ h.state.timing.records["physics-2"]={
+  sessionId:"physics-2",
+  startedAt:new Date(baseTime-90*60000).toISOString(),
+  finishedAt:new Date(otherEndMs).toISOString(),
+  studyMs:70*60000,pauseMs:0,pauses:[],corrections:[],status:"done",goalMin:90,mode:"continuous"
+ };
+ h.target.status="done";
+ t.start("math-1");
+ h.setTime(10*60000);
+ // Tentar recuar início para baseTime - 40m (invade physics-2 em 20m00.503s)
+ const expectedSuggested=Math.ceil(otherEndMs/1000)*1000;
+ assert.throws(()=>t.editStart("math-1",baseTime-40*60000),err=>{
+  assert.match(err.message,/Física/);
+  assert.match(err.message,/00:20:00/);
+  assert.match(err.message,/Horário livre mais próximo/);
+  assert.ok(err.conflict);
+  assert.equal(err.conflict.suggestedStart,expectedSuggested);
+  return true;
+ });
+ // No horário livre arredondado para cima ao segundo, funciona sem falso conflito
+ t.applyLinkedEdit("math-1",{mode:"start",start:expectedSuggested,nextPhase:"running"});
+ assert.equal(t.model.records["math-1"].studyMs,Math.round(baseTime+10*60000-expectedSuggested));
+});
+
+test("virada do dia: sessão iniciada antes da meia-noite aceita correção na véspera",()=>{
+ const h=harness(),t=h.stage;
+ // Ajustar data da sessão para 2026-11-04 com relógio às 00:15 local do mesmo dia
+ const localMidnight=new Date(2026,10,4,0,15,0,0).getTime();
+ h.setTime(localMidnight-baseTime);
+ t.start("math-1");
+ // Início na véspera às 23:50 (25 min antes de 00:15)
+ const yesterdayStart=new Date(2026,10,3,23,50,0,0).getTime();
+ const plan=t.linkedEditPlan("math-1",{mode:"start",start:yesterdayStart});
+ assert.equal(plan.nextStudy,25*60000);
+ assert.equal(plan.conflict,null);
+ t.applyLinkedEdit("math-1",{mode:"start",start:yesterdayStart,nextPhase:"running"});
+ assert.equal(t.model.records["math-1"].studyMs,25*60000);
+});
+
+test("início com actualTime prévio pede confirmação e aplica cálculo automático",()=>{
+ const h=harness(),t=h.stage;
+ // Colocar hora local conhecida: 05:10 -> actualTime 04:30 => 40 min
+ const at0510=new Date(2026,10,4,5,10,0,0).getTime();
+ h.setTime(at0510-baseTime);
+ h.item.actualTime="04:30";
+ h.item.actualMin=15;
+ // Pela UI (fromUi: true), abre modal de confirmação em vez de ignorar silenciosamente
+ t.start("math-1",{fromUi:true});
+ assert.equal(t.model.active,null);
+ assert.match(h.modal,/04:30/);
+ assert.match(h.modal,/00:40:00/);
+ assert.match(h.modal,/startFromPrefill/);
+ assert.match(h.modal,/startFresh/);
+ // Confirmando uso do início informado, aplica 40 min e registra auditoria
+ t.start("math-1",{usePrefill:true});
+ const r=t.model.records["math-1"];
+ assert.equal(r.studyMs,40*60000);
+ assert.equal(r.corrections.at(-1).type,"prefilled_start_applied");
+});
+
+test("modal de correção ativa expõe editor interligado e mantém configurações avançadas",()=>{
+ const h=harness(),t=h.stage;
+ t.start("math-1");
+ h.setTime(10*60000);t.pause("rest");
+ h.setTime(10*60000+3000);
+ t.correctModal();
+ assert.match(h.modal,/id="s7-linked-form"/);
+ assert.match(h.modal,/name="linkedStart"/);
+ assert.match(h.modal,/name="linkedStudyMin"/);
+ assert.match(h.modal,/name="linkedPauseMin"/);
+ assert.match(h.modal,/Configurações avançadas/);
+});

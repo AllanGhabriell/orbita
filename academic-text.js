@@ -248,5 +248,5 @@ function install(){
   e.clipboardData.setData("text/plain",tmp.textContent);e.preventDefault();
  });
 }
-window.OrbitaText={release:"20261221-v6-34-atalhos-diario",tokens,html,longHTML,blockNotation,hasNotation,enhance,searchText,safeURL,install};
+window.OrbitaText={release:"20261225-v6-35-editor-cronometro",tokens,html,longHTML,blockNotation,hasNotation,enhance,searchText,safeURL,install};
 })();

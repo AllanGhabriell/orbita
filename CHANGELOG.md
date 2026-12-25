@@ -1,5 +1,13 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.35 — Editor interligado do cronômetro
+
+- Editor único e interligado entre horário de início, tempo estudado e tempo pausado (minutos e segundos), com prévia em tempo real e desfazer por 60 s em sessões ativas, pausadas, interrompidas ou parciais/encerradas.
+- Início com `actualTime` ou `actualMin` preenchidos previamente passa a pedir confirmação ao cronometrar (usar horário/tempo informado validando conflitos ou iniciar de agora), com aviso no formulário de registro manual.
+- Conflitos de horário passam a identificar a sessão sobreposta, seu intervalo, a sobreposição e o horário livre mais próximo (arredondado para cima ao segundo), com atalho para aplicá-lo. Ajuste de início suporta virada do dia (véspera) e movimentação nos dois sentidos.
+- Exibição e validação de pausas alinhadas em `HH:MM:SS` (eliminando a contradição `0h00` vs. milissegundos ocultos), exigindo confirmação explícita ao reduzir pausas detalhadas e mantendo Configurações avançadas recolhidas.
+- Sem alteração no layout do Início, no schema do banco ou em registros existentes.
+
 ## 6.34 — Atalhos do Diário no Início
 
 - A leitura fica junto de Meu dia quando há notas. O atalho entre Orientador e tema abre uma nova anotação na data exibida e retorna ao Início ao salvar. A estrela de data especial permanece na data.
