@@ -248,5 +248,5 @@ function install(){
   e.clipboardData.setData("text/plain",tmp.textContent);e.preventDefault();
  });
 }
-window.OrbitaText={release:"20261230-v6-36-lembretes",tokens,html,longHTML,blockNotation,hasNotation,enhance,searchText,safeURL,install};
+window.OrbitaText={release:"20261230-v6-37-mural",tokens,html,longHTML,blockNotation,hasNotation,enhance,searchText,safeURL,install};
 })();

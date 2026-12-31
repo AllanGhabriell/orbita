@@ -4,7 +4,7 @@ import vm from "node:vm";
 const read=x=>readFileSync(new URL("../"+x,import.meta.url),"utf8");
 const listeners={};
 const document={getElementById:()=>({style:{}}),addEventListener(name,cb){(listeners[name]??=[]).push(cb)}};
-const state={firstAccess:"2026-11-01",date:"2026-11-11",reminders:[],planner:{closedDays:[]},evolution:{closed:{}}};
+const state={firstAccess:"2026-11-01",date:"2026-11-11",reminders:[],reminderUi:{appearanceVersion:2,opacity:28},planner:{closedDays:[]},evolution:{closed:{}}};
 const entries=[];const sessions=[{id:"math-1",discipline:"Matemática",cycleId:"enem",topic:"PA",date:"2026-11-11",status:"pending",archived:false},{id:"math-2",discipline:"Matemática",cycleId:"enem",topic:"Funções",date:"2026-11-11",status:"pending",archived:false},{id:"phys-1",discipline:"Física",cycleId:"enem",date:"2026-11-11",status:"pending",archived:false}];
 let saved=0,markup="",lastModal="",lastNotification="";
 const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -14,6 +14,7 @@ const window={OrbitaCore:C,OrbitaStage2:{inspect:S2},OrbitaStage3:{inspect:{mode
 const context={window,document,console,Date,Math,URL,crypto:{randomUUID:()=>String(++saved)}};
 vm.createContext(context);vm.runInContext(read("stage8.js"),context,{filename:"stage8.js"});
 const R=window.OrbitaStage8.inspect;
+assert.equal(R.layout.scrollObservations,true,"preferência ausente nos registros anteriores começa ativada");
 const form=v=>({get:k=>v[k]??null});
 assert.match(markup,/data-s8="toggle"/);
 assert.ok(!markup.includes("Concluir"),"lembrete não possui conclusão");

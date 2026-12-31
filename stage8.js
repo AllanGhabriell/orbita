@@ -15,7 +15,7 @@ const important=n=>n?.priority==="high";
 const notePriority=v=>v==="high"||v==="yes"?"high":"low";
 const normalizeFilter=v=>v==="high"?"high":v==="medium"||v==="low"?"low":v==="pinned"?"pinned":"all";
 let opened=false,controlsSide="right",controlsVertical="top",drag=null,skipClickUntil=0,highlightIds=[],selecting=false,selectedNotes=new Set(),selectionAnchor=null;
-const defaults={x:null,y:null,width:340,height:430,locked:false,zoom:100,keepOpen:false,filter:"all",panelX:null,panelY:null,opacity:28,appearanceVersion:2,blur:4,background:"glass",backgroundColor:"",paperOpacity:100,spacing:6,radius:8,cardWidth:212,columns:0,layoutMode:"masonry",fontSize:14,fontWeight:620,textAlign:"left",shadow:false,showPriority:true,showAge:false,showDate:false,showLinks:true,showObservations:true,orderMode:"auto",manualOrder:[]};
+const defaults={x:null,y:null,width:340,height:430,locked:false,zoom:100,keepOpen:false,filter:"all",panelX:null,panelY:null,opacity:28,appearanceVersion:2,blur:4,background:"glass",backgroundColor:"",paperOpacity:100,spacing:6,radius:8,cardWidth:212,columns:0,layoutMode:"masonry",fontSize:14,fontWeight:620,textAlign:"left",shadow:false,showPriority:true,showAge:false,showDate:false,showLinks:true,showObservations:true,scrollObservations:true,orderMode:"auto",manualOrder:[]};
 if(!root.reminderUi||typeof root.reminderUi!=="object")root.reminderUi={...defaults};
 const ui=root.reminderUi;
  opened=ui.keepOpen===true;
@@ -652,15 +652,31 @@ function noteMenu(idValue,anchor){
  const n=note(idValue);if(!n)return;const group=C.compactGroup||((label,items)=>items);
  showContext(anchor||$("s8-note-"+idValue),
  contextItem("edit","edit","Editar",n.id)+(n.description?contextItem("observation","note",expandedNotes.has(n.id)?"Recolher observação":"Abrir observação",n.id):"")+
- contextItem("convert","arrow","Transformar em atividade",n.id)+contextItem("remove","trash","Excluir",n.id,"orb-menu-danger")+
+ contextItem("copyNote","copy","Copiar lembrete",n.id)+contextItem("convert","arrow","Transformar em atividade",n.id)+contextItem("remove","trash","Excluir",n.id,"orb-menu-danger")+
  group("Organizar",contextItem("toggleImportant","sort",important(n)?"Retirar importância":"Marcar como importante",n.id)+contextItem("pinNote","pin",n.pinned?"Desafixar":"Fixar no topo",n.id))+contextItem("quickColor","edit","Alterar cor",n.id),true);
+}
+async function copyNote(idValue){
+ const n=note(idValue);if(!n)return;
+ const text=n.title+(n.description?"\n\n"+n.description:"");
+ try{
+  await navigator.clipboard.writeText(text);
+ }catch{
+  const field=document.createElement("textarea"),previous=document.activeElement;
+  field.value=text;field.readOnly=true;field.setAttribute("aria-label","Texto do lembrete");
+  field.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none";
+  document.body.appendChild(field);
+  try{field.focus({preventScroll:true});field.select();field.setSelectionRange(0,text.length);if(!document.execCommand("copy"))throw Error("Cópia indisponível.");}
+  catch{C.notify("Não foi possível copiar o lembrete.");return;}
+  finally{field.remove();previous?.focus?.({preventScroll:true});}
+ }
+ C.notify("Lembrete copiado.");
 }
 function quickNoteOptions(idValue,kind){
  const n=note(idValue),anchor=$("s8-note-"+idValue);if(!n)return;
  showContext(anchor,'<div class="s8-quick-colors"><div class="s8-swatches">'+swatches.map(color=>'<button type="button" class="s8-swatch" data-s8="quickPreset" data-id="'+A(idValue)+'" data-color="'+color+'" style="--swatch:'+color+'" aria-label="Cor '+color+'"></button>').join("")+'<input type="color" data-s8-color="'+A(idValue)+'" value="'+noteColor(n)+'" aria-label="Outra cor"></div><button type="button" class="btn small ghost" data-s8="autoNoteColor" data-id="'+A(idValue)+'">Cor automática</button></div>');
 }
 function selectionMenu(anchor){showContext(anchor,'<div class="orb-manage-group">'+contextItem("selectAllContext","all",mobileMural()?"Selecionar visíveis":"Selecionar visíveis · Ctrl+A")+contextItem("clearSelection","select",mobileMural()?"Desmarcar todos":"Desmarcar todos · Esc")+contextItem("invertSelection","sort",mobileMural()?"Inverter seleção":"Inverter seleção · Ctrl+Shift+A")+contextItem("exitSelection","close","Sair da seleção")+'</div>',true);}
-const appearanceKeys=["opacity","blur","background","backgroundColor","paperOpacity","spacing","radius","cardWidth","columns","layoutMode","fontSize","fontWeight","textAlign","shadow","showPriority","showAge","showDate","showLinks","showObservations"];
+const appearanceKeys=["opacity","blur","background","backgroundColor","paperOpacity","spacing","radius","cardWidth","columns","layoutMode","fontSize","fontWeight","textAlign","shadow","showPriority","showAge","showDate","showLinks","showObservations","scrollObservations"];
 const ranges={opacity:[0,100],blur:[0,25],paperOpacity:[55,100],spacing:[2,24],radius:[0,20],cardWidth:[120,360],fontSize:[10,22],fontWeight:[400,800],columns:[0,6]};
 const choices={background:["glass","transparent","solid","original"],layoutMode:["masonry","uniform","list"],textAlign:["left","center","right"]};
 function setAppearance(key,value){
@@ -694,14 +710,14 @@ function settingsMenu(){
  group("Organização",select("layoutMode","Distribuição",[["masonry","Compacta"],["uniform","Grade uniforme"],["list","Lista"]])+range("columns","Colunas")+range("spacing","Espaçamento")+range("cardWidth","Largura dos cartões"))+
  group("Tipografia",range("fontSize","Tamanho do texto")+range("fontWeight","Espessura",50)+select("textAlign","Alinhamento",[["left","Esquerda"],["center","Centro"],["right","Direita"]]))+
  group("Informações visíveis",toggle("showPriority","Indicador de importância")+toggle("showAge","Tempo desde a criação")+toggle("showDate","Data de criação")+toggle("showLinks","Vínculos")+toggle("showObservations","Indicador de observação"))+
- group("Comportamento",toggle("keepOpen","Manter mural aberto ao voltar ao Início"))+
+ group("Comportamento",toggle("keepOpen","Manter mural aberto ao voltar ao Início")+toggle("scrollObservations","Rolagem interna nas observações"))+
  '</div><div class="modal-footer"><button type="button" class="btn ghost" data-s8="resetAppearance">Restaurar aparência</button><button type="button" class="btn primary" data-action="closeModal">Fechar</button></div></div>');
  refreshSettingsPreview();
 }
 function appearanceVars(){return {"--s8-opacity":(ui.background==="transparent"?0:ui.background==="solid"?100:clamp(Number(ui.opacity),0,100))+"%","--s8-blur":(ui.background==="transparent"||ui.background==="solid"?0:ui.blur)+"px","--s8-base":safeColor(ui.backgroundColor)||"var(--bg2)","--s8-paper-opacity":ui.paperOpacity+"%","--s8-gap":ui.spacing+"px","--s8-radius":ui.radius+"px","--s8-font":ui.fontSize+"px","--s8-weight":ui.fontWeight,"--s8-align":ui.textAlign,"--s8-shadow":ui.shadow?"0 3px 10px #0003":"none"};}
 function styleAppearance(panel){if(!panel?.style?.setProperty)return;
  for(const [k,v] of Object.entries(appearanceVars()))panel.style.setProperty(k,String(v));
- panel.dataset.layout=ui.layoutMode;panel.dataset.showPriority=String(ui.showPriority);panel.dataset.showAge=String(ui.showAge);panel.dataset.showDate=String(ui.showDate);panel.dataset.showLinks=String(ui.showLinks);panel.dataset.showObservations=String(ui.showObservations);
+ panel.dataset.layout=ui.layoutMode;panel.dataset.showPriority=String(ui.showPriority);panel.dataset.showAge=String(ui.showAge);panel.dataset.showDate=String(ui.showDate);panel.dataset.showLinks=String(ui.showLinks);panel.dataset.showObservations=String(ui.showObservations);panel.dataset.scrollObservations=String(ui.scrollObservations);
 }
 function refreshSettingsPreview(){
  const preview=document.querySelector?.("#s8-appearance-preview");if(!preview)return;
@@ -999,6 +1015,7 @@ document.addEventListener("click",ev=>{
   else if(action==="zoomOut")zoomBy(-10);
   else if(action==="zoomIn")zoomBy(10);
   else if(action==="presetColor"){const input=$("s8-note-color");if(input){input.value=b.dataset.color;const auto=input.closest("form")?.querySelector('[name="autoColor"]');if(auto)auto.checked=false;}}
+  else if(action==="copyNote")void copyNote(b.dataset.id);
   else if(action==="edit")edit(b.dataset.id);
   else if(action==="remove"){C.closeModal();remove(b.dataset.id);}
   else if(action==="convert")convert(b.dataset.id);
@@ -1009,7 +1026,7 @@ document.addEventListener("contextmenu",ev=>{
  const select=ev.target.closest?.('[data-s8="selectMode"]');if(select){ev.preventDefault();selectionMenu(select);return;}
  const card=ev.target.closest?.("[data-s8-card]");if(!card||ev.target.closest?.(".s8-note-link"))return;ev.preventDefault();
  if(selecting){toggleSelection(card.dataset.s8Card);return;}
- if(hasObservation(note(card.dataset.s8Card))&&!ev.target.closest?.('[data-s8="noteMenu"].s8-mini'))toggleObservation(card.dataset.s8Card);else noteMenu(card.dataset.s8Card,card);
+ noteMenu(card.dataset.s8Card,card);
 });
 document.addEventListener("change",event=>{
  if(event.target?.name==="imageBorder"){const range=event.target.closest("form")?.querySelector('[name="imageBorderWidth"]');if(range)range.disabled=!event.target.checked;}

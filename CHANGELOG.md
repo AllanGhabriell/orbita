@@ -1,5 +1,11 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.37 — Leitura e cópia de lembretes
+
+- Observação expandida cresce conforme o conteúdo, com mais de duas vezes a altura de leitura padrão anterior; apenas textos longos exigem rolagem interna.
+- Preferência em Configurações do mural > Comportamento permite desativar a rolagem interna e recuperar a expansão integral; começa ativada e permanece salva no dispositivo.
+- Botão direito e menu existente permitem copiar título e observação completos em texto simples, preservando quebras de linha e a notação original. Sem modificar os demais controles.
+
 ## 6.36 — Estabilidade dos lembretes
 
 - Gestos iniciados dentro do formulário não fecham o editor ao terminar fora; clique externo intencional respeita a proteção de edição existente. Enter no título não salva implicitamente.

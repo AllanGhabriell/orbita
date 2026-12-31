@@ -17,7 +17,7 @@ await new Promise(r=>server.listen(0,"127.0.0.1",r));
 let browser;
 const address="http://127.0.0.1:"+server.address().port+"/index.html#inicio";
 const plain="Isso aconteceu porque as fórmulas estavam em LaTeX. Vou deixar em texto comum, mantendo a formatação dos demais tópicos.";
-const longText=[plain,...Array.from({length:60},(_,i)=>"Linha "+(i+1)+" da observação."),"Última linha."].join("\n");
+const longText=[plain,...Array.from({length:60},(_,i)=>"Linha "+(i+1)+" da observação."),"Última linha: x² + α = 3."].join("\n");
 try{
  browser=await puppeteer.launch({executablePath:chrome,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  for(const mobile of [false,true]){
@@ -59,8 +59,8 @@ try{
   await page.click(card+" .s8-fold");await page.waitForSelector(card+" .s8-observation");
   const scroll=card+" .s8-observation",measure=await page.$eval(scroll,el=>({h:el.clientHeight,total:el.scrollHeight,overflow:getComputedStyle(el).overflowY}));
   assert.ok(measure.total>measure.h,"observação longa deve ter rolagem própria");
-  assert.equal(measure.overflow,"auto");assert.ok(measure.h<=180);
-  assert.ok(await page.$eval(card,el=>el.getBoundingClientRect().height)<before+190,"crescimento limitado");
+  assert.equal(measure.overflow,"auto");assert.ok(measure.h>=250&&measure.h<=260,"área de leitura padrão ampliada");
+  assert.ok(await page.$eval(card,el=>el.getBoundingClientRect().height)<before+275,"crescimento limitado");
   if(mobile){
    const r=await (await page.$(scroll)).boundingBox(),x=r.x+r.width/2,y=r.y+r.height-12;
    await page.touchscreen.touchStart(x,y);for(let i=1;i<=6;i++)await page.touchscreen.touchMove(x,y-i*10);await page.touchscreen.touchEnd();
@@ -77,10 +77,76 @@ try{
   assert.ok(await page.$eval(scroll,el=>el.scrollTop)>0,"renderização não perde a posição de leitura");
   await page.click(card+" .s8-fold");
   assert.equal(await page.$(scroll),null);
+  // Cópia do texto original, inclusive quando a observação está recolhida.
+  const menuCopy='#s8-context [data-s8="copyNote"]';
+  const openNoteMenu=async selector=>{
+   const target=selector+(mobile?' [data-s8="noteMenu"]':' .s8-note-title');
+   await page.$eval(target,el=>el.scrollIntoView({block:"nearest"}));
+   await new Promise(r=>setTimeout(r,120)); // aguardar o evento de rolagem antes de abrir o menu
+   if(mobile)await page.tap(selector+' [data-s8="noteMenu"]');
+   else await page.click(selector+" .s8-note-title",{button:"right"});
+   await page.waitForSelector(menuCopy);
+  };
+  await page.evaluate(()=>navigator.clipboard.writeText("antigo"));
+  await openNoteMenu(card);
+  assert.ok(await page.$('#s8-context [data-s8="observation"]'),"abrir observação continua disponível no menu");
+  assert.equal(await page.$(scroll),null,"menu contextual não abre a observação");
+  await page.click(menuCopy);
+  await page.waitForFunction(async expected=>await navigator.clipboard.readText()===expected,{},"Preparativos\n\n"+longText);
+  assert.equal(await page.$(scroll),null,"copiar não altera o bilhete");
+
+  // Desativar e reativar rolagem usando as configurações existentes.
+  const pref='[data-s8-pref="scrollObservations"]';
+  const openPrefs=async()=>{
+   await page.click('[data-s8="settings"]');
+   await page.waitForSelector(pref);
+   await page.$eval(pref,el=>{el.closest("details").open=true;});
+  };
+  const closePrefs=async()=>{await page.click('.s8-settings [data-action="closeModal"]');await page.waitForSelector(".s8-settings",{hidden:true});};
+  await openPrefs();assert.equal(await page.$eval(pref,el=>el.checked),true);
+  await page.click(pref);await closePrefs();
+  await page.click(card+" .s8-fold");await page.waitForSelector(scroll);
+  const full=await page.$eval(scroll,el=>({h:el.clientHeight,total:el.scrollHeight,overflow:getComputedStyle(el).overflowY}));
+  assert.equal(full.overflow,"visible");assert.equal(full.h,full.total);assert.ok(full.h>measure.h*3,"sem rolagem, observação expande integralmente");
+  await page.$eval(".s8-note-list",el=>{el.scrollTop=0;});
+  const list=".s8-note-list";
+  const r=await (await page.$(list)).boundingBox(),x=r.x+r.width/2,y=r.y+r.height-15;
+  if(mobile){await page.touchscreen.touchStart(x,y);for(let i=1;i<=6;i++)await page.touchscreen.touchMove(x,y-i*10);await page.touchscreen.touchEnd();}
+  else{await page.mouse.move(x,y);await page.mouse.wheel({deltaY:250});}
+  await page.waitForFunction(()=>document.querySelector(".s8-note-list")?.scrollTop>0);
+  await page.reload({waitUntil:"load"});await page.waitForFunction(()=>window.OrbitaBootState==="ready"&&!!window.OrbitaStage8);
+  assert.equal(await page.evaluate(()=>window.OrbitaStage8.inspect.layout.scrollObservations),false,"preferência permanece após recarregar");
+  await page.evaluate(()=>window.OrbitaStage8.inspect.openPanel());
+  await openPrefs();assert.equal(await page.$eval(pref,el=>el.checked),false);
+  await page.click(pref);await closePrefs();
+  await page.click(card+" .s8-fold");await page.waitForSelector(scroll);
+  assert.equal(await page.$eval(scroll,el=>getComputedStyle(el).overflowY),"auto");
+  assert.ok(await page.$eval(scroll,el=>el.scrollHeight>el.clientHeight&&el.clientHeight<=260));
+  // Reabrir o menu de um texto já expandido copia o mesmo conteúdo completo.
+  await page.evaluate(()=>navigator.clipboard.writeText("antigo"));
+  await openNoteMenu(card);await page.click(menuCopy);
+  await page.waitForFunction(async expected=>await navigator.clipboard.readText()===expected,{},"Preparativos\n\n"+longText);
+  await page.click(card+" .s8-fold");
+
+  // Bilhetes curtos continuam compactos; título sem observação também pode ser copiado.
+  const makeNote=async(title,description)=>{
+   await page.click('[data-s8="new"]');await page.waitForSelector("#s8-title");
+   await page.type("#s8-title",title);
+   if(description)await page.type("#s8-description",description);
+   await page.click('#s8-note-form button[type="submit"]');
+   await page.waitForFunction(title=>window.OrbitaStage8.inspect.notes.some(n=>n.title===title)&&!document.querySelector("#s8-note-form"),{},title);
+   return "#s8-note-"+await page.evaluate(title=>window.OrbitaStage8.inspect.notes.find(n=>n.title===title).id,title);
+  };
+  const short=await makeNote("Curto","Uma linha.");
+  await page.click(short+" .s8-fold");await page.waitForSelector(short+" .s8-observation");
+  assert.ok(await page.$eval(short+" .s8-observation",el=>el.clientHeight===el.scrollHeight&&el.clientHeight<60),"texto curto não ganha altura vazia");
+  const titleOnly=await makeNote("Só título","");
+  await openNoteMenu(titleOnly);await page.click(menuCopy);
+  await page.waitForFunction(async()=>await navigator.clipboard.readText()==="Só título");
   await page.evaluate(id=>window.OrbitaStage8.inspect.edit(id),id);
   await page.waitForSelector("#s8-description");assert.equal(await page.$eval("#s8-description",el=>el.value),longText);
   await page.click('#s8-note-form [data-action="closeModal"]');
   assert.deepEqual(errors,[]);await context.close();
  }
- console.log("Chromium desktop/mobile: editor, colagem, confirmação, rolagem interna e persistência.");
+ console.log("Chromium desktop/mobile: editor, colagem, confirmação, altura adaptativa, rolagem configurável, cópia e persistência.");
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
