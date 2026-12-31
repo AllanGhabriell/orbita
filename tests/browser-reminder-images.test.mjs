@@ -103,7 +103,7 @@ try{
  await page.evaluate(()=>window.OrbitaStage8.inspect.openPanel());
  await page.waitForSelector(".s8-gallery");
  assert.equal((await measure()).count,"1 / 2");
- assert.equal(await page.$eval('.s8-gallery[data-area="title"]',els=>els.length),1);
+ assert.equal(await page.$$eval('.s8-gallery[data-area="title"]',els=>els.length),1);
 
  await page.evaluate(()=>{
   const R=window.OrbitaStage8.inspect;
@@ -171,7 +171,7 @@ for(const mode of ["masonry","uniform","list"]){
  await page.focus(cardSelector);await page.keyboard.press("Space");
  assert.equal(await page.$eval(cardSelector,el=>el.getAttribute("aria-checked")),"true");
  await page.keyboard.down("Control");await page.keyboard.press("KeyA");await page.keyboard.up("Control");
- assert.equal(await page.evaluate(()=>window.OrbitaStage8.inspect.selectedIds.length),await page.$eval(".s8-note",els=>els.length));
+ assert.equal(await page.evaluate(()=>window.OrbitaStage8.inspect.selectedIds.length),await page.$$eval(".s8-note",els=>els.length));
  await page.keyboard.press("Escape");
  assert.equal(await page.evaluate(()=>window.OrbitaStage8.inspect.selectedIds.length),0);
  const positions=await page.evaluate(()=>{
@@ -179,7 +179,8 @@ for(const mode of ["masonry","uniform","list"]){
   R.closePanel();R.openPanel();R.closePanel();
   return {x:R.layout.x,y:R.layout.y,panelX:R.layout.panelX,panelY:R.layout.panelY};
  });
- assert.deepEqual(positions,{x:40,y:100,panelX:150,panelY:110});
+ // Ao reabrir, o painel se ancora no ícone, sem modificar as coordenadas do ícone.
+ assert.deepEqual(positions,{x:40,y:100,panelX:40,panelY:100});
  assert.equal(await page.$eval("#s8-floating-root",el=>Math.round(el.getBoundingClientRect().left)),40);
  assert.equal(errors.length,0,errors.join("; "));
  console.log("Chromium: anexos, carrossel sem variação de tamanho, zoom, fechamento e persistência.");

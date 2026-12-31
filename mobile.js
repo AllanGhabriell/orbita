@@ -237,7 +237,7 @@ document.addEventListener("pointerdown",ev=>{
   drag={kind,source,handle,pointer:ev.pointerId,x:ev.clientX,y:ev.clientY,xNow:ev.clientX,yNow:ev.clientY,moved:false,target:null};
   try{handle.setPointerCapture(ev.pointerId);}catch{}ev.stopPropagation();return;
  }
- if(t.closest?.("#modal-host,.orb-menu-popup,.agenda-context,.s8-gallery"))return;
+ if(t.closest?.("#modal-host,.orb-menu-popup,.agenda-context,.s8-gallery,.s8-observation"))return;
  const nav=t.closest?.(navSelector);if(nav&&!nav.disabled){const selector=nav.dataset.agenda?'[data-agenda="period"][data-step="'+nav.dataset.step+'"]':'[data-s3="'+nav.dataset.s3+'"]';const h={pointer:ev.pointerId,x:ev.clientX,y:ev.clientY,route:$view()?.dataset.route,selector,button:nav,count:0,fired:false};navHold=h;h.timer=setTimeout(()=>repeatNav(h),420);return;}
  const target=contextTarget(t);
  if(!target)return;
@@ -302,6 +302,6 @@ window.addEventListener("blur",()=>{clearDrag();cancelGesture();stopNavHold();})
 window.addEventListener("pagehide",()=>stopNavHold());
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopNavHold();});
 window.addEventListener("resize",()=>{const old=mobile;if(applyMode()!==old){clearDrag();cancelGesture();C.render();}});
-window.OrbitaMobile={release:"20261225-v6-35-editor-cronometro",afterRender,inspect:{classify,calendarColumns,get active(){return mobile}}};
+window.OrbitaMobile={release:"20261230-v6-36-lembretes",afterRender,inspect:{classify,calendarColumns,get active(){return mobile}}};
 applyMode();
 })();

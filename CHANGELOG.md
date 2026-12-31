@@ -1,5 +1,11 @@
 # 6.05 — memória comportamental do Orientador
 
+## 6.36 — Estabilidade dos lembretes
+
+- Gestos iniciados dentro do formulário não fecham o editor ao terminar fora; clique externo intencional respeita a proteção de edição existente. Enter no título não salva implicitamente.
+- Colagem de texto explícito mantém a entrada nativa, inclusive quando a área de transferência contém uma representação de imagem; anexos de imagem continuam disponíveis.
+- Observações extensas rolam dentro do bilhete, com altura limitada e posição de leitura preservada durante renderizações. Sem novos botões ou alterações nas demais áreas.
+
 ## 6.35 — Editor interligado do cronômetro
 
 - Editor único e interligado entre horário de início, tempo estudado e tempo pausado (minutos e segundos), com prévia em tempo real e desfazer por 60 s em sessões ativas, pausadas, interrompidas ou parciais/encerradas.

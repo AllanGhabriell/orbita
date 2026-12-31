@@ -11,4 +11,6 @@ Registro de limitações documentadas, não afirmação de que todos os bugs ant
 - Retificação: versões 5.95–5.98 trataram projeção, timestamps e submit; relato anterior de valores antigos deve ser investigado na consulta exata caso reapareça. Não classificar como resolvido sem teste integrado.
 - Na base 6.00, documentação anterior registrava testes isolados de calendário/cache e teste de navegador adicionado; execução integral e publicação não foram confirmadas nesta revisão documental.
 
+- Verificação comparativa em Chromium headless (desktop e viewport móvel), base 6.35 e correção 6.36: os testes amplos `browser-all-sections-boot` (aba de compromisso), `browser-mobile-adaptive` (menu de reordenação do Início) e `mobile-layout` (identificador de cache fixado em versão antiga) falharam em ambas. As 13 verificações direcionadas de lembretes, texto acadêmico, atalhos, cache e detecção móvel passaram após a correção. Não houve alteração funcional nessas áreas externas nem validação de conta real.
+
 Para novo problema, registrar ambiente/versão, reprodução, esperado/observado, dependências, evidência, estado e teste de encerramento. Não acumular correções resolvidas aqui; mover ao changelog.

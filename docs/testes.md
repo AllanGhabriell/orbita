@@ -20,7 +20,7 @@ Usar node --check nos scripts efetivamente alterados. Asserção simulada não s
 | Perfil/estatísticas | browser-ai-report, profile-chart, browser-profile, browser-area-sections |
 | Orientador | stage4, mentor-live, mentor-longitudinal, boss-personality, browser-boss-personality, browser-backstage-images, backstage (inclui repertório diário, raros, continuidade, memória legada e datas especiais) |
 | Texto acadêmico | academic-text, browser-academic-text, stage8, stage10, browser-reminder-selection, release-preflight, release-cache |
-| Mural | stage8, browser-reminder-anchor, browser-reminder-images, browser-reminder-conversion-date, browser-mural-shortcuts |
+| Mural | stage8, browser-reminder-anchor, browser-reminder-images, browser-reminder-conversion-date, browser-mural-shortcuts, browser-reminder-edit-scroll |
 | Organizar/menus | stage11, browser-organize, browser-compact-menus |
 | Mobile/tema | mobile-adaptive, mobile-layout, browser-mobile-adaptive, browser-mobile-light, browser-light-theme |
 | Dados/conta | stage5, sync-devices, auth-redirect, browser-sync-indicator |

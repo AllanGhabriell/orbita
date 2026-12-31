@@ -178,9 +178,9 @@ function markedText(text,flags,offset){
  let html="";for(let i=0;i<text.length;){const f=flags[offset+i]||0;let j=i+1;while(j<text.length&&(flags[offset+j]||0)===f)j++;let x=E(text.slice(i,j));if(f&BOLD)x="<strong>"+x+"</strong>";if(f&ITALIC)x="<em>"+x+"</em>";if(f&UNDERLINE)x="<u>"+x+"</u>";if(f&STRIKE)x="<s>"+x+"</s>";html+=x;i=j;}return html;
 }
 function observationMarkup(n,preview=false){
- const d=cleanFormat(String(n.description||""),n.observationFormat);
- if(!packFormat(d)){if(window.OrbitaText?.blockNotation(d.text))return '<div class="s8-observation">'+window.OrbitaText.longHTML(d.text)+'</div>';return '<p class="s8-observation">'+linkify(d.text,E,true)+'</p>';}
- return '<div class="s8-observation s8-rich-observation">'+startsOf(d.text).map((start,index,all)=>{
+ const d=cleanFormat(String(n.description||""),n.observationFormat),reading=preview?"":' tabindex="0" aria-label="Observação"';
+ if(!packFormat(d)){if(window.OrbitaText?.blockNotation(d.text))return '<div class="s8-observation"'+reading+'>'+window.OrbitaText.longHTML(d.text)+'</div>';return '<p class="s8-observation"'+reading+'>'+linkify(d.text,E,true)+'</p>';}
+ return '<div class="s8-observation s8-rich-observation"'+reading+'>'+startsOf(d.text).map((start,index,all)=>{
   const end=index+1<all.length?all[index+1]-1:d.text.length,r=d.lines[start]||{},check=r.check;
   const body=linkify(d.text.slice(start,end),(value,offset)=>markedText(value,d.flags,start+offset),true)||"&#160;";
   const button=check===0||check===1?'<button type="button" class="s8-inline-check" '+(preview?'disabled':'data-s8="inlineCheck" data-id="'+A(n.id)+'" data-start="'+start+'"')+' role="checkbox" aria-checked="'+(check===1)+'" aria-label="'+(check===1?"Desmarcar item":"Marcar item")+'">'+(check===1?"✓":"")+'</button>':"";
@@ -956,7 +956,7 @@ document.addEventListener("click",ev=>{
  if(card&&selecting){ev.preventDefault();toggleSelection(card.dataset.s8Card);return;}
  if(card)selectionAnchor=card.dataset.s8Card;
  const b=ev.target.closest?.("[data-s8]");
- if(!b){if(card){noteMenu(card.dataset.s8Card,card);return;}if(!ev.target.closest?.("#s8-context"))closeContext();return;}
+ if(!b){if(card){if(!ev.target.closest?.(".s8-observation"))noteMenu(card.dataset.s8Card,card);return;}if(!ev.target.closest?.("#s8-context"))closeContext();return;}
  ev.preventDefault();
  const action=b.dataset.s8;
  if(action!=="noteMenu"&&action!=="selectMode")closeContext();
@@ -1028,7 +1028,9 @@ document.addEventListener("change",event=>{
  if(event.target?.id==="s8-link-scope")updateTargetSelect(event.target.value);
  if(event.target?.id==="s8-future-date")updateTargetSelect($("s8-link-scope")?.value||"future");
 });
-document.addEventListener("paste",event=>{if(!imageDraft?.form?.isConnected||!["s8-description","s8-title"].includes(event.target?.id)||!imageDraft.form.contains(event.target))return;const clip=event.clipboardData;const items=Array.from(clip?.items||[]).filter(x=>x.kind==="file"&&x.type.startsWith("image/")).map(x=>x.getAsFile()).filter(Boolean);const files=items.length?items:Array.from(clip?.files||[]).filter(x=>x.type.startsWith("image/"));if(files.length){event.preventDefault();void addDraftImages(files,event.target.id==="s8-title"?"title":"observation");}});
+document.addEventListener("paste",event=>{if(!imageDraft?.form?.isConnected||!["s8-description","s8-title"].includes(event.target?.id)||!imageDraft.form.contains(event.target))return;const clip=event.clipboardData;if(clip?.getData("text/plain"))return;const items=Array.from(clip?.items||[]).filter(x=>x.kind==="file"&&x.type.startsWith("image/")).map(x=>x.getAsFile()).filter(Boolean);const files=items.length?items:Array.from(clip?.files||[]).filter(x=>x.type.startsWith("image/"));if(files.length){event.preventDefault();void addDraftImages(files,event.target.id==="s8-title"?"title":"observation");}});
+// O Enter do título (inclusive no teclado móvel) não deve submeter o formulário.
+document.addEventListener("keydown",event=>{if(event.target?.id==="s8-title"&&event.key==="Enter"&&!event.isComposing&&imageDraft?.form?.contains(event.target)){event.preventDefault();}});
 document.addEventListener("input",event=>{
  if(event.target?.id==="s8-description"){if(imageDraft)imageDraft.formatActivation=null;refreshFormatPreview();captureFormatSelection(event.target);}
  if(event.target?.name==="imageBorderWidth"){const out=event.target.parentElement?.querySelector("output");if(out)out.textContent=event.target.value+" px";}
@@ -1041,7 +1043,7 @@ document.addEventListener("pointerdown",ev=>{
  const select=ev.target.closest?.('[data-s8="selectMode"]');
  if(select?.dataset?.s8==="selectMode"&&ev.pointerType==="touch"){selectionHeld=false;selectionHold=setTimeout(()=>{selectionHeld=true;selectionMenu(select);},500);}
  const card=ev.target.closest?.("[data-s8-card]");
- if(!(document.body?.dataset?.orbMobile==="true"&&ev.pointerType==="touch")&&card?.dataset?.s8Card&&!selecting&&ev.button===0&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey&&!ev.altKey&&!note(card.dataset.s8Card)?.pinned&&!ev.target.closest?.(".s8-mini,.s8-fold,.s8-gallery,.s8-note-link,.s8-inline-check")){
+ if(!(document.body?.dataset?.orbMobile==="true"&&ev.pointerType==="touch")&&card?.dataset?.s8Card&&!selecting&&ev.button===0&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey&&!ev.altKey&&!note(card.dataset.s8Card)?.pinned&&!ev.target.closest?.(".s8-mini,.s8-fold,.s8-gallery,.s8-note-link,.s8-inline-check,.s8-observation")){
   cardDrag={id:card.dataset.s8Card,pointer:ev.pointerId,x:ev.clientX,y:ev.clientY,card,moved:false,target:null,after:false};return;
  }
  pointerStart(ev);
@@ -1123,9 +1125,12 @@ window.OrbitaStage8={togglePanel,dismissContext,dismissPanel,draftBusy:()=>!!(im
  const detached=document.querySelectorAll?.('body > #s8-floating-root, .top-actions > #s8-floating-root')||[];
  if(route!=="inicio"){closeImageViewer();closeContext();layoutObserver?.disconnect();for(const node of detached)node.remove?.();return;}
  if(incoming&&document.body?.appendChild){
+  const scrolls=new Map();
+  for(const node of detached)if(node!==incoming)for(const el of node.querySelectorAll(".s8-note .s8-observation"))if(el.scrollTop)scrolls.set(el.closest("[data-s8-card]").dataset.s8Card,el.scrollTop);
   for(const node of detached)if(node!==incoming)node.remove?.();
   const host=mobileMural()&&!opened?document.querySelector?.(".top-actions")||document.body:document.body;
   host.appendChild(incoming);
+  for(const el of incoming.querySelectorAll(".s8-note .s8-observation"))el.scrollTop=scrolls.get(el.closest("[data-s8-card]").dataset.s8Card)||0;
  }
  if(contextAnchor&&!contextAnchor.isConnected)closeContext();
  place();observeLayout();

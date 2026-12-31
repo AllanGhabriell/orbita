@@ -360,3 +360,7 @@ body:has(.s8-image-viewer){overflow:hidden}
 .s8-border-settings legend{font-size:12px;color:var(--muted)}
 .s8-border-width{display:flex;align-items:center;gap:8px;font-size:12px}.s8-border-width input{flex:1;min-width:0}
 @media(pointer:coarse){.s8-inline-check{width:22px;height:22px}.s8-format-tools button{min-width:34px;height:34px}}
+
+/* O texto extenso rola dentro do bilhete; o título, os anexos e os controles continuam visíveis. */
+.s8-note .s8-observation{max-height:min(30dvh,clamp(64px,calc(120px * var(--s8-z,1)),180px));overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:currentColor transparent;touch-action:pan-y;user-select:text;cursor:text}
+.s8-note .s8-observation:focus-visible{outline:1px dashed currentColor;outline-offset:1px}

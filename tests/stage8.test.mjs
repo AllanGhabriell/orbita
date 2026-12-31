@@ -217,7 +217,7 @@ assert.doesNotMatch(R.linkify("javascript:alert(1) data:text/html,test"),/href=/
 R.saveNote(form({title:"https://example.com/titulo",description:"https://example.org/obs"}));
 const linkNote=R.notes.at(-1);
 assert.match(markup,/class="s8-note-title"><a class="s8-note-link"/);
-R.toggleObservation(linkNote.id);assert.match(markup,/class="s8-observation"><a class="s8-note-link"/);
+R.toggleObservation(linkNote.id);assert.match(markup,/class="s8-observation"[^>]*tabindex="0"[^>]*><a class="s8-note-link"/);
 R.toggleSelection(linkNote.id);window.confirm=()=>false;assert.equal(R.deleteSelected(),false);assert.ok(R.notes.includes(linkNote));
 window.confirm=()=>true;assert.equal(R.deleteSelected(),true);assert.ok(!R.notes.includes(linkNote));
 
